@@ -17,6 +17,8 @@ npm-debug.log*
 bun-debug.log*
 missing-imports.txt
 import-details.txt
+missing-modules.txt
+tsc-baseline.txt
 
 # OS / editor
 .DS_Store

@@ -31,7 +31,7 @@ function parseStatements(text: string): Stmt[] {
   for (const line of lines) {
     const trimmed = line.trim()
     if (acc === null) {
-      if (!/^(import|export)\b/.test(trimmed)) continue
+      if (!/^import\s|^import\{|^export\s+(type\s+)?(\{|\*)/.test(trimmed)) continue
       acc = trimmed
     } else {
       acc += ' ' + trimmed
