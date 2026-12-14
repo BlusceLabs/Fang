@@ -1,0 +1,5 @@
+USER PATH MATCHES:
+C:\Program Files\GitHub CLI
+C:\Program Files\Git\cmd
+C:\Program Files\nodejs
+C:\Users\jabez\.bun\bin

@@ -15,8 +15,8 @@ function walk(dir: string) {
 }
 walk(srcRoot)
 
-function resolveTarget(fromFile: string, spec: string): string | null {
-  const base = resolve(dirname(fromFile), spec)
+function resolveTarget(baseDir: string, spec: string): string | null {
+  const base = resolve(baseDir, spec)
   const candidates = [base, base.replace(/\.jsx?$/, '.ts'), base.replace(/\.jsx?$/, '.tsx'), join(base, 'index.ts'), join(base, 'index.tsx'), base.replace(/\.js$/, '.d.ts')]
   for (const c of candidates) if (existsSync(c) && statSync(c).isFile()) return c
   return null
@@ -80,9 +80,11 @@ for (const file of files) {
   const text = readFileSync(file, 'utf8')
   for (const stmt of parseStatements(text)) {
     const { spec } = stmt
-    if (!spec.startsWith('.') || spec.endsWith('.md')) continue
-    if (resolveTarget(file, spec)) continue
-    const base = resolve(dirname(file), spec)
+    const isAliased = spec.startsWith('src/')
+    if ((!spec.startsWith('.') && !isAliased) || spec.endsWith('.md')) continue
+    const baseDir = isAliased ? root : dirname(file)
+    if (resolveTarget(baseDir, spec)) continue
+    const base = resolve(baseDir, spec)
     let expected = base
     if (spec.endsWith('.jsx')) expected = base.replace(/\.jsx$/, '.tsx')
     else if (spec.endsWith('.js')) expected = base.replace(/\.js$/, '.ts')

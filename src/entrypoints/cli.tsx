@@ -1,6 +1,9 @@
 import { feature } from 'bun:bundle';
 // Populate the build-time MACRO globals when running from source.
 import '../macroRuntime.js';
+// Re-apply model provider choices saved by the login/provider UI.
+import { applyFangEnvOverrides } from '../utils/fangEnv.js';
+applyFangEnvOverrides();
 
 // Bugfix for corepack auto-pinning, which adds yarnpkg to peoples' package.jsons
 // eslint-disable-next-line custom-rules/no-top-level-side-effects

@@ -11,6 +11,9 @@ import { getSSLErrorHint } from '../services/api/errorUtils.js';
 import { sendNotification } from '../services/notifier.js';
 import { OAuthService } from '../services/oauth/index.js';
 import { getOauthAccountInfo, validateForceLoginOrg } from '../utils/auth.js';
+import { setTokenEnvOverrides } from '../utils/fangEnv.js';
+import { getModelsCatalog, type ModelsDevProvider } from '../services/ai/modelsDev.js';
+import { OtherProvidersPicker } from './OtherProvidersPicker.js';
 import { logError } from '../utils/log.js';
 import { getSettings_DEPRECATED } from '../utils/settings/settings.js';
 import { Select } from './CustomSelect/select.js';
@@ -62,6 +65,18 @@ export function ConsoleOAuthFlow({
   const orgUUID = settings.forceLoginOrgUUID;
   const forcedMethodMessage = forceLoginMethod === 'claudeai' ? 'Login method pre-selected: Subscription Plan (Claude Pro/Max)' : forceLoginMethod === 'console' ? 'Login method pre-selected: API Usage Billing (Anthropic Console)' : null;
   const terminal = useTerminalNotification();
+  // models.dev catalog for the "Other providers" option; loaded lazily.
+  const [providersCatalog, setProvidersCatalog] = useState<Record<string, ModelsDevProvider> | null>(null);
+  const [showOtherProviders, setShowOtherProviders] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    void getModelsCatalog().then(catalog => {
+      if (!cancelled) setProvidersCatalog(catalog);
+    }).catch(logError);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [oauthStatus, setOAuthStatus] = useState<OAuthStatus>(() => {
     if (mode === 'setup-token') {
       return {
@@ -402,22 +417,38 @@ function OAuthStatusMessage(t0) {
         }
         let t6;
         if ($[5] === Symbol.for("react.memo_cache_sentinel")) {
-          t6 = [t4, t5, {
-            label: <Text>3rd-party platform ·{" "}<Text dimColor={true}>Amazon Bedrock, Microsoft Foundry, or Vertex AI</Text>{"\n"}</Text>,
-            value: "platform"
+          t6 = [t4, {
+            label: <Text>Google API ·{" "}<Text dimColor={true}>Gemini models via Google AI Studio</Text>{"\n"}</Text>,
+            value: "google"
+          }, {
+            label: <Text>Other providers ·{" "}<Text dimColor={true}>Browse all providers from models.dev</Text>{"\n"}</Text>,
+            value: "other"
           }];
           $[5] = t6;
         } else {
           t6 = $[5];
         }
+        // The "Other providers" pane replaces the option list once opened.
+        const idleBody = showOtherProviders ? (providersCatalog ? <OtherProvidersPicker catalog={providersCatalog} onSelect={selection => {
+          setTokenEnvOverrides?.({
+            FANG_PROVIDER: selection.providerId,
+            FANG_MODEL: selection.modelId
+          });
+          onDone();
+        }} onCancel={() => setShowOtherProviders(false)} /> : <Box><Spinner /><Text>Loading providers from models.dev…</Text></Box>) : undefined;
         let t7;
-        if ($[6] !== setLoginWithClaudeAi || $[7] !== setOAuthStatus) {
-          t7 = <Box><Select options={t6} onChange={value_0 => {
-              if (value_0 === "platform") {
+        if ($[6] !== setLoginWithClaudeAi || $[7] !== setOAuthStatus || $[8] !== showOtherProviders || $[9] !== providersCatalog) {
+          t7 = idleBody ?? <Box><Select options={t6} onChange={value_0 => {
+              if (value_0 === "other") {
                 logEvent("tengu_oauth_platform_selected", {});
-                setOAuthStatus({
-                  state: "platform_setup"
+                setShowOtherProviders(true);
+              } else if (value_0 === "google") {
+                logEvent("tengu_oauth_claudeai_selected", {});
+                setTokenEnvOverrides?.({
+                  FANG_PROVIDER: 'google',
+                  FANG_MODEL: 'gemini-2.5-pro'
                 });
+                onDone();
               } else {
                 setOAuthStatus({
                   state: "ready_to_start"
@@ -433,9 +464,11 @@ function OAuthStatusMessage(t0) {
             }} /></Box>;
           $[6] = setLoginWithClaudeAi;
           $[7] = setOAuthStatus;
-          $[8] = t7;
+          $[8] = showOtherProviders;
+          $[9] = providersCatalog;
+          $[10] = t7;
         } else {
-          t7 = $[8];
+          t7 = $[10];
         }
         let t8;
         if ($[9] !== t2 || $[10] !== t7) {
