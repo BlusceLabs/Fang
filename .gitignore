@@ -19,6 +19,7 @@ missing-imports.txt
 import-details.txt
 missing-modules.txt
 tsc-baseline.txt
+/*.txt
 
 # local backup of the original source
 .orig-src/
