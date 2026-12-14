@@ -310,7 +310,7 @@ export class QueryEngine {
     // When an SDK caller provides a custom system prompt AND has set
     // CLAUDE_COWORK_MEMORY_PATH_OVERRIDE, inject the memory-mechanics prompt.
     // The env var is an explicit opt-in signal — the caller has wired up
-    // a memory directory and needs Claude to know how to use it (which
+    // a memory directory and needs Fang to know how to use it (which
     // Write/Edit tools to call, MEMORY.md filename, loading semantics).
     // The caller can layer their own policy text via appendSystemPrompt.
     const memoryMechanicsPrompt =
@@ -805,6 +805,7 @@ export class QueryEngine {
               finishReason?: string
             }
             currentMessageUsage = {
+              ...EMPTY_USAGE,
               input_tokens: finish.totalUsage?.inputTokens ?? 0,
               output_tokens: finish.totalUsage?.outputTokens ?? 0,
               cache_read_input_tokens: finish.totalUsage?.cachedInputTokens ?? 0,

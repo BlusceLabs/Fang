@@ -3,9 +3,18 @@
  * process running over SSH.
  */
 import type { ChildProcess } from 'child_process'
-import type { SDKMessage } from '../entrypoints/agentSdkTypes.js'
-import type { SDKControlPermissionRequest } from '../entrypoints/sdk/controlTypes.js'
+import type { PermissionUpdate } from '../types/permissions.js'
 import type { RemoteMessageContent } from '../utils/teleport/api.js'
+
+/** Permission request forwarded from the remote session. */
+export type SSHPermissionRequest = {
+  tool_name: string
+  tool_use_id: string
+  input: Record<string, unknown>
+  description?: string
+  blocked_path?: string
+  permission_suggestions?: PermissionUpdate[]
+}
 
 /** User's answer to a remote permission request. */
 export type SSHPermissionResponse =
@@ -15,10 +24,10 @@ export type SSHPermissionResponse =
 /** Callbacks the REPL provides to the manager. */
 export type SSHSessionManagerCallbacks = {
   /** A message arrived from the remote session. */
-  onMessage: (message: SDKMessage) => void
+  onMessage: (message: unknown) => void
   /** The remote asked for permission to run a tool. */
   onPermissionRequest: (
-    request: SDKControlPermissionRequest,
+    request: SSHPermissionRequest,
     requestId: string,
   ) => void
   /** The connection is established. */
@@ -104,9 +113,8 @@ export class SSHStreamManager implements SSHSessionManager {
 
     proc.stdout?.setEncoding('utf8')
     proc.stdout?.on('data', (chunk: string) => this.handleData(chunk))
-    proc.stderr?.setEncoding('utf8')
     proc.on('error', error => this.callbacks.onError(error))
-    proc.on('exit', (code, signal) => {
+    proc.on('exit', () => {
       this.proc = null
       this.connected = false
       if (this.closedByUser) {
@@ -118,16 +126,14 @@ export class SSHStreamManager implements SSHSessionManager {
         return
       }
       this.reconnectAttempt++
-      this.callbacks.onReconnecting(this.reconnectAttempt, this.maxReconnectAttempts)
+      this.callbacks.onReconnecting(
+        this.reconnectAttempt,
+        this.maxReconnectAttempts,
+      )
       const delay = RECONNECT_BASE_DELAY_MS * 2 ** (this.reconnectAttempt - 1)
       this.reconnectTimer = setTimeout(() => {
         this.reconnectTimer = null
         this.startProcess()
-        this.writeLine({
-          type: 'control_request',
-          request_id: crypto.randomUUID(),
-          request: { subtype: 'initialize', code: code ?? undefined, signal: signal ?? undefined },
-        })
       }, delay)
     })
 
@@ -161,13 +167,13 @@ export class SSHStreamManager implements SSHSessionManager {
       if (request['subtype'] === 'can_use_tool') {
         const requestId = String(msg['request_id'] ?? '')
         this.callbacks.onPermissionRequest(
-          request as unknown as SDKControlPermissionRequest,
+          request as unknown as SSHPermissionRequest,
           requestId,
         )
       }
       return
     }
-    this.callbacks.onMessage(parsed as SDKMessage)
+    this.callbacks.onMessage(parsed)
   }
 
   private writeLine(message: object): void {

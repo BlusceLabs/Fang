@@ -1709,7 +1709,7 @@ function isCommandReadOnly(command: string): boolean {
 
   // Tools like git allow `--upload-pack=cmd` to be abbreviated as `--up=cmd`
   // Regex filters can be bypassed, so we use strict allowlist validation instead.
-  // This requires defining a set of known safe flags. Claude can help with this,
+  // This requires defining a set of known safe flags. Fang can help with this,
   // but please look over it to ensure it didn't add any flags that allow file writes
   // code execution, or network requests.
   if (isCommandSafeViaFlagParsing(testCommand)) {

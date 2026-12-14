@@ -20,9 +20,9 @@ export type Chord = ParsedKeystroke[]
 
 /**
  * A namespaced action name such as 'app:interrupt' or 'chat:submit'.
- * The namespace matches the context family the action belongs to.
+ * Actions are validated at runtime, so this stays a plain string.
  */
-export type KeybindingAction = `${string}:${string}`
+export type KeybindingAction = string
 
 /** UI context in which a keybinding is active. */
 export type KeybindingContextName =
@@ -45,19 +45,20 @@ export type KeybindingContextName =
   | 'ModelPicker'
   | 'Select'
   | 'Plugin'
+  | 'Scroll'
 
 /**
  * A block of bindings for one context, as stored in keybindings.json.
- * Keys are keystroke/chord strings, values are action names.
+ * Keys are keystroke/chord strings, values are action names (null unbinds).
  */
 export type KeybindingBlock = {
   context: KeybindingContextName
-  bindings: Record<string, KeybindingAction>
+  bindings: Record<string, KeybindingAction | null>
 }
 
 /** A binding after parsing: chord + action + context. */
 export type ParsedBinding = {
   chord: Chord
-  action: KeybindingAction
+  action: KeybindingAction | null
   context: KeybindingContextName
 }

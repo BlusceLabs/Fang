@@ -1,0 +1,39 @@
+{
+  "name": "fang-data-dev",
+  "compatibilityDate": "2026-07-25",
+  "compatibilityFlags": ["nodejs_compat"],
+  "triggers": [
+    { "type": "fetch", "pattern": "dev.fang.ai/data*", "zone": "dev.fang.ai" },
+    { "type": "fetch", "pattern": "dev.fang.ai/en/data*", "zone": "dev.fang.ai" },
+    { "type": "fetch", "pattern": "dev.fang.ai/zh/data*", "zone": "dev.fang.ai" },
+    { "type": "fetch", "pattern": "dev.fang.ai/zht/data*", "zone": "dev.fang.ai" },
+    { "type": "fetch", "pattern": "dev.fang.ai/ko/data*", "zone": "dev.fang.ai" },
+    { "type": "fetch", "pattern": "dev.fang.ai/de/data*", "zone": "dev.fang.ai" },
+    { "type": "fetch", "pattern": "dev.fang.ai/es/data*", "zone": "dev.fang.ai" },
+    { "type": "fetch", "pattern": "dev.fang.ai/fr/data*", "zone": "dev.fang.ai" },
+    { "type": "fetch", "pattern": "dev.fang.ai/it/data*", "zone": "dev.fang.ai" },
+    { "type": "fetch", "pattern": "dev.fang.ai/da/data*", "zone": "dev.fang.ai" },
+    { "type": "fetch", "pattern": "dev.fang.ai/ja/data*", "zone": "dev.fang.ai" },
+    { "type": "fetch", "pattern": "dev.fang.ai/pl/data*", "zone": "dev.fang.ai" },
+    { "type": "fetch", "pattern": "dev.fang.ai/ru/data*", "zone": "dev.fang.ai" },
+    { "type": "fetch", "pattern": "dev.fang.ai/uk/data*", "zone": "dev.fang.ai" },
+    { "type": "fetch", "pattern": "dev.fang.ai/ar/data*", "zone": "dev.fang.ai" },
+    { "type": "fetch", "pattern": "dev.fang.ai/no/data*", "zone": "dev.fang.ai" },
+    { "type": "fetch", "pattern": "dev.fang.ai/br/data*", "zone": "dev.fang.ai" },
+    { "type": "fetch", "pattern": "dev.fang.ai/th/data*", "zone": "dev.fang.ai" },
+    { "type": "fetch", "pattern": "dev.fang.ai/tr/data*", "zone": "dev.fang.ai" }
+  ],
+  "observability": { "enabled": true },
+  "workersDev": false,
+  "previewUrls": false,
+  "env": {
+    "ASSETS": { "type": "assets" },
+    "OG_WORKER": { "type": "worker", "worker": "fang-data-og-dev" },
+    "STAGE": { "type": "text", "value": "dev" },
+    "PUBLIC_URL": { "type": "text", "value": "https://dev.fang.ai/data" },
+    "DATA_DATABASE_HOST": { "type": "secret" },
+    "DATA_DATABASE_USERNAME": { "type": "secret" },
+    "DATA_DATABASE_PASSWORD": { "type": "secret" }
+  },
+  "manifest": { "type": "partial", "mainModule": "index.mjs", "modules": {} }
+}

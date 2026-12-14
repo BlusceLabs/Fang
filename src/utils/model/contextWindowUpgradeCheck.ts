@@ -38,7 +38,7 @@ export function getUpgradeMessage(context: 'warning' | 'tip'): string | null {
 
   switch (context) {
     case 'warning':
-      return `/model ${upgrade.alias}`
+      return `/models ${upgrade.alias}`
     case 'tip':
       return `Tip: You have access to ${upgrade.name} with ${upgrade.multiplier}x more context`
     default:

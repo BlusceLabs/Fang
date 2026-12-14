@@ -966,7 +966,7 @@ export function setMeter(
     description: 'Number of git commits created',
   })
   STATE.costCounter = createCounter('claude_code.cost.usage', {
-    description: 'Cost of the Claude Code session',
+    description: 'Cost of the Fang session',
     unit: 'USD',
   })
   STATE.tokenCounter = createCounter('claude_code.token.usage', {
@@ -1634,6 +1634,20 @@ export function getIsRemoteMode(): boolean {
 
 export function setIsRemoteMode(value: boolean): void {
   STATE.isRemoteMode = value
+}
+
+/**
+ * Whether a REPL bridge (remote control) is active. The underlying field is
+ * only present in ant builds, so it is read through an `in` check.
+ */
+export function isReplBridgeActive(): boolean {
+  return 'replBridgeActive' in STATE && STATE.replBridgeActive === true
+}
+
+export function setReplBridgeActive(value: boolean): void {
+  if ('replBridgeActive' in STATE) {
+    STATE.replBridgeActive = value
+  }
 }
 
 // System prompt section accessors

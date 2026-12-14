@@ -20,33 +20,51 @@ export type InternalContentBlock =
   | { type: 'text'; text: string }
   | { type: 'thinking'; thinking: string }
   | { type: 'tool_use'; id: string; name: string; input: unknown }
-  | { type: 'tool_result'; tool_use_id: string; content: string }
+  | {
+      type: 'tool_result'
+      tool_use_id: string
+      content?: string | Array<{ type?: string; text?: string }>
+    }
   | { type: 'image'; source: { type: 'base64'; media_type: string; data: string } }
 
 export interface InternalMessage {
-  role: 'user' | 'assistant'
-  content: string | InternalContentBlock[]
+  // Envelope form used throughout the app: { type, message: { role, content } }
+  type?: string
+  message?: {
+    role?: 'user' | 'assistant'
+    content?: string | InternalContentBlock[]
+  }
+  // Bare form, accepted for convenience.
+  role?: 'user' | 'assistant'
+  content?: string | InternalContentBlock[]
 }
 
 // ── Mapping ──────────────────────────────────────────────────────────────
 
+function roleOf(message: InternalMessage): 'user' | 'assistant' | undefined {
+  return message.message?.role ?? message.role
+}
+
 function blocksOf(message: InternalMessage): InternalContentBlock[] {
-  return typeof message.content === 'string'
-    ? [{ type: 'text', text: message.content }]
-    : message.content
+  const content = message.message?.content ?? message.content
+  if (typeof content === 'string') return [{ type: 'text', text: content }]
+  return Array.isArray(content) ? content : []
 }
 
 /**
  * Convert internal messages to AI SDK `ModelMessage`s, grouping tool results
- * into the `tool` role the AI SDK expects.
+ * into the `tool` role the AI SDK expects. Non-conversation messages
+ * (system, progress, attachment…) are skipped.
  */
 export function toModelMessages(messages: readonly InternalMessage[]): ModelMessage[] {
   const out: ModelMessage[] = []
 
   for (const message of messages) {
+    const role = roleOf(message)
+    if (role !== 'user' && role !== 'assistant') continue
     const blocks = blocksOf(message)
 
-    if (message.role === 'user') {
+    if (role === 'user') {
       const parts: UserModelMessage['content'] = []
       const pending = Array.isArray(parts) ? parts : []
       for (const block of blocks) {
@@ -58,6 +76,14 @@ export function toModelMessages(messages: readonly InternalMessage[]): ModelMess
             image: block.source.data,
           })
         } else if (block.type === 'tool_result') {
+          const text =
+            typeof block.content === 'string'
+              ? block.content
+              : Array.isArray(block.content)
+                ? block.content
+                    .map(b => (typeof b?.text === 'string' ? b.text : ''))
+                    .join('\n')
+                : ''
           const toolMessage: ToolModelMessage = {
             role: 'tool',
             content: [
@@ -65,7 +91,7 @@ export function toModelMessages(messages: readonly InternalMessage[]): ModelMess
                 type: 'tool-result',
                 toolCallId: block.tool_use_id,
                 toolName: '',
-                output: { type: 'text', value: block.content },
+                output: { type: 'text', value: text },
               },
             ],
           }

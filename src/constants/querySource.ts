@@ -48,8 +48,10 @@ export type QuerySource =
   | 'rename_generate_name'
   | 'teleport_generate_title'
   | 'tool_use_summary_generation'
+  | 'task_summary'
   | 'memdir_relevance'
   | 'skill_improvement_apply'
+  | 'skill_improvement'
   | 'agent_creation'
   // Tools
   | 'web_search_tool'

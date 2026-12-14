@@ -7,14 +7,17 @@
  *   FANG_PROVIDER  provider id from models.dev
  *   FANG_MODEL     model id from models.dev
  *   FANG_BASE_URL  optional API base URL override
- *   FANG_API_KEY   optional key override (else the catalog's `env` var)
+ *   FANG_API_KEY   optional key override (else a key saved by `/connect`,
+ *                  else the catalog's `env` var)
  */
 
 import { createAnthropic } from '@ai-sdk/anthropic'
+import { createGoogleGenerativeAI } from '@ai-sdk/google'
 import { createOpenAI } from '@ai-sdk/openai'
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import type { LanguageModel } from 'ai'
 
+import { getStoredProviderApiKey } from '../../utils/providerCredentials.js'
 import {
   firstModel,
   getModelsCatalog,
@@ -25,6 +28,7 @@ import {
 /** AI SDK client families we can construct (from the catalog's `npm`). */
 export type FangProviderFamily =
   | 'anthropic'
+  | 'google'
   | 'openai'
   | 'openai-compatible'
 
@@ -33,6 +37,8 @@ export function providerFamily(npm: string | undefined): FangProviderFamily {
   switch (npm) {
     case '@ai-sdk/anthropic':
       return 'anthropic'
+    case '@ai-sdk/google':
+      return 'google'
     case '@ai-sdk/openai':
       return 'openai'
     // Most providers (289 in the catalog) speak the OpenAI wire format.
@@ -136,6 +142,7 @@ export async function getLanguageModel(): Promise<LanguageModel> {
 
   const apiKey =
     process.env.FANG_API_KEY ??
+    getStoredProviderApiKey(provider.id) ??
     provider.env?.map(name => process.env[name]).find(Boolean)
   const baseURL = process.env.FANG_BASE_URL ?? provider.api
 
@@ -147,12 +154,15 @@ export async function getLanguageModel(): Promise<LanguageModel> {
   switch (family) {
     case 'anthropic':
       return createAnthropic(settings)(modelId)
+    case 'google':
+      return createGoogleGenerativeAI(settings)(modelId)
     case 'openai':
       return createOpenAI(settings)(modelId)
     case 'openai-compatible':
       return createOpenAICompatible({
         name: provider.name ?? provider.id,
-        ...settings,
+        baseURL: baseURL ?? '',
+        ...(apiKey ? { apiKey } : {}),
       })(modelId)
   }
 }

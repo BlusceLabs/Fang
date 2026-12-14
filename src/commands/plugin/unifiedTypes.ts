@@ -2,30 +2,27 @@
  * Unified list items shown in the /plugin "Installed" tab, mixing plugins,
  * MCP servers, failed plugins and flagged (delisted) plugins.
  */
-import type { MCPServerConnection } from '../../services/mcp/types.js'
+import type {
+  ConfigScope,
+  MCPServerConnection,
+} from '../../services/mcp/types.js'
 import type { LoadedPlugin, PluginError } from '../../types/plugin.js'
+import type {
+  ExtendedPluginScope,
+  PersistablePluginScope,
+} from '../../utils/plugins/pluginIdentifier.js'
 
-/** Scope shown for an installed plugin or MCP server. */
-export type UnifiedInstalledScope =
-  | 'user'
-  | 'project'
-  | 'local'
-  | 'managed'
-  | 'builtin'
-  | 'flagged'
-  | 'enterprise'
-  | 'dynamic'
-  | 'claudeai'
-
-type UnifiedInstalledBase = {
+type UnifiedInstalledBase<S extends string> = {
   id: string
   name: string
   description?: string
-  scope: UnifiedInstalledScope
+  scope: S
 }
 
 /** An installed (possibly enabled/disabled) plugin. */
-export type UnifiedPluginItem = UnifiedInstalledBase & {
+export type UnifiedPluginItem = UnifiedInstalledBase<
+  PersistablePluginScope | 'builtin'
+> & {
   type: 'plugin'
   marketplace: string
   isEnabled: boolean
@@ -39,7 +36,7 @@ export type UnifiedPluginItem = UnifiedInstalledBase & {
 }
 
 /** An MCP server, either standalone or a child of a plugin. */
-export type UnifiedMcpItem = UnifiedInstalledBase & {
+export type UnifiedMcpItem = UnifiedInstalledBase<ConfigScope> & {
   type: 'mcp'
   status: 'connected' | 'disabled' | 'pending' | 'needs-auth' | 'failed'
   client: MCPServerConnection
@@ -48,22 +45,22 @@ export type UnifiedMcpItem = UnifiedInstalledBase & {
 }
 
 /** A plugin that failed to load entirely. */
-export type UnifiedFailedPluginItem = UnifiedInstalledBase & {
-  type: 'failed-plugin'
-  marketplace: string
-  errorCount: number
-  errors: PluginError[]
-}
+export type UnifiedFailedPluginItem =
+  UnifiedInstalledBase<PersistablePluginScope> & {
+    type: 'failed-plugin'
+    marketplace: string
+    errorCount: number
+    errors: PluginError[]
+  }
 
 /** A plugin that was removed from its marketplace but is still installed. */
-export type UnifiedFlaggedPluginItem = UnifiedInstalledBase & {
+export type UnifiedFlaggedPluginItem = UnifiedInstalledBase<'flagged'> & {
   type: 'flagged-plugin'
   marketplace: string
-  scope: 'flagged'
   reason: string
   text: string
-  /** Unix timestamp (ms) when the plugin was flagged. */
-  flaggedAt: number
+  /** ISO timestamp when the plugin was flagged. */
+  flaggedAt: string
 }
 
 /** Any row of the unified installed list. */
@@ -72,3 +69,6 @@ export type UnifiedInstalledItem =
   | UnifiedMcpItem
   | UnifiedFailedPluginItem
   | UnifiedFlaggedPluginItem
+
+/** Re-exported for consumers that need the plugin scope domain. */
+export type { ExtendedPluginScope, PersistablePluginScope }

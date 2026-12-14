@@ -57,14 +57,14 @@ export type OAuthTokenExchangeResponse = {
 
 /** Raw profile response from `/api/oauth/profile`. */
 export type OAuthProfileResponse = {
-  account?: {
-    uuid?: string
+  account: {
+    uuid: string
+    email?: string
     display_name?: string
-    email_address?: string
     created_at?: string
   }
-  organization?: {
-    uuid?: string
+  organization: {
+    uuid: string
     organization_type?: string
     rate_limit_tier?: RateLimitTier
     has_extra_usage_enabled?: boolean
@@ -80,7 +80,7 @@ export type UserRolesResponse = {
   organization_name?: string
 }
 
-/** Referral campaign identifier, e.g. the Claude Code guest pass campaign. */
+/** Referral campaign identifier, e.g. the Fang guest pass campaign. */
 export type ReferralCampaign = string
 
 /** Reward attached to a referral campaign (v1 campaigns). */

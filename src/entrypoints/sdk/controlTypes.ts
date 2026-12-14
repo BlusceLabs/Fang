@@ -1,3 +1,3 @@
 // SDK control protocol types for bridge subpath consumers.
-// The generated original is not part of this snapshot.
-export {}
+// Types are generated from the zod schemas in controlSchemas.ts.
+export * from './controlTypes.generated.js'

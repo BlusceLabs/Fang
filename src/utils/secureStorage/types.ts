@@ -50,6 +50,8 @@ export type SecureStorageData = {
   pluginSecrets?: Record<string, Record<string, string>>
   trustedDeviceToken?: string
   claudeAiOauth?: ClaudeAiOAuthData
+  /** Per-provider API keys saved by `/connect`, keyed by models.dev provider id. */
+  fangApiKeys?: Record<string, string>
   [key: string]: unknown
 }
 

@@ -1,0 +1,8 @@
+Plan the following task in detail before making any changes:
+
+1. Restate the goal in one sentence.
+2. Identify the files and modules involved.
+3. List the concrete steps, in order.
+4. Note risks and how to verify each step.
+
+Do not edit files yet. Produce the plan only.

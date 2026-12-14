@@ -4,7 +4,10 @@
  */
 import type { TaskType } from '../Task.js'
 import type { AgentId } from './ids.js'
-import type { Message } from './message.js'
+import type {
+  AssistantMessage,
+  NormalizedUserMessage,
+} from './message.js'
 
 /** Common shape of shell command progress (bash / powershell). */
 export type ShellProgress = {
@@ -38,7 +41,7 @@ export type PowerShellProgress = ShellProgress & {
 export type AgentToolProgress = {
   type: 'agent_progress'
   /** Latest message produced by the subagent. */
-  message: Message
+  message: AssistantMessage | NormalizedUserMessage
   /** The prompt that started the subagent. */
   prompt: string
   /** Id of the subagent. */
@@ -49,7 +52,7 @@ export type AgentToolProgress = {
 export type SkillToolProgress = {
   type: 'skill_progress'
   /** Latest message produced while running the skill. */
-  message: Message
+  message: AssistantMessage | NormalizedUserMessage
   /** The skill content being executed. */
   prompt: string
   /** Id of the agent running the skill. */
@@ -93,9 +96,13 @@ export type TaskOutputProgress = {
 
 /** Progress of a REPL tool call while evaluating code. */
 export type REPLToolProgress = {
-  type: 'repl_progress'
-  /** Partial output produced by the evaluation so far. */
-  output?: string
+  type: 'repl_tool_call'
+  /** Lifecycle phase of the inner tool call. */
+  phase: 'start' | 'end'
+  /** Name of the inner tool being run. */
+  toolName?: string
+  /** Input of the inner tool being run. */
+  toolInput?: unknown
 }
 
 /**

@@ -2350,7 +2350,7 @@ async function* queryModelAnthropicLegacy(
                 max_tokens: maxOutputTokens,
               })
               yield createAssistantAPIErrorMessage({
-                content: `${API_ERROR_MESSAGE_PREFIX}: Claude's response exceeded the ${
+                content: `${API_ERROR_MESSAGE_PREFIX}: Fang's response exceeded the ${
                   maxOutputTokens
                 } output token maximum. To configure this behavior, set the CLAUDE_CODE_MAX_OUTPUT_TOKENS environment variable.`,
                 apiError: 'max_output_tokens',
@@ -3087,10 +3087,10 @@ export function accumulateUsage(
     server_tool_use: {
       web_search_requests:
         totalUsage.server_tool_use.web_search_requests +
-        messageUsage.server_tool_use.web_search_requests,
+        (messageUsage.server_tool_use?.web_search_requests ?? 0),
       web_fetch_requests:
         totalUsage.server_tool_use.web_fetch_requests +
-        messageUsage.server_tool_use.web_fetch_requests,
+        (messageUsage.server_tool_use?.web_fetch_requests ?? 0),
     },
     service_tier: messageUsage.service_tier, // Use the most recent service tier
     cache_creation: {
@@ -3375,7 +3375,7 @@ export async function queryHaiku({
 type QueryWithModelOptions = Omit<Options, 'getToolPermissionContext'>
 
 /**
- * Query a specific model through the Claude Code infrastructure.
+ * Query a specific model through the Fang infrastructure.
  * This goes through the full query pipeline including proper authentication,
  * betas, and headers - unlike direct API calls.
  */

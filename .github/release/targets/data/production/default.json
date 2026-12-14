@@ -1,0 +1,39 @@
+{
+  "name": "fang-data-production",
+  "compatibilityDate": "2026-07-25",
+  "compatibilityFlags": ["nodejs_compat"],
+  "triggers": [
+    { "type": "fetch", "pattern": "fang.ai/data*", "zone": "fang.ai" },
+    { "type": "fetch", "pattern": "fang.ai/en/data*", "zone": "fang.ai" },
+    { "type": "fetch", "pattern": "fang.ai/zh/data*", "zone": "fang.ai" },
+    { "type": "fetch", "pattern": "fang.ai/zht/data*", "zone": "fang.ai" },
+    { "type": "fetch", "pattern": "fang.ai/ko/data*", "zone": "fang.ai" },
+    { "type": "fetch", "pattern": "fang.ai/de/data*", "zone": "fang.ai" },
+    { "type": "fetch", "pattern": "fang.ai/es/data*", "zone": "fang.ai" },
+    { "type": "fetch", "pattern": "fang.ai/fr/data*", "zone": "fang.ai" },
+    { "type": "fetch", "pattern": "fang.ai/it/data*", "zone": "fang.ai" },
+    { "type": "fetch", "pattern": "fang.ai/da/data*", "zone": "fang.ai" },
+    { "type": "fetch", "pattern": "fang.ai/ja/data*", "zone": "fang.ai" },
+    { "type": "fetch", "pattern": "fang.ai/pl/data*", "zone": "fang.ai" },
+    { "type": "fetch", "pattern": "fang.ai/ru/data*", "zone": "fang.ai" },
+    { "type": "fetch", "pattern": "fang.ai/uk/data*", "zone": "fang.ai" },
+    { "type": "fetch", "pattern": "fang.ai/ar/data*", "zone": "fang.ai" },
+    { "type": "fetch", "pattern": "fang.ai/no/data*", "zone": "fang.ai" },
+    { "type": "fetch", "pattern": "fang.ai/br/data*", "zone": "fang.ai" },
+    { "type": "fetch", "pattern": "fang.ai/th/data*", "zone": "fang.ai" },
+    { "type": "fetch", "pattern": "fang.ai/tr/data*", "zone": "fang.ai" }
+  ],
+  "observability": { "enabled": true },
+  "workersDev": false,
+  "previewUrls": false,
+  "env": {
+    "ASSETS": { "type": "assets" },
+    "OG_WORKER": { "type": "worker", "worker": "fang-data-og-production" },
+    "STAGE": { "type": "text", "value": "production" },
+    "PUBLIC_URL": { "type": "text", "value": "https://fang.ai/data" },
+    "DATA_DATABASE_HOST": { "type": "secret" },
+    "DATA_DATABASE_USERNAME": { "type": "secret" },
+    "DATA_DATABASE_PASSWORD": { "type": "secret" }
+  },
+  "manifest": { "type": "partial", "mainModule": "index.mjs", "modules": {} }
+}

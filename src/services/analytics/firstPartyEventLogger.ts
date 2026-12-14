@@ -370,7 +370,9 @@ export function initialize1PEventLogging(): void {
   firstPartyEventLoggerProvider = new LoggerProvider({
     resource,
     processors: [
-      new BatchLogRecordProcessor(eventLoggingExporter, {
+      // sdk-logs 3.x takes an options object ({ exporter, ... }).
+      new BatchLogRecordProcessor({
+        exporter: eventLoggingExporter,
         scheduledDelayMillis,
         maxExportBatchSize,
         maxQueueSize,
