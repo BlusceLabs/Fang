@@ -340,7 +340,7 @@ export function ConsoleOAuthFlow({
             </Box>
           </Box>}
       <Box paddingLeft={1} flexDirection="column" gap={1}>
-        <OAuthStatusMessage oauthStatus={oauthStatus} mode={mode} startingMessage={startingMessage} forcedMethodMessage={forcedMethodMessage} showPastePrompt={showPastePrompt} pastedCode={pastedCode} setPastedCode={setPastedCode} cursorOffset={cursorOffset} setCursorOffset={setCursorOffset} textInputColumns={textInputColumns} handleSubmitCode={handleSubmitCode} setOAuthStatus={setOAuthStatus} setLoginWithClaudeAi={setLoginWithClaudeAi} />
+        <OAuthStatusMessage oauthStatus={oauthStatus} mode={mode} startingMessage={startingMessage} forcedMethodMessage={forcedMethodMessage} showPastePrompt={showPastePrompt} pastedCode={pastedCode} setPastedCode={setPastedCode} cursorOffset={cursorOffset} setCursorOffset={setCursorOffset} textInputColumns={textInputColumns} handleSubmitCode={handleSubmitCode} setOAuthStatus={setOAuthStatus} setLoginWithClaudeAi={setLoginWithClaudeAi} showOtherProviders={showOtherProviders} setShowOtherProviders={setShowOtherProviders} providersCatalog={providersCatalog} onDone={onDone} />
       </Box>
     </Box>;
 }
@@ -358,6 +358,10 @@ type OAuthStatusMessageProps = {
   handleSubmitCode: (value: string, url: string) => void;
   setOAuthStatus: (status: OAuthStatus) => void;
   setLoginWithClaudeAi: (value: boolean) => void;
+  showOtherProviders: boolean;
+  setShowOtherProviders: (value: boolean) => void;
+  providersCatalog: Record<string, ModelsDevProvider> | null;
+  onDone(): void;
 };
 function OAuthStatusMessage(t0) {
   const $ = _c(51);
@@ -374,7 +378,11 @@ function OAuthStatusMessage(t0) {
     textInputColumns,
     handleSubmitCode,
     setOAuthStatus,
-    setLoginWithClaudeAi
+    setLoginWithClaudeAi,
+    showOtherProviders,
+    setShowOtherProviders,
+    providersCatalog,
+    onDone
   } = t0;
   switch (oauthStatus.state) {
     case "idle":
@@ -436,40 +444,32 @@ function OAuthStatusMessage(t0) {
           });
           onDone();
         }} onCancel={() => setShowOtherProviders(false)} /> : <Box><Spinner /><Text>Loading providers from models.dev…</Text></Box>) : undefined;
-        let t7;
-        if ($[6] !== setLoginWithClaudeAi || $[7] !== setOAuthStatus || $[8] !== showOtherProviders || $[9] !== providersCatalog) {
-          t7 = idleBody ?? <Box><Select options={t6} onChange={value_0 => {
-              if (value_0 === "other") {
-                logEvent("tengu_oauth_platform_selected", {});
-                setShowOtherProviders(true);
-              } else if (value_0 === "google") {
+        // Not memoized: the surrounding cache slots are shared with the
+        // message container below, and these values change rarely anyway.
+        const t7 = idleBody ?? <Box><Select options={t6} onChange={value_0 => {
+            if (value_0 === "other") {
+              logEvent("tengu_oauth_platform_selected", {});
+              setShowOtherProviders(true);
+            } else if (value_0 === "google") {
+              logEvent("tengu_oauth_claudeai_selected", {});
+              setTokenEnvOverrides?.({
+                FANG_PROVIDER: 'google',
+                FANG_MODEL: 'gemini-2.5-pro'
+              });
+              onDone();
+            } else {
+              setOAuthStatus({
+                state: "ready_to_start"
+              });
+              if (value_0 === "claudeai") {
                 logEvent("tengu_oauth_claudeai_selected", {});
-                setTokenEnvOverrides?.({
-                  FANG_PROVIDER: 'google',
-                  FANG_MODEL: 'gemini-2.5-pro'
-                });
-                onDone();
+                setLoginWithClaudeAi(true);
               } else {
-                setOAuthStatus({
-                  state: "ready_to_start"
-                });
-                if (value_0 === "claudeai") {
-                  logEvent("tengu_oauth_claudeai_selected", {});
-                  setLoginWithClaudeAi(true);
-                } else {
-                  logEvent("tengu_oauth_console_selected", {});
-                  setLoginWithClaudeAi(false);
-                }
+                logEvent("tengu_oauth_console_selected", {});
+                setLoginWithClaudeAi(false);
               }
-            }} /></Box>;
-          $[6] = setLoginWithClaudeAi;
-          $[7] = setOAuthStatus;
-          $[8] = showOtherProviders;
-          $[9] = providersCatalog;
-          $[10] = t7;
-        } else {
-          t7 = $[10];
-        }
+            }
+          }} /></Box>;
         let t8;
         if ($[9] !== t2 || $[10] !== t7) {
           t8 = <Box flexDirection="column" gap={1} marginTop={1}>{t2}{t3}{t7}</Box>;

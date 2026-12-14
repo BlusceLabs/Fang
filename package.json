@@ -1,6 +1,6 @@
 {
   "name": "fang",
-  "version": "0.0.28",
+  "version": "0.0.29",
   "private": true,
   "description": "Fang - terminal-based AI coding agent. Entry: src/main.tsx",
   "type": "module",
