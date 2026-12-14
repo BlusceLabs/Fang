@@ -20,6 +20,9 @@ import-details.txt
 missing-modules.txt
 tsc-baseline.txt
 
+# local backup of the original source
+.orig-src/
+
 # OS / editor
 .DS_Store
 Thumbs.db
