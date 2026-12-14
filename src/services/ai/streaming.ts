@@ -1,0 +1,199 @@
+/**
+ * Native AI SDK streaming for assistant turns.
+ *
+ * Emits the app's internal stream items directly from `streamText`:
+ *  - `stream_event` items wrap the AI SDK's own stream parts (no translation)
+ *  - `assistant` items carry completed content blocks (text / thinking /
+ *    tool_use) so downstream tool execution and the transcript work unchanged
+ */
+
+import { jsonSchema, streamText, tool, type ToolSet } from 'ai'
+import { randomUUID } from 'crypto'
+
+import { toModelMessages, type InternalMessage } from './convert.js'
+import { getLanguageModel } from './provider.js'
+
+// ── Tool input ───────────────────────────────────────────────────────────
+
+export interface NativeTool {
+  name: string
+  description: string
+  /** Plain JSON schema, when the tool provides one. */
+  inputJSONSchema?: Record<string, unknown>
+  /** Zod (or other Standard Schema) validator, when the tool provides one. */
+  inputSchema?: unknown
+}
+
+function toToolSet(tools: readonly NativeTool[]): ToolSet | undefined {
+  if (tools.length === 0) return undefined
+  const set: ToolSet = {}
+  for (const def of tools) {
+    set[def.name] = tool({
+      description: def.description,
+      ...(def.inputJSONSchema
+        ? { inputSchema: jsonSchema(def.inputJSONSchema) }
+        : def.inputSchema
+          ? { inputSchema: def.inputSchema as never }
+          : {}),
+    })
+  }
+  return set
+}
+
+// ── Stream items ────────────────────────────────────────────────────────
+
+export interface AssistantContentBlock {
+  type: 'text' | 'thinking' | 'tool_use'
+  [key: string]: unknown
+}
+
+export interface NativeAssistantMessage {
+  type: 'assistant'
+  message: {
+    id: string
+    type: 'message'
+    role: 'assistant'
+    model: string
+    content: AssistantContentBlock[]
+    stop_reason: string | null
+    stop_sequence: null
+    usage: {
+      input_tokens: number
+      output_tokens: number
+      cache_read_input_tokens: number
+      cache_creation_input_tokens: number
+    }
+  }
+  requestId?: string
+  uuid: string
+  timestamp: string
+}
+
+export type NativeStreamItem =
+  | { type: 'stream_event'; event: unknown; ttftMs?: number }
+  | NativeAssistantMessage
+
+export interface NativeStreamOptions {
+  messages: InternalMessage[]
+  system: string
+  tools: readonly NativeTool[]
+  model: string
+  signal: AbortSignal
+  maxOutputTokens?: number
+  temperature?: number
+}
+
+// ── Streaming ───────────────────────────────────────────────────────────
+
+/**
+ * Run one assistant turn through the AI SDK, yielding stream parts and
+ * completed content blocks.
+ */
+export async function* streamAssistant(
+  opts: NativeStreamOptions,
+): AsyncGenerator<NativeStreamItem> {
+  const startedAt = Date.now()
+  let firstChunkAt: number | undefined
+
+  const result = streamText({
+    model: await getLanguageModel(),
+    system: opts.system,
+    messages: toModelMessages(opts.messages),
+    ...(toToolSet(opts.tools) ? { tools: toToolSet(opts.tools) } : {}),
+    abortSignal: opts.signal,
+    ...(opts.maxOutputTokens !== undefined
+      ? { maxOutputTokens: opts.maxOutputTokens }
+      : {}),
+    ...(opts.temperature !== undefined
+      ? { temperature: opts.temperature }
+      : {}),
+  })
+
+  // Accumulators for the content block currently being produced.
+  let text = ''
+  let thinking = ''
+
+  const usage = {
+    input_tokens: 0,
+    output_tokens: 0,
+    cache_read_input_tokens: 0,
+    cache_creation_input_tokens: 0,
+  }
+  let stopReason: string | null = null
+
+  const makeMessage = (block: AssistantContentBlock): NativeAssistantMessage => ({
+    type: 'assistant',
+    message: {
+      id: `msg_${randomUUID()}`,
+      type: 'message',
+      role: 'assistant',
+      model: opts.model,
+      content: [block],
+      stop_reason: stopReason,
+      stop_sequence: null,
+      usage: { ...usage },
+    },
+    uuid: randomUUID(),
+    timestamp: new Date().toISOString(),
+  })
+
+  for await (const part of result.fullStream) {
+    if (firstChunkAt === undefined) firstChunkAt = Date.now()
+    const ttftMs = firstChunkAt - startedAt
+    yield {
+      type: 'stream_event',
+      event: part,
+      ...(part.type === 'start' ? { ttftMs } : {}),
+    }
+
+    switch (part.type) {
+      case 'text-delta':
+        text += part.text
+        break
+      case 'text-end':
+        if (text) {
+          yield makeMessage({ type: 'text', text })
+          text = ''
+        }
+        break
+      case 'reasoning-delta':
+        thinking += part.text
+        break
+      case 'reasoning-end':
+        if (thinking) {
+          yield makeMessage({
+            type: 'thinking',
+            thinking,
+            signature: '',
+          })
+          thinking = ''
+        }
+        break
+      case 'tool-call':
+        yield makeMessage({
+          type: 'tool_use',
+          id: part.toolCallId,
+          name: part.toolName,
+          input: part.input,
+        })
+        break
+      case 'finish': {
+        const total = part.totalUsage
+        usage.input_tokens = total?.inputTokens ?? 0
+        usage.output_tokens = total?.outputTokens ?? 0
+        usage.cache_read_input_tokens = total?.cachedInputTokens ?? 0
+        stopReason =
+          part.finishReason === 'tool-calls'
+            ? 'tool_use'
+            : part.finishReason === 'length'
+              ? 'max_tokens'
+              : 'end_turn'
+        break
+      }
+      case 'error': {
+        const error = part.error
+        throw error instanceof Error ? error : new Error(String(error))
+      }
+    }
+  }
+}

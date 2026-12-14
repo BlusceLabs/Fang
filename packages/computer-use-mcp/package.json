@@ -1,0 +1,26 @@
+{
+  "name": "@ant/computer-use-mcp",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Local build of the computer-use MCP package (types, tool defs, session binding).",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./types": {
+      "types": "./src/types.ts",
+      "default": "./src/types.ts"
+    },
+    "./sentinelApps": {
+      "types": "./src/sentinelApps.ts",
+      "default": "./src/sentinelApps.ts"
+    }
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2"
+  }
+}
