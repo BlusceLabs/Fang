@@ -16,6 +16,8 @@ import {
 import { truncate } from '../../utils/format.js'
 import { getDisplayPath } from '../../utils/file.js'
 import { Clawd } from './Clawd.js'
+import { ExperimentEnrollmentNotice } from './ExperimentEnrollmentNotice.js'
+import { GateOverridesWarning } from './GateOverridesWarning.js'
 import { FeedColumn } from './FeedColumn.js'
 import {
   createRecentActivityFeed,

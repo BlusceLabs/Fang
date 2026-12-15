@@ -6,8 +6,14 @@
  * - 'responding': streaming a response
  * - 'thinking': extended thinking in progress
  * - 'tool-use': a tool is running
+ * - 'tool-input': the model is streaming tool input
  */
-export type SpinnerMode = 'requesting' | 'responding' | 'thinking' | 'tool-use'
+export type SpinnerMode =
+  | 'requesting'
+  | 'responding'
+  | 'thinking'
+  | 'tool-use'
+  | 'tool-input'
 
 /** An RGB color used for shimmer/interpolation effects. */
 export type RGBColor = {

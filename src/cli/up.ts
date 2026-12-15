@@ -14,7 +14,7 @@ import { getCwd } from '../utils/cwd.js'
 function findNearestClaudeMd(startDir: string): string | null {
   let dir = startDir
   for (;;) {
-    for (const name of ['FANG.md', 'CLAUDE.md']) {
+    for (const name of ['FANG.md']) {
       const candidate = join(dir, name)
       try {
         readFileSync(candidate)

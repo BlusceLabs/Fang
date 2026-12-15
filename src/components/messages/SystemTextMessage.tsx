@@ -38,6 +38,10 @@ import {
 import { getGlobalConfig } from '../../utils/config.js'
 import Link from '../../ink/components/Link.js'
 import ThemedText from '../design-system/ThemedText.js'
+
+// Ant-only: show hook timing in stop-hook summaries once hooks took longer
+// than this (otherwise the summary is only shown for errors).
+const HOOK_TIMING_DISPLAY_THRESHOLD_MS = 500
 import { CtrlOToExpand } from '../CtrlOToExpand.js'
 import { useAppStateStore } from '../../state/AppState.js'
 import { isBackgroundTask, type TaskState } from '../../tasks/types.js'

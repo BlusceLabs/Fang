@@ -4,8 +4,10 @@
 import type { APIError } from '@anthropic-ai/sdk'
 import type {
   BetaContentBlock,
+  BetaMessage,
   BetaRawMessageStreamEvent,
   BetaToolUseBlock,
+  BetaUsage,
 } from '@anthropic-ai/sdk/resources/beta/messages/messages.mjs'
 import type {
   ContentBlockParam,
@@ -76,10 +78,10 @@ export type AssistantMessage = {
     role: 'assistant'
     model: string
     content: BetaContentBlock[]
-    stop_reason: string | null
+    stop_reason: BetaMessage['stop_reason']
     stop_sequence: string | null
     type: 'message'
-    usage: unknown
+    usage: BetaUsage
     container?: unknown
     context_management?: unknown
   }
@@ -179,6 +181,8 @@ export type CompactMetadata = {
   }
   userContext?: string
   messagesSummarized?: number
+  /** Tool names discovered (loaded) before compaction. */
+  preCompactDiscoveredTools?: string[]
 }
 
 /** Marker inserted when the conversation is compacted. */
@@ -269,6 +273,8 @@ export type SystemAwaySummaryMessage = SystemMessageBase & {
 export type SystemMemorySavedMessage = SystemMessageBase & {
   subtype: 'memory_saved'
   writtenPaths: string[]
+  /** Verb shown in the summary, e.g. 'Saved' or 'Updated'. */
+  verb?: string
 }
 
 /** Notification that background agents were stopped by the user. */
@@ -338,10 +344,15 @@ export type SystemMessage =
 // Stream control events
 // ---------------------------------------------------------------------------
 
+/** AI-SDK style stream parts forwarded by the AI provider layer. */
+export type AiStreamPart =
+  | { type: 'text-start'; id?: string }
+  | { type: 'text-delta'; id?: string; text: string }
+
 /** Raw streaming event forwarded from the API. */
 export type StreamEvent = {
   type: 'stream_event'
-  event: BetaRawMessageStreamEvent
+  event: BetaRawMessageStreamEvent | AiStreamPart
   /** Time to first token, when known. */
   ttftMs?: number
 }

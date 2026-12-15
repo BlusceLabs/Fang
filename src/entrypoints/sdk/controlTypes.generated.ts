@@ -32,6 +32,17 @@ import {
   SDKControlGetSettingsResponseSchema,
   SDKControlElicitationRequestSchema,
   SDKControlElicitationResponseSchema,
+  SDKControlEndSessionRequestSchema,
+  SDKControlGenerateSessionTitleRequestSchema,
+  SDKControlSideQuestionRequestSchema,
+  SDKControlChannelEnableRequestSchema,
+  SDKControlClaudeAuthenticateRequestSchema,
+  SDKControlClaudeOauthCallbackRequestSchema,
+  SDKControlClaudeOauthWaitForCompletionRequestSchema,
+  SDKControlMcpAuthenticateRequestSchema,
+  SDKControlMcpClearAuthRequestSchema,
+  SDKControlMcpOauthCallbackUrlRequestSchema,
+  SDKControlRemoteControlRequestSchema,
   SDKControlRequestInnerSchema,
   SDKControlRequestSchema,
   ControlResponseSchema,
@@ -75,6 +86,17 @@ export type SDKControlGetSettingsRequest = z.infer<ReturnType<typeof SDKControlG
 export type SDKControlGetSettingsResponse = z.infer<ReturnType<typeof SDKControlGetSettingsResponseSchema>>
 export type SDKControlElicitationRequest = z.infer<ReturnType<typeof SDKControlElicitationRequestSchema>>
 export type SDKControlElicitationResponse = z.infer<ReturnType<typeof SDKControlElicitationResponseSchema>>
+export type SDKControlEndSessionRequest = z.infer<ReturnType<typeof SDKControlEndSessionRequestSchema>>
+export type SDKControlGenerateSessionTitleRequest = z.infer<ReturnType<typeof SDKControlGenerateSessionTitleRequestSchema>>
+export type SDKControlSideQuestionRequest = z.infer<ReturnType<typeof SDKControlSideQuestionRequestSchema>>
+export type SDKControlChannelEnableRequest = z.infer<ReturnType<typeof SDKControlChannelEnableRequestSchema>>
+export type SDKControlClaudeAuthenticateRequest = z.infer<ReturnType<typeof SDKControlClaudeAuthenticateRequestSchema>>
+export type SDKControlClaudeOauthCallbackRequest = z.infer<ReturnType<typeof SDKControlClaudeOauthCallbackRequestSchema>>
+export type SDKControlClaudeOauthWaitForCompletionRequest = z.infer<ReturnType<typeof SDKControlClaudeOauthWaitForCompletionRequestSchema>>
+export type SDKControlMcpAuthenticateRequest = z.infer<ReturnType<typeof SDKControlMcpAuthenticateRequestSchema>>
+export type SDKControlMcpClearAuthRequest = z.infer<ReturnType<typeof SDKControlMcpClearAuthRequestSchema>>
+export type SDKControlMcpOauthCallbackUrlRequest = z.infer<ReturnType<typeof SDKControlMcpOauthCallbackUrlRequestSchema>>
+export type SDKControlRemoteControlRequest = z.infer<ReturnType<typeof SDKControlRemoteControlRequestSchema>>
 export type SDKControlRequestInner = z.infer<ReturnType<typeof SDKControlRequestInnerSchema>>
 export type SDKControlRequest = z.infer<ReturnType<typeof SDKControlRequestSchema>>
 export type ControlResponse = z.infer<ReturnType<typeof ControlResponseSchema>>

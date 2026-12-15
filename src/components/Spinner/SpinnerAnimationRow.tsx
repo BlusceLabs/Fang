@@ -59,7 +59,8 @@ export type SpinnerAnimationRowProps = {
   // Thinking (state owned by parent, mode-dependent)
   thinkingStatus: 'thinking' | number | null
   effortSuffix: string
-
+  /** Ant-only TTFT/OTPS text folded into the status line. */
+  ttftText?: string | null
 }
 
 /**
@@ -93,6 +94,7 @@ export function SpinnerAnimationRow({
   leaderIsIdle = false,
   thinkingStatus,
   effortSuffix,
+  ttftText,
 }: SpinnerAnimationRowProps): React.ReactNode {
   const [viewportRef, time] = useAnimationFrame(reducedMotion ? null : 50)
 
@@ -200,13 +202,17 @@ export function SpinnerAnimationRow({
       : typeof thinkingStatus === 'number'
         ? `thought for ${Math.max(1, Math.round(thinkingStatus / 1000))}s`
         : null
+  // Fold ant-only TTFT/OTPS into the same status text.
+  if (ttftText) {
+    thinkingText = thinkingText ? `${thinkingText} · ${ttftText}` : ttftText
+  }
   let thinkingWidthValue = thinkingText ? stringWidth(thinkingText) : 0
 
   // === Progressive width gating ===
   const messageWidth = glimmerMessageWidth + 2
   const sep = SEP_WIDTH
 
-  const wantsThinking = thinkingStatus !== null
+  const wantsThinking = thinkingStatus !== null || Boolean(ttftText)
   const wantsTimerAndTokens =
     verbose || hasRunningTeammates || effectiveElapsedMs > SHOW_TOKENS_AFTER_MS
 

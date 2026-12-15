@@ -551,6 +551,9 @@ import {
 } from '../buddy/CompanionSprite.js'
 import { fireCompanionObserver } from '../buddy/observer.js'
 import { DevBar } from '../components/DevBar.js'
+import { UltraplanChoiceDialog } from '../components/UltraplanChoiceDialog.js'
+import { UltraplanLaunchDialog } from '../components/UltraplanLaunchDialog.js'
+import { launchUltraplan } from '../commands/ultraplan.js'
 // Session manager removed - using AppState now
 import type { RemoteSessionConfig } from '../remote/RemoteSessionManager.js'
 import { REMOTE_SAFE_COMMANDS } from '../commands.js'

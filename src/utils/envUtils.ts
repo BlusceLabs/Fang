@@ -9,20 +9,11 @@ import { join } from 'path'
 // is still honored for compatibility.
 export const getClaudeConfigHomeDir = memoize(
   (): string => {
-    const explicit =
-      process.env.FANG_CONFIG_DIR ?? process.env.CLAUDE_CONFIG_DIR
+    const explicit = process.env.FANG_CONFIG_DIR
     if (explicit) return explicit.normalize('NFC')
-    // Prefer ~/.fang; fall back to the legacy ~/.claude when only it exists.
-    const legacyDir = join(homedir(), '.claude')
-    const fangDir = join(homedir(), '.fang')
-    return (
-      existsSync(fangDir) || !existsSync(legacyDir) ? fangDir : legacyDir
-    ).normalize('NFC')
+    return join(homedir(), '.fang').normalize('NFC')
   },
-  () =>
-    `${process.env.FANG_CONFIG_DIR ?? ''}\u0000${
-      process.env.FANG_CONFIG_DIR ?? ''
-    }`,
+  () => `${process.env.FANG_CONFIG_DIR ?? ''}`,
 )
 
 export function getTeamsDir(): string {

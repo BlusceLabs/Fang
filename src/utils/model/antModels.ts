@@ -39,6 +39,8 @@ export type AntModel = {
 export type AntModelOverrideConfig = {
   /** Model used when the user passes no --model. */
   defaultModel?: string
+  /** Extra text appended to the system prompt for internal models. */
+  defaultSystemPromptSuffix?: string
   models?: AntModel[]
 }
 

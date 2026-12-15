@@ -86,35 +86,21 @@ const teamMemPaths = feature('TEAMMEM')
 
 let hasLoggedInitialLoad = false
 
-/** Instruction file names, preferring Fang's and falling back to Claude's. */
+/** Instruction file names. */
 export const MEMORY_FILE_NAME = 'FANG.md'
 export const LOCAL_MEMORY_FILE_NAME = 'FANG.local.md'
-const LEGACY_MEMORY_FILE_NAMES = ['CLAUDE.md', 'CLAUDE.local.md'] as const
 
-/**
- * Paths to check for a memory file in `dir`: the Fang name first, then the
- * legacy Claude names (so existing projects keep working).
- */
+/** Paths to check for a memory file in `dir`. */
 function memoryFileCandidates(dir: string, local: boolean): string[] {
   if (local) {
-    return [join(dir, LOCAL_MEMORY_FILE_NAME), join(dir, 'CLAUDE.local.md')]
+    return [join(dir, LOCAL_MEMORY_FILE_NAME)]
   }
-  return [
-    join(dir, MEMORY_FILE_NAME),
-    join(dir, 'CLAUDE.md'),
-    join(dir, '.fang', MEMORY_FILE_NAME),
-    join(dir, '.fang', 'CLAUDE.md'),
-    join(dir, '.claude', 'CLAUDE.md'),
-  ]
+  return [join(dir, MEMORY_FILE_NAME), join(dir, '.fang', MEMORY_FILE_NAME)]
 }
 
-/** True when the path is one of the instruction file names (Fang or legacy). */
+/** True when the path is one of the instruction file names. */
 export function isMemoryFileName(name: string): boolean {
-  return (
-    name === MEMORY_FILE_NAME ||
-    name === LOCAL_MEMORY_FILE_NAME ||
-    LEGACY_MEMORY_FILE_NAMES.includes(name as (typeof LEGACY_MEMORY_FILE_NAMES)[number])
-  )
+  return name === MEMORY_FILE_NAME || name === LOCAL_MEMORY_FILE_NAME
 }
 
 const MEMORY_INSTRUCTION_PROMPT =
@@ -1336,7 +1322,7 @@ export async function getConditionalRulesForCwdLevelDirectory(
   targetPath: string,
   processedPaths: Set<string>,
 ): Promise<MemoryFileInfo[]> {
-  const rulesDir = join(dir, '.claude', 'rules')
+  const rulesDir = join(dir, '.fang', 'rules')
   return processConditionedMdRules(
     targetPath,
     rulesDir,
@@ -1441,16 +1427,15 @@ export async function shouldShowClaudeMdExternalIncludesWarning(): Promise<boole
 export function isMemoryFilePath(filePath: string): boolean {
   const name = basename(filePath)
 
-  // FANG.md / FANG.local.md (or legacy CLAUDE names) anywhere
+  // FANG.md / FANG.local.md anywhere
   if (isMemoryFileName(name)) {
     return true
   }
 
-  // .md files in .fang/rules/ (or legacy .claude/rules/) directories
+  // .md files in .fang/rules/ directories
   if (
     name.endsWith('.md') &&
-    (filePath.includes(`${sep}.fang${sep}rules${sep}`) ||
-      filePath.includes(`${sep}.claude${sep}rules${sep}`))
+    filePath.includes(`${sep}.fang${sep}rules${sep}`)
   ) {
     return true
   }

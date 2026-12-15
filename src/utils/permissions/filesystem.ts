@@ -210,10 +210,10 @@ export function isClaudeSettingsPath(filePath: string): boolean {
 
   // Use platform separator so endsWith checks work on both Unix (/) and Windows (\)
   if (
-    normalizedPath.endsWith(`${sep}.claude${sep}settings.json`) ||
-    normalizedPath.endsWith(`${sep}.claude${sep}settings.local.json`)
+    normalizedPath.endsWith(`${sep}.fang${sep}settings.json`) ||
+    normalizedPath.endsWith(`${sep}.fang${sep}settings.local.json`)
   ) {
-    // Include .claude/settings.json even for other projects
+    // Include .fang/settings.json even for other projects
     return true
   }
   // Check for current project's settings files (including managed settings and CLI args)
@@ -455,11 +455,11 @@ function isDangerousFilePathToAutoEdit(path: string): boolean {
         continue
       }
 
-      // Special case: .claude/worktrees/ is a structural path (where Claude stores
-      // git worktrees), not a user-created dangerous directory. Skip the .claude
-      // segment when it's followed by 'worktrees'. Any nested .claude directories
+      // Special case: .fang/worktrees/ is a structural path (where Fang stores
+      // git worktrees), not a user-created dangerous directory. Skip the .fang
+      // segment when it's followed by 'worktrees'. Any nested .fang directories
       // within the worktree (not followed by 'worktrees') are still blocked.
-      if (dir === '.claude') {
+      if (dir === '.fang') {
         const nextSegment = pathSegments[i + 1]
         if (
           nextSegment &&

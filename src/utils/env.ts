@@ -21,9 +21,9 @@ export const getGlobalClaudeFile = memoize((): string => {
   // other tools on the machine may still use it.
   if (!getFsImplementation().existsSync(fangFile)) {
     const legacyHome =
-      process.env.FANG_CONFIG_DIR ?? join(homedir(), '.claude')
+      process.env.FANG_CONFIG_DIR ?? join(homedir(), '.fang')
     const legacyCandidates = [
-      join(configDir, `.claude${suffix}.json`),
+      join(configDir, `.fang${suffix}.json`),
       join(legacyHome, '.config.json'),
     ]
     for (const legacy of legacyCandidates) {

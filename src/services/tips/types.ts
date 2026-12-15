@@ -2,12 +2,12 @@
  * Types for the spinner tips system.
  */
 import type { FileStateCache } from '../../utils/fileStateCache.js'
-import type { Theme } from '../../utils/theme.js'
+import type { ThemeName } from '../../utils/theme.js'
 
 /** Context made available to tip relevance checks and content builders. */
 export type TipContext = {
-  /** Active UI theme (for tips that colorize their content). */
-  theme: Theme
+  /** Active UI theme name (for tips that colorize their content). */
+  theme: ThemeName
   /** Files read so far this session (for file-type-aware tips). */
   readFileState?: FileStateCache
   /** Bash commands run so far this session (for CLI-aware tips). */

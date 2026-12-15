@@ -1350,7 +1350,9 @@ async function streamCompactSummary({
           const charactersStreamed =
             event.event.type === 'text-delta'
               ? event.event.text.length
-              : event.event.delta.text.length
+              : event.event.delta.type === 'text_delta'
+                ? event.event.delta.text.length
+                : 0
           context.setResponseLength?.(length => length + charactersStreamed)
         }
 

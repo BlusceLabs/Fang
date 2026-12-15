@@ -12,6 +12,7 @@ import { Pane } from '../design-system/Pane.js'
 import { Tabs, Tab } from '../design-system/Tabs.js'
 import { Status, buildDiagnostics } from './Status.js'
 import { Config } from './Config.js'
+import { Gates } from './Gates.js'
 import { Usage } from './Usage.js'
 import type {
   LocalJSXCommandContext,

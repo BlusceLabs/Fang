@@ -56,6 +56,48 @@ const SPINNER_FRAMES = [
   ...[...DEFAULT_CHARACTERS].reverse(),
 ]
 
+/** One API request's performance metrics (ant-only spinner display). */
+export type ApiMetricsEntry = {
+  ttftMs: number
+  firstTokenTime: number
+  lastTokenTime: number
+  responseLengthBaseline: number
+  // Tracks responseLengthRef at the time of the last content addition.
+  endResponseLength: number
+}
+
+/**
+ * Format TTFT (median across this turn's requests) and aggregate output
+ * tokens per second for the status line.
+ */
+function computeTtftText(entries: ApiMetricsEntry[]): string | null {
+  if (entries.length === 0) return null
+
+  const ttfts = entries
+    .map(entry => entry.ttftMs)
+    .filter(ms => ms > 0)
+    .sort((a, b) => a - b)
+  const medianTtft =
+    ttfts.length > 0 ? ttfts[Math.floor(ttfts.length / 2)] : undefined
+
+  const totalTokens = entries.reduce(
+    (sum, entry) =>
+      sum +
+      Math.max(0, entry.endResponseLength - entry.responseLengthBaseline),
+    0,
+  )
+  const totalMs = entries.reduce(
+    (sum, entry) => sum + Math.max(0, entry.lastTokenTime - entry.firstTokenTime),
+    0,
+  )
+  const otps = totalMs > 0 ? totalTokens / (totalMs / 1000) : undefined
+
+  const parts: string[] = []
+  if (medianTtft !== undefined) parts.push(`${(medianTtft / 1000).toFixed(1)}s ttft`)
+  if (otps !== undefined && Number.isFinite(otps)) parts.push(`${Math.round(otps)} tok/s`)
+  return parts.length > 0 ? parts.join(' · ') : null
+}
+
 
 type Props = {
   mode: SpinnerMode
@@ -70,6 +112,8 @@ type Props = {
   spinnerSuffix?: string | null
   verbose: boolean
   hasActiveTools?: boolean
+  /** Per-request API metrics for the ant-only TTFT/OTPS display. */
+  apiMetricsRef?: React.RefObject<ApiMetricsEntry[]>
   /** Leader's turn has completed (no active query). Used to suppress stall-red spinner when only teammates are running. */
   leaderIsIdle?: boolean
 }
@@ -124,6 +168,7 @@ function SpinnerWithVerbInner({
   spinnerSuffix,
   verbose,
   hasActiveTools = false,
+  apiMetricsRef,
   leaderIsIdle = false,
 }: Props): React.ReactNode {
   const settings = useSettings()
@@ -395,6 +440,7 @@ function SpinnerWithVerbInner({
         leaderIsIdle={leaderIsIdle}
         thinkingStatus={thinkingStatus}
         effortSuffix={effortSuffix}
+        ttftText={ttftText}
       />
       {showSpinnerTree && hasRunningTeammates ? (
         <TeammateSpinnerTree
