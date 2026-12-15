@@ -22,12 +22,12 @@ type WriteFileOptionsWithFlush =
 /**
  * Threshold in milliseconds for logging slow JSON/clone operations.
  * Operations taking longer than this will be logged for debugging.
- * - Override: set CLAUDE_CODE_SLOW_OPERATION_THRESHOLD_MS to a number
+ * - Override: set FANG_SLOW_OPERATION_THRESHOLD_MS to a number
  * - Dev builds: 20ms (lower threshold for development)
  * - Ants: 300ms (enabled for all internal users)
  */
 const SLOW_OPERATION_THRESHOLD_MS = (() => {
-  const envValue = process.env.CLAUDE_CODE_SLOW_OPERATION_THRESHOLD_MS
+  const envValue = process.env.FANG_SLOW_OPERATION_THRESHOLD_MS
   if (envValue !== undefined) {
     const parsed = Number(envValue)
     if (!Number.isNaN(parsed) && parsed >= 0) {
@@ -48,13 +48,13 @@ export { SLOW_OPERATION_THRESHOLD_MS }
 
 // Module-level re-entrancy guard. logForDebugging writes to a debug file via
 // appendFileSync, which goes through slowLogging again. Without this guard,
-// a slow appendFileSync → dispose → logForDebugging → appendFileSync → dispose → ...
+// a slow appendFileSync â†’ dispose â†’ logForDebugging â†’ appendFileSync â†’ dispose â†’ ...
 let isLogging = false
 
 /**
  * Extract the first stack frame outside this file, so the DevBar warning
  * points at the actual caller instead of a useless `Object{N keys}`.
- * Only called when an operation was actually slow — never on the fast path.
+ * Only called when an operation was actually slow â€” never on the fast path.
  */
 export function callerFrame(stack: string | undefined): string {
   if (!stack) return ''
@@ -68,7 +68,7 @@ export function callerFrame(stack: string | undefined): string {
 
 /**
  * Builds a human-readable description from tagged template arguments.
- * Only called when an operation was actually slow — never on the fast path.
+ * Only called when an operation was actually slow â€” never on the fast path.
  *
  * args[0] = TemplateStringsArray, args[1..n] = interpolated values
  */
@@ -84,7 +84,7 @@ function buildDescription(args: IArguments): string {
       } else if (v !== null && typeof v === 'object') {
         result += `Object{${Object.keys(v as Record<string, unknown>).length} keys}`
       } else if (typeof v === 'string') {
-        result += v.length > 80 ? `${v.slice(0, 80)}…` : v
+        result += v.length > 80 ? `${v.slice(0, 80)}â€¦` : v
       } else {
         result += String(v)
       }
@@ -102,7 +102,7 @@ class AntSlowLogger {
     this.startTime = performance.now()
     this.args = args
     // V8/JSC capture the stack at construction but defer the expensive string
-    // formatting until .stack is read — so this stays off the fast path.
+    // formatting until .stack is read â€” so this stays off the fast path.
     this.err = new Error()
   }
 

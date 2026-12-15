@@ -5,6 +5,7 @@
 import { readdir, readFile } from 'fs/promises'
 import { connect } from 'net'
 import { join } from 'path'
+import { getSessionId } from '../bootstrap/state.js'
 import type { SessionKind } from './concurrentSessions.js'
 import { getClaudeConfigHomeDir } from './envUtils.js'
 import { isProcessRunning } from './genericProcessUtils.js'
@@ -73,11 +74,16 @@ export function sendToUdsSocket(
   socketPath: string,
   message: string,
 ): Promise<void> {
+  const envelope = JSON.stringify({
+    version: 1,
+    from: process.env.FANG_SESSION_NAME ?? getSessionId(),
+    message,
+  })
   return new Promise((resolve, reject) => {
     const socket = connect(socketPath)
     socket.once('error', reject)
     socket.once('connect', () => {
-      socket.end(message, 'utf8', () => resolve())
+      socket.end(envelope, 'utf8', () => resolve())
     })
   })
 }

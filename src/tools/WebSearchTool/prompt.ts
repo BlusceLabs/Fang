@@ -5,11 +5,11 @@ export const WEB_SEARCH_TOOL_NAME = 'WebSearch'
 export function getWebSearchPrompt(): string {
   const currentMonthYear = getLocalMonthYear()
   return `
-- Allows Fang to search the web and use the results to inform responses
+- Searches the web using the search provider the user configured (Exa, Tavily, Parallel, Firecrawl, or TinyFish)
 - Provides up-to-date information for current events and recent data
-- Returns search result information formatted as search result blocks, including links as markdown hyperlinks
-- Use this tool for accessing information beyond Fang's knowledge cutoff
-- Searches are performed automatically within a single API call
+- Returns result titles, URLs, and excerpts in the tool result
+- Use this tool for information beyond your knowledge cutoff
+- Use the correct year in queries; the current month is ${currentMonthYear}
 
 CRITICAL REQUIREMENT - You MUST follow this:
   - After answering the user's question, you MUST include a "Sources:" section at the end of your response
@@ -25,10 +25,7 @@ CRITICAL REQUIREMENT - You MUST follow this:
 
 Usage notes:
   - Domain filtering is supported to include or block specific websites
-  - Web search is only available in the US
-
-IMPORTANT - Use the correct year in search queries:
-  - The current month is ${currentMonthYear}. You MUST use this year when searching for recent information, documentation, or current events.
-  - Example: If the user asks for "latest React docs", search for "React documentation" with the current year, NOT last year
+  - The search provider is chosen by the user (\`/websearch\`); API providers are preferred when configured, otherwise built-in engines are used
+  - Prefer a single well-phrased query over many narrow ones; result excerpts are usually enough to answer
 `
 }

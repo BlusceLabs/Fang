@@ -11,6 +11,7 @@ import { registerCleanup } from './cleanupRegistry.js'
 import { logForDebugging } from './debug.js'
 import { enqueue } from './messageQueueManager.js'
 import { isProcessRunning } from './genericProcessUtils.js'
+import { escapeXml } from './xml.js'
 
 let server: Server | null = null
 let onEnqueue: (() => void) | undefined
@@ -39,27 +40,31 @@ function removeStaleSocket(socketPath: string): void {
 }
 
 function handleIncomingMessage(raw: string): void {
-  const message = raw.trim()
-  if (!message) return
+  const payload = raw.trim()
+  if (!payload) return
 
-  // Accept both plain text and a JSON envelope { message: "..." }.
-  let text = message
+  // Peers send a JSON envelope { version, from, message }; accept plain text
+  // from older senders too.
+  let from = 'unknown'
+  let text = payload
   try {
-    const parsed = JSON.parse(message) as { message?: unknown }
-    if (parsed && typeof parsed === 'object' && typeof parsed.message === 'string') {
-      text = parsed.message
+    const parsed = JSON.parse(payload) as { from?: unknown; message?: unknown }
+    if (parsed && typeof parsed === 'object') {
+      if (typeof parsed.from === 'string') from = parsed.from
+      if (typeof parsed.message === 'string') text = parsed.message
     }
   } catch {
     // plain text
   }
 
-  enqueue({ value: text, mode: 'prompt', priority: 'now' })
+  const wrapped = `<cross-session-message from="${escapeXml(from)}">${text}</cross-session-message>`
+  enqueue({ value: wrapped, mode: 'prompt', priority: 'now' })
   onEnqueue?.()
 }
 
 /**
  * Start the messaging server. Idempotent. Exports
- * CLAUDE_CODE_MESSAGING_SOCKET so child processes can find the socket.
+ * FANG_MESSAGING_SOCKET so child processes can find the socket.
  */
 export async function startUdsMessaging(
   socketPath: string,
@@ -91,7 +96,7 @@ export async function startUdsMessaging(
   })
 
   server = srv
-  process.env.CLAUDE_CODE_MESSAGING_SOCKET = socketPath
+  process.env.FANG_MESSAGING_SOCKET = socketPath
   logForDebugging(
     `[uds] messaging inbox listening on ${socketPath}${options.isExplicit ? ' (explicit)' : ''}`,
   )

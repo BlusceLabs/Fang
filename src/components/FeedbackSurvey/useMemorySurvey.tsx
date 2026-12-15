@@ -75,7 +75,7 @@ export function useMemorySurvey(
   // Track assistant message UUIDs that were already evaluated so we don't
   // re-roll probability on re-renders or re-scan messages for the same turn.
   const seenAssistantUuids = useRef<Set<string>>(new Set())
-  // Once a memory file read is observed it stays true for the session —
+  // Once a memory file read is observed it stays true for the session â€”
   // skip the O(n) scan on subsequent turns.
   const memoryReadSeen = useRef(false)
   const messagesRef = useRef(messages)
@@ -212,7 +212,7 @@ export function useMemorySurvey(
   useEffect(() => {
     if (!enabled) return
 
-    // /clear resets messages but REPL stays mounted — reset refs so a memory
+    // /clear resets messages but REPL stays mounted â€” reset refs so a memory
     // read from the previous conversation doesn't leak into the new one.
     if (messages.length === 0) {
       memoryReadSeen.current = false
@@ -241,7 +241,7 @@ export function useMemorySurvey(
       return
     }
 
-    if (isEnvTruthy(process.env.CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY)) {
+    if (isEnvTruthy(process.env.FANG_DISABLE_FEEDBACK_SURVEY)) {
       return
     }
 

@@ -24,7 +24,7 @@ const CACHE_EXPIRATION_MS = 24 * 60 * 60 * 1000
 let fetchInProgress: Promise<ReferralEligibilityResponse | null> | null = null
 
 export async function fetchReferralEligibility(
-  campaign: ReferralCampaign = 'claude_code_guest_pass',
+  campaign: ReferralCampaign = 'FANG_guest_pass',
 ): Promise<ReferralEligibilityResponse> {
   const { accessToken, orgUUID } = await prepareApiRequest()
 
@@ -45,7 +45,7 @@ export async function fetchReferralEligibility(
 }
 
 export async function fetchReferralRedemptions(
-  campaign: string = 'claude_code_guest_pass',
+  campaign: string = 'FANG_guest_pass',
 ): Promise<ReferralRedemptionsResponse> {
   const { accessToken, orgUUID } = await prepareApiRequest()
 
@@ -127,8 +127,8 @@ export function checkCachedPassesEligibility(): {
 
 const CURRENCY_SYMBOLS: Record<string, string> = {
   USD: '$',
-  EUR: '€',
-  GBP: '£',
+  EUR: 'â‚¬',
+  GBP: 'Â£',
   BRL: 'R$',
   CAD: 'CA$',
   AUD: 'A$',

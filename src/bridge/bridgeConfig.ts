@@ -1,7 +1,7 @@
 /**
  * Shared bridge auth/URL resolution. Consolidates the ant-only
  * CLAUDE_BRIDGE_* dev overrides that were previously copy-pasted across
- * a dozen files — inboundAttachments, BriefTool/upload, bridgeMain,
+ * a dozen files â€” inboundAttachments, BriefTool/upload, bridgeMain,
  * initReplBridge, remoteBridgeCore, daemon workers, /rename,
  * /remote-control.
  *
@@ -18,7 +18,7 @@ import { getClaudeAIOAuthTokens } from '../utils/auth.js'
 export function getBridgeTokenOverride(): string | undefined {
   return (
     (process.env.USER_TYPE === 'ant' &&
-      process.env.CLAUDE_BRIDGE_OAUTH_TOKEN) ||
+      process.env.FANG_BRIDGE_OAUTH_TOKEN) ||
     undefined
   )
 }
@@ -26,7 +26,7 @@ export function getBridgeTokenOverride(): string | undefined {
 /** Ant-only dev override: CLAUDE_BRIDGE_BASE_URL, else undefined. */
 export function getBridgeBaseUrlOverride(): string | undefined {
   return (
-    (process.env.USER_TYPE === 'ant' && process.env.CLAUDE_BRIDGE_BASE_URL) ||
+    (process.env.USER_TYPE === 'ant' && process.env.FANG_BRIDGE_BASE_URL) ||
     undefined
   )
 }

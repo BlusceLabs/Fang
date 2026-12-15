@@ -8,7 +8,7 @@
  *   USER_TYPE (stubbed out otherwise).
  * - Runtime: only uploads for repos under github.com/anthropics/* when
  *   gcloud auth is available.
- * - Safety: CLAUDE_CODE_DISABLE_SESSION_DATA_UPLOAD=1 bypasses (tests set it).
+ * - Safety: FANG_DISABLE_SESSION_DATA_UPLOAD=1 bypasses (tests set it).
  */
 import { mkdtemp, rm, writeFile } from 'fs/promises'
 import { tmpdir } from 'os'
@@ -23,12 +23,12 @@ const MAX_DIFF_CHARS = 2_000_000
 
 function getBucket(): string {
   return (
-    process.env.CLAUDE_CODE_SESSION_DATA_BUCKET ?? 'claude-code-session-data'
+    process.env.FANG_SESSION_DATA_BUCKET ?? 'claude-code-session-data'
   )
 }
 
 function isUploadDisabled(): boolean {
-  return process.env.CLAUDE_CODE_DISABLE_SESSION_DATA_UPLOAD === '1'
+  return process.env.FANG_DISABLE_SESSION_DATA_UPLOAD === '1'
 }
 
 async function isInternalRepo(): Promise<boolean> {

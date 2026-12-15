@@ -81,7 +81,7 @@ export function getSkillsPath(
 ): string {
   switch (source) {
     case 'policySettings':
-      return join(getManagedFilePath(), '.claude', dir)
+      return join(getManagedFilePath(), '.fang', dir)
     case 'userSettings':
       return join(getClaudeConfigHomeDir(), dir)
     case 'projectSettings':
@@ -368,8 +368,8 @@ export function createSkillCommand({
         getSessionId(),
       )
 
-      // Security: MCP skills are remote and untrusted — never execute inline
-      // shell commands (!`…` / ```! … ```) from their markdown body.
+      // Security: MCP skills are remote and untrusted â€” never execute inline
+      // shell commands (!`â€¦` / ```! â€¦ ```) from their markdown body.
       // ${CLAUDE_SKILL_DIR} is meaningless for MCP skills anyway.
       if (loadedFrom !== 'mcp') {
         finalContent = await executeShellCommandsInPrompt(
@@ -638,7 +638,7 @@ async function loadSkillsFromCommandsDir(
 export const getSkillDirCommands = memoize(
   async (cwd: string): Promise<Command[]> => {
     const userSkillsDir = join(getClaudeConfigHomeDir(), 'skills')
-    const managedSkillsDir = join(getManagedFilePath(), '.claude', 'skills')
+    const managedSkillsDir = join(getManagedFilePath(), '.fang', 'skills')
     const projectSkillsDirs = getProjectDirsUpToHome('skills', cwd)
 
     logForDebugging(
@@ -653,7 +653,7 @@ export const getSkillDirCommands = memoize(
 
     // --bare: skip auto-discovery (managed/user/project dir walks + legacy
     // commands-dir). Load ONLY explicit --add-dir paths. Bundled skills
-    // register separately. skillsLocked still applies — --bare is not a
+    // register separately. skillsLocked still applies â€” --bare is not a
     // policy bypass.
     if (isBareMode()) {
       if (additionalDirs.length === 0 || !projectSettingsEnabled) {
@@ -665,17 +665,17 @@ export const getSkillDirCommands = memoize(
       const additionalSkillsNested = await Promise.all(
         additionalDirs.map(dir =>
           loadSkillsFromSkillsDir(
-            join(dir, '.claude', 'skills'),
+            join(dir, '.fang', 'skills'),
             'projectSettings',
           ),
         ),
       )
-      // No dedup needed — explicit dirs, user controls uniqueness.
+      // No dedup needed â€” explicit dirs, user controls uniqueness.
       return additionalSkillsNested.flat().map(s => s.skill)
     }
 
     // Load from /skills/ directories, additional dirs, and legacy /commands/ in parallel
-    // (all independent — different directories, no shared state)
+    // (all independent â€” different directories, no shared state)
     const [
       managedSkills,
       userSkills,
@@ -683,7 +683,7 @@ export const getSkillDirCommands = memoize(
       additionalSkillsNested,
       legacyCommands,
     ] = await Promise.all([
-      isEnvTruthy(process.env.CLAUDE_CODE_DISABLE_POLICY_SKILLS)
+      isEnvTruthy(process.env.FANG_DISABLE_POLICY_SKILLS)
         ? Promise.resolve([])
         : loadSkillsFromSkillsDir(managedSkillsDir, 'policySettings'),
       isSettingSourceEnabled('userSettings') && !skillsLocked
@@ -700,7 +700,7 @@ export const getSkillDirCommands = memoize(
         ? Promise.all(
             additionalDirs.map(dir =>
               loadSkillsFromSkillsDir(
-                join(dir, '.claude', 'skills'),
+                join(dir, '.fang', 'skills'),
                 'projectSettings',
               ),
             ),
@@ -708,7 +708,7 @@ export const getSkillDirCommands = memoize(
         : Promise.resolve([]),
       // Legacy commands-as-skills goes through markdownConfigLoader with
       // subdir='commands', which our agents-only guard there skips. Block
-      // here when skills are locked — these ARE skills, regardless of the
+      // here when skills are locked â€” these ARE skills, regardless of the
       // directory they load from.
       skillsLocked ? Promise.resolve([]) : loadSkillsFromCommandsDir(cwd),
     ])
@@ -839,7 +839,7 @@ const skillsLoaded = createSignal()
 export function onDynamicSkillsLoaded(callback: () => void): () => void {
   // Wrap at subscribe time so a throwing listener is logged and skipped
   // rather than aborting skillsLoaded.emit() and breaking skill loading.
-  // Same callSafe pattern as growthbook.ts — createSignal.emit() has no
+  // Same callSafe pattern as growthbook.ts â€” createSignal.emit() has no
   // per-listener try/catch.
   return skillsLoaded.subscribe(() => {
     try {
@@ -874,9 +874,9 @@ export async function discoverSkillDirsForPaths(
     // CWD-level skills are already loaded at startup, so we only discover nested ones
     // Use prefix+separator check to avoid matching /project-backup when cwd is /project
     while (currentDir.startsWith(resolvedCwd + pathSep)) {
-      const skillDir = join(currentDir, '.claude', 'skills')
+      const skillDir = join(currentDir, '.fang', 'skills')
 
-      // Skip if we've already checked this path (hit or miss) — avoids
+      // Skip if we've already checked this path (hit or miss) â€” avoids
       // repeating the same failed stat on every Read/Write/Edit call when
       // the directory doesn't exist (the common case).
       if (!dynamicSkillDirs.has(skillDir)) {
@@ -884,10 +884,10 @@ export async function discoverSkillDirsForPaths(
         try {
           await fs.stat(skillDir)
           // Skills dir exists. Before loading, check if the containing dir
-          // is gitignored — blocks e.g. node_modules/pkg/.claude/skills from
+          // is gitignored â€” blocks e.g. node_modules/pkg/.claude/skills from
           // loading silently. `git check-ignore` handles nested .gitignore,
           // .git/info/exclude, and global gitignore. Fails open outside a
-          // git repo (exit 128 → false); the invocation-time trust dialog
+          // git repo (exit 128 â†’ false); the invocation-time trust dialog
           // is the actual security boundary.
           if (await isPathGitignored(currentDir, resolvedCwd)) {
             logForDebugging(
@@ -897,7 +897,7 @@ export async function discoverSkillDirsForPaths(
           }
           newDirs.push(skillDir)
         } catch {
-          // Directory doesn't exist — already recorded above, continue
+          // Directory doesn't exist â€” already recorded above, continue
         }
       }
 

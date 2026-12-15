@@ -41,19 +41,19 @@ function setEffortValue(effortValue: EffortValue): EffortCommandResult {
   })
 
   // Env var wins at resolveAppliedEffort time. Only flag it when it actually
-  // conflicts — if env matches what the user just asked for, the outcome is
+  // conflicts â€” if env matches what the user just asked for, the outcome is
   // the same, so "Set effort to X" is true and the note is noise.
   const envOverride = getEffortEnvOverride()
   if (envOverride !== undefined && envOverride !== effortValue) {
-    const envRaw = process.env.CLAUDE_CODE_EFFORT_LEVEL
+    const envRaw = process.env.FANG_EFFORT_LEVEL
     if (persistable === undefined) {
       return {
-        message: `Not applied: CLAUDE_CODE_EFFORT_LEVEL=${envRaw} overrides effort this session, and ${effortValue} is session-only (nothing saved)`,
+        message: `Not applied: FANG_EFFORT_LEVEL=${envRaw} overrides effort this session, and ${effortValue} is session-only (nothing saved)`,
         effortUpdate: { value: effortValue },
       }
     }
     return {
-      message: `CLAUDE_CODE_EFFORT_LEVEL=${envRaw} overrides this session — clear it and ${effortValue} takes over`,
+      message: `FANG_EFFORT_LEVEL=${envRaw} overrides this session â€” clear it and ${effortValue} takes over`,
       effortUpdate: { value: effortValue },
     }
   }
@@ -100,9 +100,9 @@ function unsetEffortLevel(): EffortCommandResult {
   // when env is pinning a specific level that will keep overriding.
   const envOverride = getEffortEnvOverride()
   if (envOverride !== undefined && envOverride !== null) {
-    const envRaw = process.env.CLAUDE_CODE_EFFORT_LEVEL
+    const envRaw = process.env.FANG_EFFORT_LEVEL
     return {
-      message: `Cleared effort from settings, but CLAUDE_CODE_EFFORT_LEVEL=${envRaw} still controls this session`,
+      message: `Cleared effort from settings, but FANG_EFFORT_LEVEL=${envRaw} still controls this session`,
       effortUpdate: { value: undefined },
     }
   }

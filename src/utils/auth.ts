@@ -60,6 +60,7 @@ import * as lockfile from './lockfile.js'
 import { logError } from './log.js'
 import { memoizeWithTTLAsync } from './memoize.js'
 import { getSecureStorage } from './secureStorage/index.js'
+import { getCredentialsFilePaths } from './secureStorage/plainTextStorage.js'
 import {
   clearLegacyApiKeyPrefetch,
   getLegacyApiKeyPrefetchResult,
@@ -86,12 +87,12 @@ const DEFAULT_API_KEY_HELPER_TTL = 5 * 60 * 1000
  * env.ANTHROPIC_API_KEY, env.ANTHROPIC_AUTH_TOKEN). Those settings exist for
  * the user's terminal CLI, not managed sessions. Without this guard, a user
  * who runs `claude` in their terminal with an API key sees every CCD session
- * also use that key — and fail if it's stale/wrong-org.
+ * also use that key â€” and fail if it's stale/wrong-org.
  */
 function isManagedOAuthContext(): boolean {
   return (
-    isEnvTruthy(process.env.CLAUDE_CODE_REMOTE) ||
-    process.env.CLAUDE_CODE_ENTRYPOINT === 'claude-desktop'
+    isEnvTruthy(process.env.FANG_REMOTE) ||
+    process.env.FANG_ENTRYPOINT === 'claude-desktop'
   )
 }
 
@@ -102,20 +103,20 @@ export function isAnthropicAuthEnabled(): boolean {
   if (isBareMode()) return false
 
   // `claude ssh` remote: ANTHROPIC_UNIX_SOCKET tunnels API calls through a
-  // local auth-injecting proxy. The launcher sets CLAUDE_CODE_OAUTH_TOKEN as a
+  // local auth-injecting proxy. The launcher sets FANG_OAUTH_TOKEN as a
   // placeholder iff the local side is a subscriber (so the remote includes the
   // oauth-2025 beta header to match what the proxy will inject). The remote's
   // ~/.claude settings (apiKeyHelper, settings.env.ANTHROPIC_API_KEY) MUST NOT
-  // flip this — they'd cause a header mismatch with the proxy and a bogus
+  // flip this â€” they'd cause a header mismatch with the proxy and a bogus
   // "invalid x-api-key" from the API. See src/ssh/sshAuthProxy.ts.
   if (process.env.ANTHROPIC_UNIX_SOCKET) {
-    return !!process.env.CLAUDE_CODE_OAUTH_TOKEN
+    return !!process.env.FANG_OAUTH_TOKEN
   }
 
   const is3P =
-    isEnvTruthy(process.env.CLAUDE_CODE_USE_BEDROCK) ||
-    isEnvTruthy(process.env.CLAUDE_CODE_USE_VERTEX) ||
-    isEnvTruthy(process.env.CLAUDE_CODE_USE_FOUNDRY)
+    isEnvTruthy(process.env.FANG_USE_BEDROCK) ||
+    isEnvTruthy(process.env.FANG_USE_VERTEX) ||
+    isEnvTruthy(process.env.FANG_USE_FOUNDRY)
 
   // Check if user has configured an external API key source
   // This allows externally-provided API keys to work (without requiring proxy configuration)
@@ -124,7 +125,7 @@ export function isAnthropicAuthEnabled(): boolean {
   const hasExternalAuthToken =
     process.env.ANTHROPIC_AUTH_TOKEN ||
     apiKeyHelper ||
-    process.env.CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR
+    process.env.FANG_API_KEY_FILE_DESCRIPTOR
 
   // Check if API key is from an external source (not managed by /login)
   const { source: apiKeySource } = getAnthropicApiKeyWithSource({
@@ -165,8 +166,8 @@ export function getAuthTokenSource() {
     return { source: 'ANTHROPIC_AUTH_TOKEN' as const, hasToken: true }
   }
 
-  if (process.env.CLAUDE_CODE_OAUTH_TOKEN) {
-    return { source: 'CLAUDE_CODE_OAUTH_TOKEN' as const, hasToken: true }
+  if (process.env.FANG_OAUTH_TOKEN) {
+    return { source: 'FANG_OAUTH_TOKEN' as const, hasToken: true }
   }
 
   // Check for OAuth token from file descriptor (or its CCR disk fallback)
@@ -175,12 +176,12 @@ export function getAuthTokenSource() {
     // getOAuthTokenFromFileDescriptor has a disk fallback for CCR subprocesses
     // that can't inherit the pipe FD. Distinguish by env var presence so the
     // org-mismatch message doesn't tell the user to unset a variable that
-    // doesn't exist. Call sites fall through correctly — the new source is
-    // !== 'none' (cli/handlers/auth.ts → oauth_token) and not in the
-    // isEnvVarToken set (auth.ts:1844 → generic re-login message).
-    if (process.env.CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR) {
+    // doesn't exist. Call sites fall through correctly â€” the new source is
+    // !== 'none' (cli/handlers/auth.ts â†’ oauth_token) and not in the
+    // isEnvVarToken set (auth.ts:1844 â†’ generic re-login message).
+    if (process.env.FANG_OAUTH_TOKEN_FILE_DESCRIPTOR) {
       return {
-        source: 'CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR' as const,
+        source: 'FANG_OAUTH_TOKEN_FILE_DESCRIPTOR' as const,
         hasToken: true,
       }
     }
@@ -274,11 +275,11 @@ export function getAnthropicApiKeyWithSource(
 
     if (
       !apiKeyEnv &&
-      !process.env.CLAUDE_CODE_OAUTH_TOKEN &&
-      !process.env.CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR
+      !process.env.FANG_OAUTH_TOKEN &&
+      !process.env.FANG_OAUTH_TOKEN_FILE_DESCRIPTOR
     ) {
       throw new Error(
-        'ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN env var is required',
+        'ANTHROPIC_API_KEY or FANG_OAUTH_TOKEN env var is required',
       )
     }
 
@@ -317,7 +318,7 @@ export function getAnthropicApiKeyWithSource(
     }
   }
 
-  // Check for apiKeyHelper — use sync cache, never block
+  // Check for apiKeyHelper â€” use sync cache, never block
   const apiKeyHelperCommand = getConfiguredApiKeyHelper()
   if (apiKeyHelperCommand) {
     if (opts.skipRetrievingKeyFromApiKeyHelper) {
@@ -327,7 +328,7 @@ export function getAnthropicApiKeyWithSource(
       }
     }
     // Cache may be cold (helper hasn't finished yet). Return null with
-    // source='apiKeyHelper' rather than falling through to keychain —
+    // source='apiKeyHelper' rather than falling through to keychain â€”
     // apiKeyHelper must win. Callers needing a real key must await
     // getApiKeyFromApiKeyHelper() first (client.ts, useApiKeyVerification do).
     return {
@@ -349,7 +350,7 @@ export function getAnthropicApiKeyWithSource(
 
 /**
  * Get the configured apiKeyHelper from settings.
- * In bare mode, only the --settings flag source is consulted — apiKeyHelper
+ * In bare mode, only the --settings flag source is consulted â€” apiKeyHelper
  * from ~/.claude/settings.json or project settings is ignored.
  */
 export function getConfiguredApiKeyHelper(): string | undefined {
@@ -429,11 +430,11 @@ export function isAwsCredentialExportFromProjectSettings(): boolean {
 
 /**
  * Calculate TTL in milliseconds for the API key helper cache
- * Uses CLAUDE_CODE_API_KEY_HELPER_TTL_MS env var if set and valid,
+ * Uses FANG_API_KEY_HELPER_TTL_MS env var if set and valid,
  * otherwise defaults to 5 minutes
  */
 export function calculateApiKeyHelperTTL(): number {
-  const envTtl = process.env.CLAUDE_CODE_API_KEY_HELPER_TTL_MS
+  const envTtl = process.env.FANG_API_KEY_HELPER_TTL_MS
 
   if (envTtl) {
     const parsed = parseInt(envTtl, 10)
@@ -441,7 +442,7 @@ export function calculateApiKeyHelperTTL(): number {
       return parsed
     }
     logForDebugging(
-      `Found CLAUDE_CODE_API_KEY_HELPER_TTL_MS env var, but it was not a valid number. Got ${envTtl}`,
+      `Found FANG_API_KEY_HELPER_TTL_MS env var, but it was not a valid number. Got ${envTtl}`,
       { level: 'error' },
     )
   }
@@ -450,7 +451,7 @@ export function calculateApiKeyHelperTTL(): number {
 }
 
 // Async API key helper with sync cache for non-blocking reads.
-// Epoch bumps on clearApiKeyHelperCache() — orphaned executions check their
+// Epoch bumps on clearApiKeyHelperCache() â€” orphaned executions check their
 // captured epoch before touching module state so a settings-change or 401-retry
 // mid-flight can't clobber the newer cache/inflight.
 let _apiKeyHelperCache: { value: string; timestamp: number } | null = null
@@ -475,7 +476,7 @@ export async function getApiKeyFromApiKeyHelper(
     if (Date.now() - _apiKeyHelperCache.timestamp < ttl) {
       return _apiKeyHelperCache.value
     }
-    // Stale — return stale value now, refresh in the background.
+    // Stale â€” return stale value now, refresh in the background.
     // `??=` banned here by eslint no-nullish-assign-object-call (bun bug).
     if (!_apiKeyHelperInflight) {
       _apiKeyHelperInflight = {
@@ -489,7 +490,7 @@ export async function getApiKeyFromApiKeyHelper(
     }
     return _apiKeyHelperCache.value
   }
-  // Cold cache — deduplicate concurrent calls
+  // Cold cache â€” deduplicate concurrent calls
   if (_apiKeyHelperInflight) return _apiKeyHelperInflight.promise
   _apiKeyHelperInflight = {
     promise: _runAndCache(isNonInteractiveSession, true, _apiKeyHelperEpoch),
@@ -519,13 +520,13 @@ async function _runAndCache(
       level: 'error',
     })
     // SWR path: a transient failure shouldn't replace a working key with
-    // the ' ' sentinel — keep serving the stale value and bump timestamp
+    // the ' ' sentinel â€” keep serving the stale value and bump timestamp
     // so we don't hammer-retry every call.
     if (!isCold && _apiKeyHelperCache && _apiKeyHelperCache.value !== ' ') {
       _apiKeyHelperCache = { ..._apiKeyHelperCache, timestamp: Date.now() }
       return _apiKeyHelperCache.value
     }
-    // Cold cache or prior error — cache ' ' so callers don't fall back to OAuth
+    // Cold cache or prior error â€” cache ' ' so callers don't fall back to OAuth
     _apiKeyHelperCache = { value: ' ', timestamp: Date.now() }
     return ' '
   } finally {
@@ -561,7 +562,7 @@ async function _executeApiKeyHelper(
     reject: false,
   })
   if (result.failed) {
-    // reject:false — execa resolves on exit≠0/timeout, stderr is on result
+    // reject:false â€” execa resolves on exitâ‰ 0/timeout, stderr is on result
     const why = result.timedOut ? 'timed out' : `exited ${result.exitCode}`
     const stderr = result.stderr?.trim()
     throw new Error(stderr ? `${why}: ${stderr}` : why)
@@ -574,7 +575,7 @@ async function _executeApiKeyHelper(
 }
 
 /**
- * Sync cache reader — returns the last fetched apiKeyHelper value without executing.
+ * Sync cache reader â€” returns the last fetched apiKeyHelper value without executing.
  * Returns stale values to match SWR semantics of the async reader.
  * Returns null only if the async fetch hasn't completed yet.
  */
@@ -591,7 +592,7 @@ export function clearApiKeyHelperCache(): void {
 export function prefetchApiKeyFromApiKeyHelperIfSafe(
   isNonInteractiveSession: boolean,
 ): void {
-  // Skip if trust not yet accepted — the inner _executeApiKeyHelper check
+  // Skip if trust not yet accepted â€” the inner _executeApiKeyHelper check
   // would catch this too, but would fire a false-positive analytics event.
   if (
     isApiKeyHelperFromProjectOrLocalSettings() &&
@@ -687,7 +688,7 @@ export function refreshAwsAuth(awsAuthRefresh: string): Promise<boolean> {
               'AWS auth refresh timed out after 3 minutes. Run your auth command manually in a separate terminal.',
             )
           : chalk.red(
-              'Error running awsAuthRefresh (in settings or ~/.claude.json):',
+              'Error running awsAuthRefresh (in settings or ~/.fang.json):',
             )
         // biome-ignore lint/suspicious/noConsole:: intentional console output
         console.error(message)
@@ -765,7 +766,7 @@ async function getAwsCredsFromCredentialExport(): Promise<{
       }
     } catch (e) {
       const message = chalk.red(
-        'Error getting AWS credentials from awsCredentialExport (in settings or ~/.claude.json):',
+        'Error getting AWS credentials from awsCredentialExport (in settings or ~/.fang.json):',
       )
       if (e instanceof Error) {
         // biome-ignore lint/suspicious/noConsole:: intentional console output
@@ -917,7 +918,7 @@ const GCP_AUTH_REFRESH_TIMEOUT_MS = 3 * 60 * 1000
 export function refreshGcpAuth(gcpAuthRefresh: string): Promise<boolean> {
   logForDebugging('Running GCP auth refresh command')
   // Start tracking authentication status. AwsAuthStatusManager is cloud-provider-agnostic
-  // despite the name — print.ts emits its updates as generic SDK 'auth_status' messages.
+  // despite the name â€” print.ts emits its updates as generic SDK 'auth_status' messages.
   const authStatusManager = AwsAuthStatusManager.getInstance()
   authStatusManager.startAuthentication()
 
@@ -955,7 +956,7 @@ export function refreshGcpAuth(gcpAuthRefresh: string): Promise<boolean> {
               'GCP auth refresh timed out after 3 minutes. Run your auth command manually in a separate terminal.',
             )
           : chalk.red(
-              'Error running gcpAuthRefresh (in settings or ~/.claude.json):',
+              'Error running gcpAuthRefresh (in settings or ~/.fang.json):',
             )
         // biome-ignore lint/suspicious/noConsole:: intentional console output
         console.error(message)
@@ -1061,7 +1062,7 @@ export const getApiKeyFromConfigOrMacOSKeychain = memoize(
         if (prefetch.stdout) {
           return { key: prefetch.stdout, source: '/login managed key' }
         }
-        // Prefetch completed with no key — fall through to config, not keychain.
+        // Prefetch completed with no key â€” fall through to config, not keychain.
       } else {
         const storageServiceName = getMacOsKeychainStorageServiceName()
         try {
@@ -1221,7 +1222,7 @@ export function saveOAuthTokensIfNeeded(tokens: OAuthTokens): {
       scopes: tokens.scopes,
       // Profile fetch in refreshOAuthToken swallows errors and returns null on
       // transient failures (network, 5xx, rate limit). Don't clobber a valid
-      // stored subscription with null — fall back to the existing value.
+      // stored subscription with null â€” fall back to the existing value.
       subscriptionType:
         tokens.subscriptionType ?? existingOauth?.subscriptionType ?? null,
       rateLimitTier:
@@ -1257,10 +1258,10 @@ export const getClaudeAIOAuthTokens = memoize((): OAuthTokens | null => {
   if (isBareMode()) return null
 
   // Check for force-set OAuth token from environment variable
-  if (process.env.CLAUDE_CODE_OAUTH_TOKEN) {
+  if (process.env.FANG_OAUTH_TOKEN) {
     // Return an inference-only token (unknown refresh and expiry)
     return {
-      accessToken: process.env.CLAUDE_CODE_OAUTH_TOKEN,
+      accessToken: process.env.FANG_OAUTH_TOKEN,
       refreshToken: null,
       expiresAt: null,
       scopes: ['user:inference'],
@@ -1316,29 +1317,36 @@ let lastCredentialsMtimeMs = 0
 // disk (refresh or /login), but this process's memoize caches forever.
 // Without this, terminal 1's /login fixes terminal 1; terminal 2's /login
 // then revokes terminal 1 server-side, and terminal 1's memoize never
-// re-reads — infinite /login regress (CC-1096, GH#24317).
+// re-reads â€” infinite /login regress (CC-1096, GH#24317).
 async function invalidateOAuthCacheIfDiskChanged(): Promise<void> {
-  try {
-    const { mtimeMs } = await stat(
-      join(getClaudeConfigHomeDir(), '.credentials.json'),
-    )
-    if (mtimeMs !== lastCredentialsMtimeMs) {
-      lastCredentialsMtimeMs = mtimeMs
-      clearOAuthTokenCache()
+  let newestMtimeMs = 0
+  let found = false
+  for (const path of getCredentialsFilePaths()) {
+    try {
+      newestMtimeMs = Math.max(newestMtimeMs, (await stat(path)).mtimeMs)
+      found = true
+    } catch {
+      // Missing file: try the next credentials location.
     }
-  } catch {
-    // ENOENT — macOS keychain path (file deleted on migration). Clear only
+  }
+  if (!found) {
+    // ENOENT â€” macOS keychain path (file deleted on migration). Clear only
     // the memoize so it delegates to the keychain cache's 30s TTL instead
     // of caching forever on top. `security find-generic-password` is
     // ~15ms; bounded to once per 30s by the keychain cache.
     getClaudeAIOAuthTokens.cache?.clear?.()
+    return
+  }
+  if (newestMtimeMs !== lastCredentialsMtimeMs) {
+    lastCredentialsMtimeMs = newestMtimeMs
+    clearOAuthTokenCache()
   }
 }
 
 // In-flight dedup: when N claude.ai proxy connectors hit 401 with the same
-// token simultaneously (common at startup — #20930), only one should clear
+// token simultaneously (common at startup â€” #20930), only one should clear
 // caches and re-read the keychain. Without this, each call's clearOAuthTokenCache()
-// nukes readInFlight in macOsKeychainStorage and triggers a fresh spawn —
+// nukes readInFlight in macOsKeychainStorage and triggers a fresh spawn â€”
 // sync spawns stacked to 800ms+ of blocked render frames.
 const pending401Handlers = new Map<string, Promise<boolean>>()
 
@@ -1373,7 +1381,7 @@ export function handleOAuth401Error(
 async function handleOAuth401ErrorImpl(
   failedAccessToken: string,
 ): Promise<boolean> {
-  // Clear caches and re-read from keychain (async — sync read blocks ~100ms/call)
+  // Clear caches and re-read from keychain (async â€” sync read blocks ~100ms/call)
   clearOAuthTokenCache()
   const currentTokens = await getClaudeAIOAuthTokensAsync()
 
@@ -1401,7 +1409,7 @@ export async function getClaudeAIOAuthTokensAsync(): Promise<OAuthTokens | null>
 
   // Env var and FD tokens are sync and don't hit the keychain
   if (
-    process.env.CLAUDE_CODE_OAUTH_TOKEN ||
+    process.env.FANG_OAUTH_TOKEN ||
     getOAuthTokenFromFileDescriptor()
   ) {
     return getClaudeAIOAuthTokens()
@@ -1530,7 +1538,7 @@ async function checkAndRefreshOAuthTokenIfNeededImpl(
     logEvent('tengu_oauth_token_refresh_starting', {})
     const refreshedTokens = await refreshOAuthToken(lockedTokens.refreshToken, {
       // For Claude.ai subscribers, omit scopes so the default
-      // CLAUDE_AI_OAUTH_SCOPES applies — this allows scope expansion
+      // CLAUDE_AI_OAUTH_SCOPES applies â€” this allows scope expansion
       // (e.g. adding user:file_upload) on refresh without re-login.
       scopes: shouldUseClaudeAIAuth(lockedTokens.scopes)
         ? undefined
@@ -1592,9 +1600,9 @@ export function is1PApiCustomer(): boolean {
 
   // Exclude Vertex, Bedrock, and Foundry customers
   if (
-    isEnvTruthy(process.env.CLAUDE_CODE_USE_BEDROCK) ||
-    isEnvTruthy(process.env.CLAUDE_CODE_USE_VERTEX) ||
-    isEnvTruthy(process.env.CLAUDE_CODE_USE_FOUNDRY)
+    isEnvTruthy(process.env.FANG_USE_BEDROCK) ||
+    isEnvTruthy(process.env.FANG_USE_VERTEX) ||
+    isEnvTruthy(process.env.FANG_USE_FOUNDRY)
   ) {
     return false
   }
@@ -1731,9 +1739,9 @@ export function getSubscriptionName(): string {
 /** Check if using third-party services (Bedrock or Vertex or Foundry) */
 export function isUsing3PServices(): boolean {
   return !!(
-    isEnvTruthy(process.env.CLAUDE_CODE_USE_BEDROCK) ||
-    isEnvTruthy(process.env.CLAUDE_CODE_USE_VERTEX) ||
-    isEnvTruthy(process.env.CLAUDE_CODE_USE_FOUNDRY)
+    isEnvTruthy(process.env.FANG_USE_BEDROCK) ||
+    isEnvTruthy(process.env.FANG_USE_VERTEX) ||
+    isEnvTruthy(process.env.FANG_USE_FOUNDRY)
   )
 }
 
@@ -1776,7 +1784,7 @@ export function getOtelHeadersFromHelper(): Record<string, string> {
 
   // Return cached headers if still valid (debounce)
   const debounceMs = parseInt(
-    process.env.CLAUDE_CODE_OTEL_HEADERS_HELPER_DEBOUNCE_MS ||
+    process.env.FANG_OTEL_HEADERS_HELPER_DEBOUNCE_MS ||
       DEFAULT_OTEL_HEADERS_DEBOUNCE_MS.toString(),
   )
   if (
@@ -1869,8 +1877,8 @@ export function getAccountInformation() {
   const { source: authTokenSource } = getAuthTokenSource()
   const accountInfo: UserAccountInfo = {}
   if (
-    authTokenSource === 'CLAUDE_CODE_OAUTH_TOKEN' ||
-    authTokenSource === 'CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR'
+    authTokenSource === 'FANG_OAUTH_TOKEN' ||
+    authTokenSource === 'FANG_OAUTH_TOKEN_FILE_DESCRIPTOR'
   ) {
     accountInfo.tokenSource = authTokenSource
   } else if (isClaudeAISubscriber()) {
@@ -1906,7 +1914,7 @@ export function getAccountInformation() {
 }
 
 /**
- * Result of org validation — either success or a descriptive error.
+ * Result of org validation â€” either success or a descriptive error.
  */
 export type OrgValidationResult =
   | { valid: true }
@@ -1952,20 +1960,20 @@ export async function validateForceLoginOrg(): Promise<OrgValidationResult> {
   // in ~/.claude.json is user-writable and cannot be trusted.
   const { source } = getAuthTokenSource()
   const isEnvVarToken =
-    source === 'CLAUDE_CODE_OAUTH_TOKEN' ||
-    source === 'CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR'
+    source === 'FANG_OAUTH_TOKEN' ||
+    source === 'FANG_OAUTH_TOKEN_FILE_DESCRIPTOR'
 
   const profile = await getOauthProfileFromOauthToken(tokens.accessToken)
   if (!profile) {
-    // Fail closed — we can't verify the org
+    // Fail closed â€” we can't verify the org
     return {
       valid: false,
       message:
         `Unable to verify organization for the current authentication token.\n` +
         `This machine requires organization ${requiredOrgUuid} but the profile could not be fetched.\n` +
         `This may be a network error, or the token may lack the user:profile scope required for\n` +
-        `verification (tokens from 'claude setup-token' do not include this scope).\n` +
-        `Try again, or obtain a full-scope token via 'claude auth login'.`,
+        `verification (tokens from 'fang setup-token' do not include this scope).\n` +
+        `Try again, or obtain a full-scope token via 'fang auth login'.`,
     }
   }
 
@@ -1976,9 +1984,9 @@ export async function validateForceLoginOrg(): Promise<OrgValidationResult> {
 
   if (isEnvVarToken) {
     const envVarName =
-      source === 'CLAUDE_CODE_OAUTH_TOKEN'
-        ? 'CLAUDE_CODE_OAUTH_TOKEN'
-        : 'CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR'
+      source === 'FANG_OAUTH_TOKEN'
+        ? 'FANG_OAUTH_TOKEN'
+        : 'FANG_OAUTH_TOKEN_FILE_DESCRIPTOR'
     return {
       valid: false,
       message:
@@ -1995,7 +2003,7 @@ export async function validateForceLoginOrg(): Promise<OrgValidationResult> {
     message:
       `Your authentication token belongs to organization ${tokenOrgUuid},\n` +
       `but this machine requires organization ${requiredOrgUuid}.\n\n` +
-      `Please log in with the correct organization: claude auth login`,
+      `Please log in with the correct organization: fang auth login`,
   }
 }
 

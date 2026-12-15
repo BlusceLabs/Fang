@@ -13,7 +13,7 @@ import { jsonParse, jsonStringify } from './slowOperations.js'
 const CCSHARE_ID_PATTERN = /^[a-z0-9][a-z0-9-]*-[0-9]{8}-[0-9]{6}$/i
 
 function getCcshareBaseUrl(): string {
-  return process.env.CLAUDE_CODE_CCSHARE_BASE_URL ?? 'https://go/ccshare'
+  return process.env.FANG_CCSHARE_BASE_URL ?? 'https://go/ccshare'
 }
 
 /**

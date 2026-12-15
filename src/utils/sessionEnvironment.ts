@@ -71,7 +71,7 @@ export async function getSessionEnvironmentScript(): Promise<string | null> {
 
   // Check for CLAUDE_ENV_FILE passed from parent process (e.g., HFI trajectory runner)
   // This allows venv/conda activation to persist across shell commands
-  const envFile = process.env.CLAUDE_ENV_FILE
+  const envFile = process.env.FANG_ENV_FILE
   if (envFile) {
     try {
       const envScript = (await readFile(envFile, 'utf8')).trim()

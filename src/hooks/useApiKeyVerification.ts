@@ -22,8 +22,11 @@ export type ApiKeyVerificationResult = {
 }
 
 export function useApiKeyVerification(): ApiKeyVerificationResult {
+  // A configured Fang provider (via FANG_PROVIDER or the saved login choice)
+  // authenticates through its own SDK/env key, not Anthropic OAuth.
+  const hasConfiguredProvider = Boolean(process.env.FANG_PROVIDER)
   const [status, setStatus] = useState<VerificationStatus>(() => {
-    if (!isAnthropicAuthEnabled() || isClaudeAISubscriber()) {
+    if (hasConfiguredProvider || !isAnthropicAuthEnabled() || isClaudeAISubscriber()) {
       return 'valid'
     }
     // Use skipRetrievingKeyFromApiKeyHelper to avoid executing apiKeyHelper
@@ -41,7 +44,7 @@ export function useApiKeyVerification(): ApiKeyVerificationResult {
   const [error, setError] = useState<Error | null>(null)
 
   const verify = useCallback(async (): Promise<void> => {
-    if (!isAnthropicAuthEnabled() || isClaudeAISubscriber()) {
+    if (hasConfiguredProvider || !isAnthropicAuthEnabled() || isClaudeAISubscriber()) {
       setStatus('valid')
       return
     }

@@ -2,7 +2,7 @@ import { z } from 'zod/v4'
 import { buildTool } from '../../Tool.js'
 
 /**
- * Verify a plan's execution (gated behind CLAUDE_CODE_VERIFY_PLAN). The
+ * Verify a plan's execution (gated behind FANG_VERIFY_PLAN). The
  * original implementation is not part of this snapshot; this stub keeps the
  * conditional require() in `src/tools.ts` resolvable and reports itself
  * disabled.

@@ -1,64 +1,98 @@
-import { getFeatureValue_CACHED_MAY_BE_STALE } from 'src/services/analytics/growthbook.js'
-import type { EffortLevel } from '../effort.js'
+/**
+ * Internal (ant-only) model registry.
+ *
+ * Ant builds can point at internal model deployments through a JSON config:
+ *   {
+ *     "defaultModel": "<model-id>",
+ *     "models": [{ "model": "<model-id>", "alias": "<alias>", "label": "<label>" }]
+ *   }
+ * Read from $CLAUDE_CODE_ANT_MODELS (inline JSON) or
+ * ~/.claude/ant-models.json. External builds never contain the codenames.
+ */
+import { readFileSync } from 'fs'
+import { join } from 'path'
+import type { EffortLevel } from '../../entrypoints/sdk/runtimeTypes.js'
+import { logForDebugging } from '../debug.js'
+import { getClaudeConfigHomeDir } from '../envUtils.js'
 
+/** One internal model deployment. */
 export type AntModel = {
-  alias: string
+  /** Full model id used for API requests. */
   model: string
+  /** Short alias accepted from the user (e.g. `/model <alias>`). */
+  alias: string
+  /** Display label. */
   label: string
+  /** Optional longer description. */
   description?: string
-  defaultEffortValue?: number
-  defaultEffortLevel?: EffortLevel
+  /** Context window in tokens. */
   contextWindow?: number
+  /** Default max output tokens. */
   defaultMaxTokens?: number
+  /** Hard cap on max output tokens. */
   upperMaxTokensLimit?: number
-  /** Model defaults to adaptive thinking and rejects `thinking: { type: 'disabled' }`. */
-  alwaysOnThinking?: boolean
+  /** Default reasoning effort. */
+  defaultEffortLevel?: EffortLevel
 }
 
-export type AntModelSwitchCalloutConfig = {
-  modelAlias?: string
-  description: string
-  version: string
-}
-
+/** Top-level ant-model override config. */
 export type AntModelOverrideConfig = {
+  /** Model used when the user passes no --model. */
   defaultModel?: string
-  defaultModelEffortLevel?: EffortLevel
-  defaultSystemPromptSuffix?: string
-  antModels?: AntModel[]
-  switchCallout?: AntModelSwitchCalloutConfig
+  models?: AntModel[]
 }
 
-// @[MODEL LAUNCH]: Update tengu_ant_model_override with new ant-only models
-// @[MODEL LAUNCH]: Add the codename to scripts/excluded-strings.txt to prevent it from leaking to external builds.
-export function getAntModelOverrideConfig(): AntModelOverrideConfig | null {
-  if (process.env.USER_TYPE !== 'ant') {
-    return null
+let cache: { raw: string | undefined; config: AntModelOverrideConfig | undefined } | null =
+  null
+
+function readRawConfig(): string | undefined {
+  const inline = process.env.CLAUDE_CODE_ANT_MODELS
+  if (inline) return inline
+  try {
+    return readFileSync(join(getClaudeConfigHomeDir(), 'ant-models.json'), 'utf8')
+  } catch {
+    return undefined
   }
-  return getFeatureValue_CACHED_MAY_BE_STALE<AntModelOverrideConfig | null>(
-    'tengu_ant_model_override',
-    null,
-  )
 }
 
+/** The parsed ant-model override config, if one is configured. */
+export function getAntModelOverrideConfig(): AntModelOverrideConfig | undefined {
+  const raw = readRawConfig()
+  if (cache && cache.raw === raw) return cache.config
+
+  let config: AntModelOverrideConfig | undefined
+  if (raw) {
+    try {
+      config = JSON.parse(raw) as AntModelOverrideConfig
+    } catch (error) {
+      logForDebugging(`[antModels] invalid ant-model config: ${error}`)
+    }
+  }
+  cache = { raw, config }
+  return config
+}
+
+/** All configured internal models. */
 export function getAntModels(): AntModel[] {
-  if (process.env.USER_TYPE !== 'ant') {
-    return []
-  }
-  return getAntModelOverrideConfig()?.antModels ?? []
+  return getAntModelOverrideConfig()?.models ?? []
 }
 
-export function resolveAntModel(
-  model: string | undefined,
-): AntModel | undefined {
-  if (process.env.USER_TYPE !== 'ant') {
-    return undefined
-  }
-  if (model === undefined) {
-    return undefined
-  }
-  const lower = model.toLowerCase()
+/**
+ * Resolve a user-supplied model string (full id or alias) to a configured
+ * internal model. Returns undefined in external builds or when it doesn't
+ * match.
+ */
+export function resolveAntModel(model: string): AntModel | undefined {
+  if (process.env.USER_TYPE !== 'ant') return undefined
+  const needle = model.toLowerCase().replace(/\[1m\]$/, '')
   return getAntModels().find(
-    m => m.alias === model || lower.includes(m.model.toLowerCase()),
+    antModel =>
+      antModel.alias.toLowerCase() === needle ||
+      antModel.model.toLowerCase().replace(/\[1m\]$/, '') === needle,
   )
+}
+
+/** Drop the cached config (tests / config reload). */
+export function clearAntModelsCache(): void {
+  cache = null
 }

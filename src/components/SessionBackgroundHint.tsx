@@ -49,7 +49,7 @@ export function SessionBackgroundHint({
   // Handler for task:background - prioritizes foreground tasks, falls back to session backgrounding
   // Skip all background functionality if background tasks are disabled
   const handleBackground = useCallback(() => {
-    if (isEnvTruthy(process.env.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS)) {
+    if (isEnvTruthy(process.env.FANG_DISABLE_BACKGROUND_TASKS)) {
       return
     }
     const state = appStateStore.getState()

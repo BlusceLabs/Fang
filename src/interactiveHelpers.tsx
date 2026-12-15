@@ -75,7 +75,7 @@ export function showDialog<T = void>(
 
 /**
  * Render an error message through Ink, then unmount and exit.
- * Use this for fatal errors after the Ink root has been created —
+ * Use this for fatal errors after the Ink root has been created â€”
  * console.error is swallowed by Ink's patchConsole, so we render
  * through the React tree instead.
  */
@@ -89,7 +89,7 @@ export async function exitWithError(
 
 /**
  * Render a message through Ink, then unmount and exit.
- * Use this for messages after the Ink root has been created —
+ * Use this for messages after the Ink root has been created â€”
  * console output is swallowed by Ink's patchConsole, so we render
  * through the React tree instead.
  */
@@ -183,7 +183,7 @@ export async function showSetupScreens(
   }
 
   // Always show the trust dialog in interactive sessions, regardless of permission mode.
-  // The trust dialog is the workspace trust boundary — it warns about untrusted repos
+  // The trust dialog is the workspace trust boundary â€” it warns about untrusted repos
   // and checks CLAUDE.md external includes. bypassPermissions mode
   // only affects tool execution permissions, not workspace trust.
   // Note: non-interactive sessions (CI/CD with -p) never reach showSetupScreens at all.
@@ -310,7 +310,7 @@ export async function showSetupScreens(
   }
 
   if (feature('TRANSCRIPT_CLASSIFIER')) {
-    // Only show the opt-in dialog if auto mode actually resolved — if the
+    // Only show the opt-in dialog if auto mode actually resolved â€” if the
     // gate denied it (org not allowlisted, settings disabled), showing
     // consent for an unavailable feature is pointless. The
     // verifyAutoModeGateAccess notification will explain why instead.
@@ -330,13 +330,13 @@ export async function showSetupScreens(
 
   // --dangerously-load-development-channels confirmation. On accept, append
   // dev channels to any --channels list already set in main.tsx. Org policy
-  // is NOT bypassed — gateChannelServer() still runs; this flag only exists
+  // is NOT bypassed â€” gateChannelServer() still runs; this flag only exists
   // to sidestep the --channels approved-server allowlist.
   if (feature('KAIROS') || feature('KAIROS_CHANNELS')) {
     // gateChannelServer and ChannelsNotice read tengu_harbor after this
     // function returns. A cold disk cache (fresh install, or first run after
     // the flag was added server-side) defaults to false and silently drops
-    // channel notifications for the whole session — gh#37026.
+    // channel notifications for the whole session â€” gh#37026.
     // checkGate_CACHED_OR_BLOCKING returns immediately if disk already says
     // true; only blocks on a cold/stale-false cache (awaits the same memoized
     // initializeGrowthBook promise fired earlier). Also warms the
@@ -352,7 +352,7 @@ export async function showSetupScreens(
           import('./utils/auth.js'),
         ])
       // Skip the dialog when channels are blocked (tengu_harbor off or no
-      // OAuth) — accepting then immediately seeing "not available" in
+      // OAuth) â€” accepting then immediately seeing "not available" in
       // ChannelsNotice is worse than no dialog. Append entries anyway so
       // ChannelsNotice renders the blocked branch with the dev entries
       // named. dev:true here is for the flag label in ChannelsNotice
@@ -422,9 +422,9 @@ export function getRenderContext(exitOnCtrlC: boolean): {
 
   // Bench mode: when set, append per-frame phase timings as JSONL for
   // offline analysis by bench/repl-scroll.ts. Captures the full TUI
-  // render pipeline (yoga → screen buffer → diff → optimize → stdout)
+  // render pipeline (yoga â†’ screen buffer â†’ diff â†’ optimize â†’ stdout)
   // so perf work on any phase can be validated against real user flows.
-  const frameTimingLogPath = process.env.CLAUDE_CODE_FRAME_TIMING_LOG
+  const frameTimingLogPath = process.env.FANG_FRAME_TIMING_LOG
   return {
     getFpsMetrics: () => fpsTracker.getMetrics(),
     stats,
@@ -435,8 +435,8 @@ export function getRenderContext(exitOnCtrlC: boolean): {
         stats.observe('frame_duration_ms', event.durationMs)
         if (frameTimingLogPath && event.phases) {
           // Bench-only env-var-gated path: sync write so no frames dropped
-          // on abrupt exit. ~100 bytes at ≤60fps is negligible. rss/cpu are
-          // single syscalls; cpu is cumulative — bench side computes delta.
+          // on abrupt exit. ~100 bytes at â‰¤60fps is negligible. rss/cpu are
+          // single syscalls; cpu is cumulative â€” bench side computes delta.
           const line =
             // eslint-disable-next-line custom-rules/no-direct-json-operations -- tiny object, hot bench path
             JSON.stringify({
@@ -448,7 +448,7 @@ export function getRenderContext(exitOnCtrlC: boolean): {
           // eslint-disable-next-line custom-rules/no-sync-fs -- bench-only, sync so no frames dropped on exit
           appendFileSync(frameTimingLogPath, line)
         }
-        // Skip flicker reporting for terminals with synchronized output —
+        // Skip flicker reporting for terminals with synchronized output â€”
         // DEC 2026 buffers between BSU/ESU so clear+redraw is atomic.
         if (isSynchronizedOutputSupported()) {
           return

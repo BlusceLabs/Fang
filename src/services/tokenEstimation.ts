@@ -228,7 +228,7 @@ export function bytesPerTokenForFileType(fileExtension: string): number {
  * bytes-per-token ratio when the file type is known.
  *
  * This matters when the API-based token count is unavailable (e.g. on
- * Bedrock) and we fall back to the rough estimate — an underestimate can
+ * Bedrock) and we fall back to the rough estimate â€” an underestimate can
  * let an oversized tool result slip into the conversation.
  */
 export function roughTokenCountEstimationForFileType(
@@ -257,14 +257,14 @@ export async function countTokensViaHaikuFallback(
 
   // If we're on Vertex and using global region, always use Sonnet since Haiku is not available there.
   const isVertexGlobalEndpoint =
-    isEnvTruthy(process.env.CLAUDE_CODE_USE_VERTEX) &&
+    isEnvTruthy(process.env.FANG_USE_VERTEX) &&
     getVertexRegionForModel(getSmallFastModel()) === 'global'
   // If we're on Bedrock with thinking blocks, use Sonnet since Haiku 3.5 doesn't support thinking
   const isBedrockWithThinking =
-    isEnvTruthy(process.env.CLAUDE_CODE_USE_BEDROCK) && containsThinking
+    isEnvTruthy(process.env.FANG_USE_BEDROCK) && containsThinking
   // If we're on Vertex with thinking blocks, use Sonnet since Haiku 3.5 doesn't support thinking
   const isVertexWithThinking =
-    isEnvTruthy(process.env.CLAUDE_CODE_USE_VERTEX) && containsThinking
+    isEnvTruthy(process.env.FANG_USE_VERTEX) && containsThinking
   // Otherwise always use Haiku - Haiku 4.5 supports thinking blocks.
   // WARNING: if you change this to use a non-Haiku model, this request will fail in 1P unless it uses getCLISyspromptPrefix.
   // Note: We don't need Sonnet for tool_reference blocks because we strip them via
@@ -405,7 +405,7 @@ function roughTokenCountEstimationForBlock(
     // underestimating and triggering auto-compact too late.
     //
     // document: base64 PDF in source.data.  Must NOT reach the
-    // jsonStringify catch-all — a 1MB PDF is ~1.33M base64 chars →
+    // jsonStringify catch-all â€” a 1MB PDF is ~1.33M base64 chars â†’
     // ~325k estimated tokens, vs the ~2000 the API actually charges.
     // Same constant as microCompact's calculateToolResultTokens.
     return 2000
@@ -414,7 +414,7 @@ function roughTokenCountEstimationForBlock(
     return roughTokenCountEstimationForContent(block.content)
   }
   if (block.type === 'tool_use') {
-    // input is the JSON the model generated — arbitrarily large (bash
+    // input is the JSON the model generated â€” arbitrarily large (bash
     // commands, Edit diffs, file contents).  Stringify once for the
     // char count; the API re-serializes anyway so this is what it sees.
     return roughTokenCountEstimation(
@@ -427,7 +427,7 @@ function roughTokenCountEstimationForBlock(
   if (block.type === 'redacted_thinking') {
     return roughTokenCountEstimation(block.data)
   }
-  // server_tool_use, web_search_tool_result, mcp_tool_use, etc. —
+  // server_tool_use, web_search_tool_result, mcp_tool_use, etc. â€”
   // text-like payloads (tool inputs, search results, no base64).
   // Stringify-length tracks the serialized form the API sees; the
   // key/bracket overhead is single-digit percent on real blocks.

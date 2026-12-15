@@ -17,8 +17,8 @@ export type Step = {
 }
 
 export function getSteps(): Step[] {
-  const hasClaudeMd = getFsImplementation().existsSync(
-    join(getCwd(), 'CLAUDE.md'),
+  const hasClaudeMd = ['FANG.md', 'CLAUDE.md'].some(name =>
+    getFsImplementation().existsSync(join(getCwd(), name)),
   )
   const isWorkspaceDirEmpty = isDirEmpty(getCwd())
 

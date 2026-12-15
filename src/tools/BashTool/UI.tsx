@@ -56,7 +56,7 @@ export function BackgroundHint({
       : baseShortcut
 
   // Don't show background hint if background tasks are disabled
-  if (isEnvTruthy(process.env.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS)) {
+  if (isEnvTruthy(process.env.FANG_DISABLE_BACKGROUND_TASKS)) {
     return null
   }
 
@@ -95,7 +95,7 @@ export function renderToolUseMessage(
       const label = extractBashCommentLabel(command)
       if (label) {
         return label.length > MAX_COMMAND_DISPLAY_CHARS
-          ? label.slice(0, MAX_COMMAND_DISPLAY_CHARS) + '…'
+          ? label.slice(0, MAX_COMMAND_DISPLAY_CHARS) + 'â€¦'
           : label
       }
     }
@@ -116,7 +116,7 @@ export function renderToolUseMessage(
         truncated = truncated.slice(0, MAX_COMMAND_DISPLAY_CHARS)
       }
 
-      return <Text>{truncated.trim()}…</Text>
+      return <Text>{truncated.trim()}â€¦</Text>
     }
   }
 
@@ -142,7 +142,7 @@ export function renderToolUseProgressMessage(
   if (!lastProgress || !lastProgress.data) {
     return (
       <MessageResponse height={1}>
-        <Text dimColor>Running…</Text>
+        <Text dimColor>Runningâ€¦</Text>
       </MessageResponse>
     )
   }
@@ -166,7 +166,7 @@ export function renderToolUseProgressMessage(
 export function renderToolUseQueuedMessage(): React.ReactNode {
   return (
     <MessageResponse height={1}>
-      <Text dimColor>Waiting…</Text>
+      <Text dimColor>Waitingâ€¦</Text>
     </MessageResponse>
   )
 }

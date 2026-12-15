@@ -135,7 +135,7 @@ export function LogoV2(): React.ReactNode {
   const isCondensedMode =
     !hasReleaseNotes &&
     !showOnboarding &&
-    !isEnvTruthy(process.env.CLAUDE_CODE_FORCE_FULL_LOGO)
+    !isEnvTruthy(process.env.FANG_FORCE_FULL_LOGO)
 
   useEffect(() => {
     if (showGuestPassesUpsell && !showOnboarding && !isCondensedMode) {
@@ -169,7 +169,7 @@ export function LogoV2(): React.ReactNode {
   } = getLogoDisplayData()
   // Prefer AppState.agent (set from --agent CLI flag) over settings
   const agentName = agent ?? agentNameFromSettings
-  // -20 to account for the max length of subscription name " · Claude Enterprise".
+  // -20 to account for the max length of subscription name " Â· Claude Enterprise".
   const effortSuffix = getEffortSuffix(model, effortValue)
   const modelDisplayName = truncate(
     fullModelDisplayName + effortSuffix,
@@ -180,7 +180,7 @@ export function LogoV2(): React.ReactNode {
   if (
     !hasReleaseNotes &&
     !showOnboarding &&
-    !isEnvTruthy(process.env.CLAUDE_CODE_FORCE_FULL_LOGO)
+    !isEnvTruthy(process.env.FANG_FORCE_FULL_LOGO)
   ) {
     return (
       <>
@@ -197,15 +197,15 @@ export function LogoV2(): React.ReactNode {
           </Box>
         )}
         <EmergencyTip />
-        {process.env.CLAUDE_CODE_TMUX_SESSION && (
+        {process.env.FANG_TMUX_SESSION && (
           <Box paddingLeft={2} flexDirection="column">
             <Text dimColor>
-              tmux session: {process.env.CLAUDE_CODE_TMUX_SESSION}
+              tmux session: {process.env.FANG_TMUX_SESSION}
             </Text>
             <Text dimColor>
-              {process.env.CLAUDE_CODE_TMUX_PREFIX_CONFLICTS
-                ? `Detach: ${process.env.CLAUDE_CODE_TMUX_PREFIX} ${process.env.CLAUDE_CODE_TMUX_PREFIX} d (press prefix twice - Fang uses ${process.env.CLAUDE_CODE_TMUX_PREFIX})`
-                : `Detach: ${process.env.CLAUDE_CODE_TMUX_PREFIX} d`}
+              {process.env.FANG_TMUX_PREFIX_CONFLICTS
+                ? `Detach: ${process.env.FANG_TMUX_PREFIX} ${process.env.FANG_TMUX_PREFIX} d (press prefix twice - Fang uses ${process.env.FANG_TMUX_PREFIX})`
+                : `Detach: ${process.env.FANG_TMUX_PREFIX} d`}
             </Text>
           </Box>
         )}
@@ -262,7 +262,7 @@ export function LogoV2(): React.ReactNode {
     }
 
     // Calculate cwd width accounting for agent name if present
-    const separator = ' · '
+    const separator = ' Â· '
     const atPrefix = '@'
     const cwdAvailableWidth = agentName
       ? columns -
@@ -273,7 +273,7 @@ export function LogoV2(): React.ReactNode {
       : columns - layoutWidth
     const truncatedCwd = truncatePath(cwd, Math.max(cwdAvailableWidth, 10))
     // OffscreenFreeze: logo is the first thing to enter scrollback; useMainLoopModel()
-    // subscribes to model changes and getLogoDisplayData() reads cwd/subscription —
+    // subscribes to model changes and getLogoDisplayData() reads cwd/subscription â€”
     // any change while in scrollback forces a full reset.
     return (
       <>
@@ -300,7 +300,7 @@ export function LogoV2(): React.ReactNode {
             <Text dimColor>{modelDisplayName}</Text>
             <Text dimColor>{billingType}</Text>
             <Text dimColor>
-              {agentName ? `@${agentName} · ${truncatedCwd}` : truncatedCwd}
+              {agentName ? `@${agentName} Â· ${truncatedCwd}` : truncatedCwd}
             </Text>
           </Box>
         </OffscreenFreeze>
@@ -323,10 +323,10 @@ export function LogoV2(): React.ReactNode {
   const welcomeMessage = formatWelcomeMessage(username)
   const modelLine =
     !process.env.IS_DEMO && config.oauthAccount?.organizationName
-      ? `${modelDisplayName} · ${billingType} · ${config.oauthAccount.organizationName}`
-      : `${modelDisplayName} · ${billingType}`
+      ? `${modelDisplayName} Â· ${billingType} Â· ${config.oauthAccount.organizationName}`
+      : `${modelDisplayName} Â· ${billingType}`
   // Calculate cwd width accounting for agent name if present
-  const cwdSeparator = ' · '
+  const cwdSeparator = ' Â· '
   const cwdAtPrefix = '@'
   const cwdAvailableWidth = agentName
     ? LEFT_PANEL_MAX_WIDTH -
@@ -335,7 +335,7 @@ export function LogoV2(): React.ReactNode {
       cwdSeparator.length
     : LEFT_PANEL_MAX_WIDTH
   const truncatedCwd = truncatePath(cwd, Math.max(cwdAvailableWidth, 10))
-  const cwdLine = agentName ? `@${agentName} · ${truncatedCwd}` : truncatedCwd
+  const cwdLine = agentName ? `@${agentName} Â· ${truncatedCwd}` : truncatedCwd
   const optimalLeftWidth = calculateOptimalLeftWidth(
     welcomeMessage,
     cwdLine,
@@ -444,15 +444,15 @@ export function LogoV2(): React.ReactNode {
         </Box>
       )}
       <EmergencyTip />
-      {process.env.CLAUDE_CODE_TMUX_SESSION && (
+      {process.env.FANG_TMUX_SESSION && (
         <Box paddingLeft={2} flexDirection="column">
           <Text dimColor>
-            tmux session: {process.env.CLAUDE_CODE_TMUX_SESSION}
+            tmux session: {process.env.FANG_TMUX_SESSION}
           </Text>
           <Text dimColor>
-            {process.env.CLAUDE_CODE_TMUX_PREFIX_CONFLICTS
-              ? `Detach: ${process.env.CLAUDE_CODE_TMUX_PREFIX} ${process.env.CLAUDE_CODE_TMUX_PREFIX} d (press prefix twice - Fang uses ${process.env.CLAUDE_CODE_TMUX_PREFIX})`
-              : `Detach: ${process.env.CLAUDE_CODE_TMUX_PREFIX} d`}
+            {process.env.FANG_TMUX_PREFIX_CONFLICTS
+              ? `Detach: ${process.env.FANG_TMUX_PREFIX} ${process.env.FANG_TMUX_PREFIX} d (press prefix twice - Fang uses ${process.env.FANG_TMUX_PREFIX})`
+              : `Detach: ${process.env.FANG_TMUX_PREFIX} d`}
           </Text>
         </Box>
       )}

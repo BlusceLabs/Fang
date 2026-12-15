@@ -1,7 +1,6 @@
 import { z } from 'zod/v4'
 import { buildTool, type ToolDef } from '../../Tool.js'
 import type { PermissionUpdate } from '../../types/permissions.js'
-import { formatFileSize } from '../../utils/format.js'
 import { lazySchema } from '../../utils/lazySchema.js'
 import type { PermissionDecision } from '../../utils/permissions/PermissionResult.js'
 import { getRuleByContentsForTool } from '../../utils/permissions/permissions.js'
@@ -14,33 +13,41 @@ import {
   renderToolUseProgressMessage,
 } from './UI.js'
 import {
-  applyPromptToMarkdown,
-  type FetchedContent,
   getURLMarkdownContent,
-  isPreapprovedUrl,
-  MAX_MARKDOWN_LENGTH,
+  MAX_TIMEOUT_SECONDS,
+  validateURL,
 } from './utils.js'
 
 const inputSchema = lazySchema(() =>
   z.strictObject({
     url: z.string().url().describe('The URL to fetch content from'),
-    prompt: z.string().describe('The prompt to run on the fetched content'),
+    format: z
+      .enum(['text', 'markdown', 'html'])
+      .optional()
+      .describe('The format to return the content in. Defaults to markdown.'),
+    timeout: z
+      .number()
+      .positive()
+      .max(MAX_TIMEOUT_SECONDS)
+      .optional()
+      .describe(
+        `Optional timeout in seconds (maximum: ${MAX_TIMEOUT_SECONDS})`,
+      ),
   }),
 )
 type InputSchema = ReturnType<typeof inputSchema>
 
 const outputSchema = lazySchema(() =>
   z.object({
+    url: z.string().describe('The URL that was fetched'),
+    contentType: z.string().describe('The response Content-Type'),
+    output: z.string().describe('The fetched content in the requested format'),
     bytes: z.number().describe('Size of the fetched content in bytes'),
     code: z.number().describe('HTTP response code'),
     codeText: z.string().describe('HTTP response code text'),
-    result: z
-      .string()
-      .describe('Processed result from applying the prompt to the content'),
     durationMs: z
       .number()
       .describe('Time taken to fetch and process the content'),
-    url: z.string().describe('The URL that was fetched'),
   }),
 )
 type OutputSchema = ReturnType<typeof outputSchema>
@@ -99,7 +106,7 @@ export const WebFetchTool = buildTool({
     return true
   },
   toAutoClassifierInput(input) {
-    return input.prompt ? `${input.url}: ${input.prompt}` : input.url
+    return input.format ? `${input.url} (${input.format})` : input.url
   },
   async checkPermissions(input, context): Promise<PermissionDecision> {
     const appState = context.getAppState()
@@ -179,12 +186,6 @@ export const WebFetchTool = buildTool({
     }
   },
   async prompt(_options) {
-    // Always include the auth warning regardless of whether ToolSearch is
-    // currently in the tools list. Conditionally toggling this prefix based
-    // on ToolSearch availability caused the tool description to flicker
-    // between SDK query() calls (when ToolSearch enablement varies due to
-    // MCP tool count thresholds), invalidating the Anthropic API prompt
-    // cache on each toggle — two consecutive cache misses per flicker event.
     return `IMPORTANT: WebFetch WILL FAIL for authenticated or private URLs. Before using this tool, check if the URL points to an authenticated service (e.g. Google Docs, Confluence, Jira, GitHub). If so, look for a specialized MCP tool that provides authenticated access.
 ${DESCRIPTION}`
   },
@@ -200,21 +201,29 @@ ${DESCRIPTION}`
         errorCode: 1,
       }
     }
+    if (!validateURL(url)) {
+      return {
+        result: false,
+        message: `Error: Invalid URL "${url}". Only public HTTP(S) URLs without credentials are supported.`,
+        meta: { reason: 'invalid_url' },
+        errorCode: 2,
+      }
+    }
     return { result: true }
   },
   renderToolUseMessage,
   renderToolUseProgressMessage,
   renderToolResultMessage,
-  async call(
-    { url, prompt },
-    { abortController, options: { isNonInteractiveSession } },
-  ) {
+  async call({ url, format, timeout }, { abortController }) {
     const start = Date.now()
 
-    const response = await getURLMarkdownContent(url, abortController)
+    const response = await getURLMarkdownContent(url, abortController, {
+      format,
+      timeoutSeconds: timeout,
+    })
 
-    // Check if we got a redirect to a different host
-    if ('type' in response && response.type === 'redirect') {
+    // Redirect to a different host: ask the model to fetch the new URL.
+    if ('type' in response) {
       const statusText =
         response.statusCode === 301
           ? 'Moved Permanently'
@@ -231,77 +240,40 @@ Redirect URL: ${response.redirectUrl}
 Status: ${response.statusCode} ${statusText}
 
 To complete your request, I need to fetch content from the redirected URL. Please use WebFetch again with these parameters:
-- url: "${response.redirectUrl}"
-- prompt: "${prompt}"`
-
-      const output: Output = {
-        bytes: Buffer.byteLength(message),
-        code: response.statusCode,
-        codeText: statusText,
-        result: message,
-        durationMs: Date.now() - start,
-        url,
-      }
+- url: "${response.redirectUrl}"${format ? `\n- format: "${format}"` : ''}`
 
       return {
-        data: output,
+        data: {
+          url,
+          contentType: 'text/plain',
+          output: message,
+          bytes: Buffer.byteLength(message),
+          code: response.statusCode,
+          codeText: statusText,
+          durationMs: Date.now() - start,
+        },
       }
     }
 
-    const {
-      content,
-      bytes,
-      code,
-      codeText,
-      contentType,
-      persistedPath,
-      persistedSize,
-    } = response as FetchedContent
-
-    const isPreapproved = isPreapprovedUrl(url)
-
-    let result: string
-    if (
-      isPreapproved &&
-      contentType.includes('text/markdown') &&
-      content.length < MAX_MARKDOWN_LENGTH
-    ) {
-      result = content
-    } else {
-      result = await applyPromptToMarkdown(
-        prompt,
-        content,
-        abortController.signal,
-        isNonInteractiveSession,
-        isPreapproved,
-      )
-    }
-
-    // Binary content (PDFs, etc.) was additionally saved to disk with a
-    // mime-derived extension. Note it so Fang can inspect the raw file
-    // if the Haiku summary above isn't enough.
-    if (persistedPath) {
-      result += `\n\n[Binary content (${contentType}, ${formatFileSize(persistedSize ?? bytes)}) also saved to ${persistedPath}]`
-    }
-
-    const output: Output = {
-      bytes,
-      code,
-      codeText,
-      result,
-      durationMs: Date.now() - start,
-      url,
-    }
+    const { content, contentType, bytes, code, codeText } = response
 
     return {
-      data: output,
+      data: {
+        url,
+        contentType,
+        output: content,
+        bytes,
+        code,
+        codeText,
+        durationMs: Date.now() - start,
+      },
     }
   },
-  mapToolResultToToolResultBlockParam({ result }, toolUseID) {
+  mapToolResultToToolResultBlockParam({ output }, toolUseID) {
     return {
       tool_use_id: toolUseID,
       type: 'tool_result',
-      content: result,
+      content: output,
     }
   },
 } satisfies ToolDef<InputSchema, Output>)

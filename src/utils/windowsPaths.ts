@@ -96,13 +96,13 @@ export function setShellIfWindows(): void {
  * Find the path where `bash.exe` included with git-bash exists, exiting the process if not found.
  */
 export const findGitBashPath = memoize((): string => {
-  if (process.env.CLAUDE_CODE_GIT_BASH_PATH) {
-    if (checkPathExists(process.env.CLAUDE_CODE_GIT_BASH_PATH)) {
-      return process.env.CLAUDE_CODE_GIT_BASH_PATH
+  if (process.env.FANG_GIT_BASH_PATH) {
+    if (checkPathExists(process.env.FANG_GIT_BASH_PATH)) {
+      return process.env.FANG_GIT_BASH_PATH
     }
     // biome-ignore lint/suspicious/noConsole:: intentional console output
     console.error(
-      `Fang was unable to find CLAUDE_CODE_GIT_BASH_PATH path "${process.env.CLAUDE_CODE_GIT_BASH_PATH}"`,
+      `Fang was unable to find FANG_GIT_BASH_PATH path "${process.env.FANG_GIT_BASH_PATH}"`,
     )
     // eslint-disable-next-line custom-rules/no-process-exit
     process.exit(1)
@@ -118,7 +118,7 @@ export const findGitBashPath = memoize((): string => {
 
   // biome-ignore lint/suspicious/noConsole:: intentional console output
   console.error(
-    'Fang on Windows requires git-bash (https://git-scm.com/downloads/win). If installed but not in PATH, set environment variable pointing to your bash.exe, similar to: CLAUDE_CODE_GIT_BASH_PATH=C:\\Program Files\\Git\\bin\\bash.exe',
+    'Fang on Windows requires git-bash (https://git-scm.com/downloads/win). If installed but not in PATH, set environment variable pointing to your bash.exe, similar to: FANG_GIT_BASH_PATH=C:\\Program Files\\Git\\bin\\bash.exe',
   )
   // eslint-disable-next-line custom-rules/no-process-exit
   process.exit(1)
@@ -137,7 +137,7 @@ export const windowsPathToPosixPath = memoizeWithLRU(
       const driveLetter = match[1]!.toLowerCase()
       return '/' + driveLetter + windowsPath.slice(2).replace(/\\/g, '/')
     }
-    // Already POSIX or relative — just flip slashes
+    // Already POSIX or relative â€” just flip slashes
     return windowsPath.replace(/\\/g, '/')
   },
   (p: string) => p,
@@ -165,7 +165,7 @@ export const posixPathToWindowsPath = memoizeWithLRU(
       const rest = posixPath.slice(2)
       return driveLetter + ':' + (rest || '\\').replace(/\//g, '\\')
     }
-    // Already Windows or relative — just flip slashes
+    // Already Windows or relative â€” just flip slashes
     return posixPath.replace(/\//g, '\\')
   },
   (p: string) => p,

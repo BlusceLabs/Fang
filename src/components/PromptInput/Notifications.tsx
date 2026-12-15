@@ -82,7 +82,7 @@ export function Notifications({
     return tokenCountFromLastAPIResponse(messagesForTokenCount)
   }, [messages])
 
-  // AppState-sourced model — same source as API requests. getMainLoopModel()
+  // AppState-sourced model â€” same source as API requests. getMainLoopModel()
   // re-reads settings.json on every call, so another session's /model write
   // would leak into this session's display (anthropics/claude-code#37596).
   const mainLoopModel = useMainLoopModel()
@@ -235,7 +235,7 @@ function NotificationContent({
   onChangeIsUpdating: (isUpdating: boolean) => void
 }): ReactNode {
   // Poll apiKeyHelper inflight state to show slow-helper notice.
-  // Gated on configuration — most users never set apiKeyHelper, so the
+  // Gated on configuration â€” most users never set apiKeyHelper, so the
   // effect is a no-op for them (no interval allocated).
   const [apiKeyHelperSlow, setApiKeyHelperSlow] = useState<string | null>(null)
   useEffect(() => {
@@ -316,9 +316,9 @@ function NotificationContent({
       {(apiKeyStatus === 'invalid' || apiKeyStatus === 'missing') && (
         <Box>
           <Text color="error" wrap="truncate">
-            {isEnvTruthy(process.env.CLAUDE_CODE_REMOTE)
-              ? 'Authentication error · Try again'
-              : 'Not logged in · Run /login'}
+            {isEnvTruthy(process.env.FANG_REMOTE)
+              ? 'Authentication error Â· Try again'
+              : 'Not logged in Â· Run /login'}
           </Text>
         </Box>
       )}

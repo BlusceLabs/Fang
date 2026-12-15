@@ -269,7 +269,7 @@ type JsonArray = JsonValue[]
 
 /**
  * Assemble the extra body parameters for the API request, based on the
- * CLAUDE_CODE_EXTRA_BODY environment variable if present and on any beta
+ * FANG_EXTRA_BODY environment variable if present and on any beta
  * headers (primarily for Bedrock requests).
  *
  * @param betaHeaders - An array of beta headers to include in the request.
@@ -277,7 +277,7 @@ type JsonArray = JsonValue[]
  */
 export function getExtraBodyParams(betaHeaders?: string[]): JsonObject {
   // Parse user's extra body parameters first
-  const extraBodyStr = process.env.CLAUDE_CODE_EXTRA_BODY
+  const extraBodyStr = process.env.FANG_EXTRA_BODY
   let result: JsonObject = {}
 
   if (extraBodyStr) {
@@ -286,19 +286,19 @@ export function getExtraBodyParams(betaHeaders?: string[]): JsonObject {
       const parsed = safeParseJSON(extraBodyStr)
       // We expect an object with key-value pairs to spread into API parameters
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        // Shallow clone — safeParseJSON is LRU-cached and returns the same
+        // Shallow clone Ã¢â‚¬â€ safeParseJSON is LRU-cached and returns the same
         // object reference for the same string. Mutating `result` below
         // would poison the cache, causing stale values to persist.
         result = { ...(parsed as JsonObject) }
       } else {
         logForDebugging(
-          `CLAUDE_CODE_EXTRA_BODY env var must be a JSON object, but was given ${extraBodyStr}`,
+          `FANG_EXTRA_BODY env var must be a JSON object, but was given ${extraBodyStr}`,
           { level: 'error' },
         )
       }
     } catch (error) {
       logForDebugging(
-        `Error parsing CLAUDE_CODE_EXTRA_BODY: ${errorMessage(error)}`,
+        `Error parsing FANG_EXTRA_BODY: ${errorMessage(error)}`,
         { level: 'error' },
       )
     }
@@ -307,7 +307,7 @@ export function getExtraBodyParams(betaHeaders?: string[]): JsonObject {
   // Anti-distillation: send fake_tools opt-in for 1P CLI only
   if (
     feature('ANTI_DISTILLATION_CC')
-      ? process.env.CLAUDE_CODE_ENTRYPOINT === 'cli' &&
+      ? process.env.FANG_ENTRYPOINT === 'cli' &&
         shouldIncludeFirstPartyOnlyBetas() &&
         getFeatureValue_CACHED_MAY_BE_STALE(
           'tengu_anti_distill_fake_tool_injection',
@@ -389,15 +389,15 @@ export function getCacheControl({
  * GrowthBook config shape: { allowlist: string[] }
  * Patterns support trailing '*' for prefix matching.
  * Examples:
- * - { allowlist: ["repl_main_thread*", "sdk"] } — main thread + SDK only
- * - { allowlist: ["repl_main_thread*", "sdk", "agent:*"] } — also subagents
- * - { allowlist: ["*"] } — all sources
+ * - { allowlist: ["repl_main_thread*", "sdk"] } Ã¢â‚¬â€ main thread + SDK only
+ * - { allowlist: ["repl_main_thread*", "sdk", "agent:*"] } Ã¢â‚¬â€ also subagents
+ * - { allowlist: ["*"] } Ã¢â‚¬â€ all sources
  *
- * The allowlist is cached in STATE for session stability — prevents mixed
+ * The allowlist is cached in STATE for session stability Ã¢â‚¬â€ prevents mixed
  * TTLs when GrowthBook's disk cache updates mid-request.
  */
 function should1hCacheTTL(querySource?: QuerySource): boolean {
-  // 3P Bedrock users get 1h TTL when opted in via env var — they manage their own billing
+  // 3P Bedrock users get 1h TTL when opted in via env var Ã¢â‚¬â€ they manage their own billing
   // No GrowthBook gating needed since 3P users don't have GrowthBook configured
   if (
     getAPIProvider() === 'bedrock' &&
@@ -406,7 +406,7 @@ function should1hCacheTTL(querySource?: QuerySource): boolean {
     return true
   }
 
-  // Latch eligibility in bootstrap state for session stability — prevents
+  // Latch eligibility in bootstrap state for session stability Ã¢â‚¬â€ prevents
   // mid-session overage flips from changing the cache_control TTL, which
   // would bust the server-side prompt cache (~20K tokens per flip).
   let userEligible = getPromptCache1hEligible()
@@ -418,7 +418,7 @@ function should1hCacheTTL(querySource?: QuerySource): boolean {
   }
   if (!userEligible) return false
 
-  // Cache allowlist in bootstrap state for session stability — prevents mixed
+  // Cache allowlist in bootstrap state for session stability Ã¢â‚¬â€ prevents mixed
   // TTLs when GrowthBook's disk cache updates mid-request
   let allowlist = getPromptCache1hAllowlist()
   if (allowlist === null) {
@@ -471,7 +471,7 @@ function configureEffortParams(
   }
 }
 
-// output_config.task_budget — API-side token budget awareness for the model.
+// output_config.task_budget Ã¢â‚¬â€ API-side token budget awareness for the model.
 // Stainless SDK types don't yet include task_budget on BetaOutputConfig, so we
 // define the wire shape locally and cast. The API validates on receipt; see
 // api/api/schemas/messages/request/output_config.py:12-39 in the monorepo.
@@ -509,14 +509,14 @@ export function configureTaskBudgetParams(
 export function getAPIMetadata() {
   // https://docs.google.com/document/d/1dURO9ycXXQCBS0V4Vhl4poDBRgkelFc5t2BNPoEgH5Q/edit?tab=t.0#heading=h.5g7nec5b09w5
   let extra: JsonObject = {}
-  const extraStr = process.env.CLAUDE_CODE_EXTRA_METADATA
+  const extraStr = process.env.FANG_EXTRA_METADATA
   if (extraStr) {
     const parsed = safeParseJSON(extraStr, false)
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
       extra = parsed as JsonObject
     } else {
       logForDebugging(
-        `CLAUDE_CODE_EXTRA_METADATA env var must be a JSON object, but was given ${extraStr}`,
+        `FANG_EXTRA_METADATA env var must be a JSON object, but was given ${extraStr}`,
         { level: 'error' },
       )
     }
@@ -706,7 +706,7 @@ export type Options = {
   advisorModel?: string
   addNotification?: (notif: Notification) => void
   // API-side task budget (output_config.task_budget). Distinct from the
-  // tokenBudget.ts +500k auto-continue feature — this one is sent to the API
+  // tokenBudget.ts +500k auto-continue feature Ã¢â‚¬â€ this one is sent to the API
   // so the model can pace itself. `remaining` is computed by the caller
   // (query.ts decrements across the agentic loop).
   taskBudget?: { total: number; remaining?: number }
@@ -846,13 +846,13 @@ function shouldDeferLspTool(tool: Tool): boolean {
  * (~5min) so a hung fallback to a wedged backend surfaces a clean
  * APIConnectionTimeoutError instead of stalling past SIGKILL.
  *
- * Otherwise defaults to 300s — long enough for slow backends without
+ * Otherwise defaults to 300s Ã¢â‚¬â€ long enough for slow backends without
  * approaching the API's 10-minute non-streaming boundary.
  */
 function getNonstreamingFallbackTimeoutMs(): number {
   const override = parseInt(process.env.API_TIMEOUT_MS || '', 10)
   if (override) return override
-  return isEnvTruthy(process.env.CLAUDE_CODE_REMOTE) ? 120_000 : 300_000
+  return isEnvTruthy(process.env.FANG_REMOTE) ? 120_000 : 300_000
 }
 
 /**
@@ -917,7 +917,7 @@ export async function* executeNonStreamingRequest(
           },
         )
       } catch (err) {
-        // User aborts are not errors — re-throw immediately without logging
+        // User aborts are not errors Ã¢â‚¬â€ re-throw immediately without logging
         if (err instanceof APIUserAbortError) throw err
 
         // Instrumentation: record when the non-streaming request errors (including
@@ -1107,7 +1107,7 @@ async function* queryModelAnthropicLegacy(
   StreamEvent | AssistantMessage | SystemAPIErrorMessage,
   void
 > {
-  // Check cheap conditions first — the off-switch await blocks on GrowthBook
+  // Check cheap conditions first Ã¢â‚¬â€ the off-switch await blocks on GrowthBook
   // init (~10ms). For non-Opus models (haiku, sonnet) this skips the await
   // entirely. Subscribers don't hit this path at all.
   if (
@@ -1207,7 +1207,7 @@ async function* queryModelAnthropicLegacy(
     'query',
   )
 
-  // Precompute once — isDeferredTool does 2 GrowthBook lookups per call
+  // Precompute once Ã¢â‚¬â€ isDeferredTool does 2 GrowthBook lookups per call
   const deferredToolNames = new Set<string>()
   if (useToolSearch) {
     for (const t of tools) {
@@ -1289,7 +1289,7 @@ async function* queryModelAnthropicLegacy(
   const useGlobalCacheFeature = shouldUseGlobalCacheScope()
   const willDefer = (t: Tool) =>
     useToolSearch && (deferredToolNames.has(t.name) || shouldDeferLspTool(t))
-  // MCP tools are per-user → dynamic tool section → can't globally cache.
+  // MCP tools are per-user Ã¢â€ â€™ dynamic tool section Ã¢â€ â€™ can't globally cache.
   // Only gate when an MCP tool will actually render (not defer_loading).
   const needsToolBasedCacheMarker =
     useGlobalCacheFeature &&
@@ -1356,7 +1356,7 @@ async function* queryModelAnthropicLegacy(
   //   called from ~20 places (analytics, feedback, sharing, etc.), many of which
   //   don't have model context. Adding model to its signature would be a large refactor.
   // - This post-processing uses the model-aware isToolSearchEnabled() check
-  // - This handles mid-conversation model switching (e.g., Sonnet → Haiku) where
+  // - This handles mid-conversation model switching (e.g., Sonnet Ã¢â€ â€™ Haiku) where
   //   stale tool-search fields from the previous model would cause 400 errors
   //
   // Note: For assistant messages, normalizeMessagesForAPI already normalized the
@@ -1382,7 +1382,7 @@ async function* queryModelAnthropicLegacy(
   // tool_uses and strips orphaned tool_results referencing non-existent tool_uses.
   messagesForAPI = ensureToolResultPairing(messagesForAPI)
 
-  // Strip advisor blocks — the API rejects them without the beta header.
+  // Strip advisor blocks Ã¢â‚¬â€ the API rejects them without the beta header.
   if (!betas.includes(ADVISOR_BETA_HEADER)) {
     messagesForAPI = stripAdvisorBlocks(messagesForAPI)
   }
@@ -1677,7 +1677,7 @@ async function* queryModelAnthropicLegacy(
 
     const hasThinking =
       thinkingConfig.type !== 'disabled' &&
-      !isEnvTruthy(process.env.CLAUDE_CODE_DISABLE_THINKING)
+      !isEnvTruthy(process.env.FANG_DISABLE_THINKING)
     let thinking: BetaMessageStreamParams['thinking'] | undefined = undefined
 
     // IMPORTANT: Do not change the adaptive-vs-budget thinking selection below
@@ -1685,7 +1685,7 @@ async function* queryModelAnthropicLegacy(
     // setting that can greatly affect model quality and bashing.
     if (hasThinking && modelSupportsThinking(options.model)) {
       if (
-        !isEnvTruthy(process.env.CLAUDE_CODE_DISABLE_ADAPTIVE_THINKING) &&
+        !isEnvTruthy(process.env.FANG_DISABLE_ADAPTIVE_THINKING) &&
         modelSupportsAdaptiveThinking(options.model)
       ) {
         // For models that support adaptive thinking, always use adaptive
@@ -1770,7 +1770,7 @@ async function* queryModelAnthropicLegacy(
       )
     }
 
-    // Only send temperature when thinking is disabled — the API requires
+    // Only send temperature when thinking is disabled Ã¢â‚¬â€ the API requires
     // temperature: 1 when thinking is enabled, which is already the default.
     const temperature = !hasThinking
       ? (options.temperatureOverride ?? 1)
@@ -1812,7 +1812,7 @@ async function* queryModelAnthropicLegacy(
 
   // Compute log scalars synchronously so the fire-and-forget .then() closure
   // captures only primitives instead of paramsFromContext's full closure scope
-  // (messagesForAPI, system, allTools, betas — the entire request-building
+  // (messagesForAPI, system, allTools, betas Ã¢â‚¬â€ the entire request-building
   // context), which would otherwise be pinned until the promise resolves.
   {
     const queryParams = paramsFromContext({
@@ -1891,13 +1891,13 @@ async function* queryModelAnthropicLegacy(
 
         // Generate and track client request ID so timeouts (which return no
         // server request ID) can still be correlated with server logs.
-        // First-party only — 3P providers don't log it (inc-4029 class).
+        // First-party only Ã¢â‚¬â€ 3P providers don't log it (inc-4029 class).
         clientRequestId =
           getAPIProvider() === 'firstParty' && isFirstPartyAnthropicBaseUrl()
             ? randomUUID()
             : undefined
 
-        // Use raw stream instead of BetaMessageStream to avoid O(n²) partial JSON parsing
+        // Use raw stream instead of BetaMessageStream to avoid O(nÃ‚Â²) partial JSON parsing
         // BetaMessageStream calls partialParse() on every input_json_delta, which we don't need
         // since we handle tool input accumulation ourselves
         // biome-ignore lint/plugin: main conversation loop handles attribution separately
@@ -1954,10 +1954,10 @@ async function* queryModelAnthropicLegacy(
     // the session indefinitely since the SDK's request timeout only covers the
     // initial fetch(), not the streaming body.
     const streamWatchdogEnabled = isEnvTruthy(
-      process.env.CLAUDE_ENABLE_STREAM_WATCHDOG,
+      process.env.FANG_ENABLE_STREAM_WATCHDOG,
     )
     const STREAM_IDLE_TIMEOUT_MS =
-      parseInt(process.env.CLAUDE_STREAM_IDLE_TIMEOUT_MS || '', 10) || 90_000
+      parseInt(process.env.FANG_STREAM_IDLE_TIMEOUT_MS || '', 10) || 90_000
     const STREAM_IDLE_WARNING_MS = STREAM_IDLE_TIMEOUT_MS / 2
     let streamIdleAborted = false
     // performance.now() snapshot when watchdog fires, for measuring abort propagation delay
@@ -2352,7 +2352,7 @@ async function* queryModelAnthropicLegacy(
               yield createAssistantAPIErrorMessage({
                 content: `${API_ERROR_MESSAGE_PREFIX}: Fang's response exceeded the ${
                   maxOutputTokens
-                } output token maximum. To configure this behavior, set the CLAUDE_CODE_MAX_OUTPUT_TOKENS environment variable.`,
+                } output token maximum. To configure this behavior, set the FANG_MAX_OUTPUT_TOKENS environment variable.`,
                 apiError: 'max_output_tokens',
                 error: 'max_output_tokens',
               })
@@ -2363,7 +2363,7 @@ async function* queryModelAnthropicLegacy(
                 max_tokens: maxOutputTokens,
                 output_tokens: usage.output_tokens,
               })
-              // Reuse the max_output_tokens recovery path — from the model's
+              // Reuse the max_output_tokens recovery path Ã¢â‚¬â€ from the model's
               // perspective, both mean "response was cut off, continue from
               // where you left off."
               yield createAssistantAPIErrorMessage({
@@ -2549,7 +2549,7 @@ async function* queryModelAnthropicLegacy(
       // starts a tool, then the non-streaming retry produces the same tool_use
       // and runs it again. See inc-4258.
       const disableFallback =
-        isEnvTruthy(process.env.CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK) ||
+        isEnvTruthy(process.env.FANG_DISABLE_NONSTREAMING_FALLBACK) ||
         getFeatureValue_CACHED_MAY_BE_STALE(
           'tengu_disable_streaming_to_non_streaming_fallback',
           false,
@@ -2680,7 +2680,7 @@ async function* queryModelAnthropicLegacy(
   } catch (errorFromRetry) {
     // FallbackTriggeredError must propagate to query.ts, which performs the
     // actual model switch. Swallowing it here would turn the fallback into a
-    // no-op — the user would just see "Model fallback triggered: X -> Y" as
+    // no-op Ã¢â‚¬â€ the user would just see "Model fallback triggered: X -> Y" as
     // an error message with no actual retry on the fallback model.
     if (errorFromRetry instanceof FallbackTriggeredError) {
       throw errorFromRetry
@@ -2699,7 +2699,7 @@ async function* queryModelAnthropicLegacy(
 
     if (is404StreamCreationError) {
       // 404 is thrown at .withResponse() before streamRequestId is assigned,
-      // and CannotRetryError means every retry failed — so grab the failed
+      // and CannotRetryError means every retry failed Ã¢â‚¬â€ so grab the failed
       // request's ID from the error header instead.
       const failedRequestId =
         (errorFromRetry.originalError as APIError).requestID ?? 'unknown'
@@ -2920,7 +2920,7 @@ async function* queryModelAnthropicLegacy(
   // Track the last requestId for the main conversation chain so shutdown
   // can send a cache eviction hint to inference. Exclude backgrounded
   // sessions (Ctrl+B) which share the repl_main_thread querySource but
-  // run inside an agent context — they are independent conversation chains
+  // run inside an agent context Ã¢â‚¬â€ they are independent conversation chains
   // whose cache should not be evicted when the foreground session clears.
   if (
     streamRequestId &&
@@ -3101,7 +3101,7 @@ export function accumulateUsage(
         totalUsage.cache_creation.ephemeral_5m_input_tokens +
         messageUsage.cache_creation.ephemeral_5m_input_tokens,
     },
-    // See comment in updateUsage — field is not on NonNullableUsage to keep
+    // See comment in updateUsage Ã¢â‚¬â€ field is not on NonNullableUsage to keep
     // the string out of external builds.
     ...(feature('CACHED_MICROCOMPACT')
       ? {
@@ -3162,7 +3162,7 @@ export function addCacheBreakpoints(
   // local-attention KV pages at any cached prefix position NOT in
   // cache_store_int_token_boundaries. With two markers the second-to-last
   // position is protected and its locals survive an extra turn even though
-  // nothing will ever resume from there — with one marker they're freed
+  // nothing will ever resume from there Ã¢â‚¬â€ with one marker they're freed
   // immediately. For fire-and-forget forks (skipCacheWrite) we shift the
   // marker to the second-to-last message: that's the last shared-prefix
   // point, so the write is a no-op merge on mycro (entry already exists)
@@ -3261,7 +3261,7 @@ export function addCacheBreakpoints(
 
     // Add cache_reference to tool_result blocks that are strictly before
     // the last cache_control marker. The API requires cache_reference to
-    // appear "before or on" the last cache_control — we use strict "before"
+    // appear "before or on" the last cache_control Ã¢â‚¬â€ we use strict "before"
     // to avoid edge cases where cache_edits splicing shifts block indices.
     //
     // Create new objects instead of mutating in-place to avoid contaminating
@@ -3431,7 +3431,7 @@ export async function queryWithModel({
 
 // Non-streaming requests have a 10min max per the docs:
 // https://platform.claude.com/docs/en/api/errors#long-requests
-// The SDK's 21333-token cap is derived from 10min × 128k tokens/hour, but we
+// The SDK's 21333-token cap is derived from 10min Ãƒâ€” 128k tokens/hour, but we
 // bypass it by setting a client-level timeout, so we can cap higher.
 export const MAX_NON_STREAMING_TOKENS = 64_000
 
@@ -3482,18 +3482,18 @@ export function getMaxOutputTokensForModel(model: string): number {
   const maxOutputTokens = getModelMaxOutputTokens(model)
 
   // Slot-reservation cap: drop default to 8k for all models. BQ p99 output
-  // = 4,911 tokens; 32k/64k defaults over-reserve 8-16× slot capacity.
+  // = 4,911 tokens; 32k/64k defaults over-reserve 8-16Ãƒâ€” slot capacity.
   // Requests hitting the cap get one clean retry at 64k (query.ts
   // max_output_tokens_escalate). Math.min keeps models with lower native
   // defaults (e.g. claude-3-opus at 4k) at their native value. Applied
-  // before the env-var override so CLAUDE_CODE_MAX_OUTPUT_TOKENS still wins.
+  // before the env-var override so FANG_MAX_OUTPUT_TOKENS still wins.
   const defaultTokens = isMaxTokensCapEnabled()
     ? Math.min(maxOutputTokens.default, CAPPED_DEFAULT_MAX_TOKENS)
     : maxOutputTokens.default
 
   const result = validateBoundedIntEnvVar(
-    'CLAUDE_CODE_MAX_OUTPUT_TOKENS',
-    process.env.CLAUDE_CODE_MAX_OUTPUT_TOKENS,
+    'FANG_MAX_OUTPUT_TOKENS',
+    process.env.FANG_MAX_OUTPUT_TOKENS,
     defaultTokens,
     maxOutputTokens.upperLimit,
   )

@@ -37,7 +37,7 @@ export function UserPromptMessage({
   timestamp
 }: Props): React.ReactNode {
   // REPL.tsx passes isBriefOnly={viewedTeammateTask ? false : isBriefOnly}
-  // but that prop isn't threaded this deep — replicate the override by
+  // but that prop isn't threaded this deep â€” replicate the override by
   // reading viewingAgentTaskId directly. Computed here (not in the child)
   // so the parent Box can drop its backgroundColor: in brief mode the
   // child renders a label-style layout, and Box backgroundColor paints
@@ -46,7 +46,7 @@ export function UserPromptMessage({
   // Hooks stay INSIDE feature() ternaries so external builds don't pay
   // the per-scrollback-message store subscription (useSyncExternalStore
   // bypasses React.memo). Runtime-gated like isBriefEnabled() but inlined
-  // to avoid pulling BriefTool.ts → prompt.ts tool-name strings into
+  // to avoid pulling BriefTool.ts â†’ prompt.ts tool-name strings into
   // external builds.
   const isBriefOnly = feature('KAIROS') || feature('KAIROS_BRIEF') ?
   // biome-ignore lint/correctness/useHookAtTopLevel: feature() is a compile-time constant
@@ -54,10 +54,10 @@ export function UserPromptMessage({
   const viewingAgentTaskId = feature('KAIROS') || feature('KAIROS_BRIEF') ?
   // biome-ignore lint/correctness/useHookAtTopLevel: feature() is a compile-time constant
   useAppState(s_0 => s_0.viewingAgentTaskId) : null;
-  // Hoisted to mount-time — per-message component, re-renders on every scroll.
+  // Hoisted to mount-time â€” per-message component, re-renders on every scroll.
   const briefEnvEnabled = feature('KAIROS') || feature('KAIROS_BRIEF') ?
   // biome-ignore lint/correctness/useHookAtTopLevel: feature() is a compile-time constant
-  useMemo(() => isEnvTruthy(process.env.CLAUDE_CODE_BRIEF), []) : false;
+  useMemo(() => isEnvTruthy(process.env.FANG_BRIEF), []) : false;
   const useBriefLayout = feature('KAIROS') || feature('KAIROS_BRIEF') ? (getKairosActive() || getUserMsgOptIn() && (briefEnvEnabled || getFeatureValue_CACHED_MAY_BE_STALE('tengu_kairos_brief', false))) && isBriefOnly && !isTranscriptMode && !viewingAgentTaskId : false;
 
   // Truncate before the early return so the hook order is stable.
@@ -66,7 +66,7 @@ export function UserPromptMessage({
     const head = text.slice(0, TRUNCATE_HEAD_CHARS);
     const tail = text.slice(-TRUNCATE_TAIL_CHARS);
     const hiddenLines = countCharInString(text, '\n', TRUNCATE_HEAD_CHARS) - countCharInString(tail, '\n');
-    return `${head}\n… +${hiddenLines} lines …\n${tail}`;
+    return `${head}\nâ€¦ +${hiddenLines} lines â€¦\n${tail}`;
   }, [text]);
   const isSelected = useContext(MessageActionsSelectedContext);
   if (!text) {

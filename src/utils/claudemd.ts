@@ -86,6 +86,37 @@ const teamMemPaths = feature('TEAMMEM')
 
 let hasLoggedInitialLoad = false
 
+/** Instruction file names, preferring Fang's and falling back to Claude's. */
+export const MEMORY_FILE_NAME = 'FANG.md'
+export const LOCAL_MEMORY_FILE_NAME = 'FANG.local.md'
+const LEGACY_MEMORY_FILE_NAMES = ['CLAUDE.md', 'CLAUDE.local.md'] as const
+
+/**
+ * Paths to check for a memory file in `dir`: the Fang name first, then the
+ * legacy Claude names (so existing projects keep working).
+ */
+function memoryFileCandidates(dir: string, local: boolean): string[] {
+  if (local) {
+    return [join(dir, LOCAL_MEMORY_FILE_NAME), join(dir, 'CLAUDE.local.md')]
+  }
+  return [
+    join(dir, MEMORY_FILE_NAME),
+    join(dir, 'CLAUDE.md'),
+    join(dir, '.fang', MEMORY_FILE_NAME),
+    join(dir, '.fang', 'CLAUDE.md'),
+    join(dir, '.claude', 'CLAUDE.md'),
+  ]
+}
+
+/** True when the path is one of the instruction file names (Fang or legacy). */
+export function isMemoryFileName(name: string): boolean {
+  return (
+    name === MEMORY_FILE_NAME ||
+    name === LOCAL_MEMORY_FILE_NAME ||
+    LEGACY_MEMORY_FILE_NAMES.includes(name as (typeof LEGACY_MEMORY_FILE_NAMES)[number])
+  )
+}
+
 const MEMORY_INSTRUCTION_PROMPT =
   'Codebase and user instructions are shown below. Be sure to adhere to these instructions. IMPORTANT: These instructions OVERRIDE any default behavior and you MUST follow them exactly as written.'
 // Recommended max character count for a memory file
@@ -235,7 +266,7 @@ export type MemoryFileInfo = {
   // True when auto-injection transformed `content` (stripped HTML comments,
   // stripped frontmatter, truncated MEMORY.md) such that it no longer matches
   // the bytes on disk. When set, `rawContent` holds the unmodified disk bytes
-  // so callers can cache a `isPartialView` readFileState entry — presence in
+  // so callers can cache a `isPartialView` readFileState entry â€” presence in
   // cache provides dedup + change detection, but Edit/Write still require an
   // explicit Read before proceeding.
   contentDiffersFromDisk?: boolean
@@ -296,7 +327,7 @@ export function stripHtmlComments(content: string): {
   if (!content.includes('<!--')) {
     return { content, stripped: false }
   }
-  // gfm:false is fine here — html-block detection is a CommonMark rule.
+  // gfm:false is fine here â€” html-block detection is a CommonMark rule.
   return stripHtmlCommentsFromTokens(new Lexer({ gfm: false }).lex(content))
 }
 
@@ -334,7 +365,7 @@ function stripHtmlCommentsFromTokens(tokens: ReturnType<Lexer['lex']>): {
 }
 
 /**
- * Parses raw memory file content into a MemoryFileInfo. Pure function — no I/O.
+ * Parses raw memory file content into a MemoryFileInfo. Pure function â€” no I/O.
  *
  * When includeBasePath is given, @include paths are resolved in the same lex
  * pass and returned alongside the parsed file (so processMemoryFile doesn't
@@ -365,7 +396,7 @@ function parseMemoryFileContent(
       ? new Lexer({ gfm: false }).lex(withoutFrontmatter)
       : undefined
 
-  // Only rebuild via tokens when a comment actually needs stripping —
+  // Only rebuild via tokens when a comment actually needs stripping â€”
   // marked normalises \r\n during lex, so round-tripping a CRLF file
   // through token.raw would spuriously flip contentDiffersFromDisk.
   const strippedContent =
@@ -401,7 +432,7 @@ function parseMemoryFileContent(
 
 function handleMemoryFileReadError(error: unknown, filePath: string): void {
   const code = getErrnoCode(error)
-  // ENOENT = file doesn't exist, EISDIR = is a directory — both expected
+  // ENOENT = file doesn't exist, EISDIR = is a directory â€” both expected
   if (code === 'ENOENT' || code === 'EISDIR') {
     return
   }
@@ -416,7 +447,7 @@ function handleMemoryFileReadError(error: unknown, filePath: string): void {
 }
 
 /**
- * Used by processMemoryFile → getMemoryFiles so the event loop stays
+ * Used by processMemoryFile â†’ getMemoryFiles so the event loop stays
  * responsive during the directory walk (many readFile attempts, most
  * ENOENT). When includeBasePath is given, @include paths are resolved in
  * the same lex pass and returned alongside the parsed file.
@@ -447,7 +478,7 @@ type MarkdownToken = {
 
 // Extract @path include references from pre-lexed tokens and resolve to
 // absolute paths. Skips html tokens so @paths inside block comments are
-// ignored — the caller may pass pre-strip tokens.
+// ignored â€” the caller may pass pre-strip tokens.
 function extractIncludePathsFromTokens(
   tokens: ReturnType<Lexer['lex']>,
   basePath: string,
@@ -583,7 +614,7 @@ function resolveExcludePatterns(patterns: string[]): string[] {
   const expanded: string[] = patterns.map(p => p.replaceAll('\\', '/'))
 
   for (const normalized of expanded) {
-    // Only resolve absolute patterns — glob-only patterns like "**/*.md" don't have
+    // Only resolve absolute patterns â€” glob-only patterns like "**/*.md" don't have
     // a filesystem prefix to resolve
     if (!normalized.startsWith('/')) {
       continue
@@ -861,7 +892,7 @@ export const getMemoryFiles = memoize(
     // through both the worktree root and the main repo root. Both contain
     // checked-in files like CLAUDE.md and .claude/rules/*.md, so the same
     // content gets loaded twice. Skip Project-type (checked-in) files from
-    // directories above the worktree but within the main repo — the worktree
+    // directories above the worktree but within the main repo â€” the worktree
     // already has its own checkout. CLAUDE.local.md is gitignored so it only
     // exists in the main repo and is still loaded.
     // See: https://github.com/anthropics/claude-code/issues/29599
@@ -883,31 +914,21 @@ export const getMemoryFiles = memoize(
         pathInWorkingPath(dir, canonicalRoot) &&
         !pathInWorkingPath(dir, gitRoot)
 
-      // Try reading CLAUDE.md (Project) - only if projectSettings is enabled
+      // Try reading FANG.md / CLAUDE.md (Project) - only if projectSettings is enabled
       if (isSettingSourceEnabled('projectSettings') && !skipProject) {
-        const projectPath = join(dir, 'CLAUDE.md')
-        result.push(
-          ...(await processMemoryFile(
-            projectPath,
-            'Project',
-            processedPaths,
-            includeExternal,
-          )),
-        )
+        for (const projectPath of memoryFileCandidates(dir, false)) {
+          result.push(
+            ...(await processMemoryFile(
+              projectPath,
+              'Project',
+              processedPaths,
+              includeExternal,
+            )),
+          )
+        }
 
-        // Try reading .claude/CLAUDE.md (Project)
-        const dotClaudePath = join(dir, '.claude', 'CLAUDE.md')
-        result.push(
-          ...(await processMemoryFile(
-            dotClaudePath,
-            'Project',
-            processedPaths,
-            includeExternal,
-          )),
-        )
-
-        // Try reading .claude/rules/*.md files (Project)
-        const rulesDir = join(dir, '.claude', 'rules')
+        // Try reading .fang/rules/*.md files (Project)
+        const rulesDir = join(dir, '.fang', 'rules')
         result.push(
           ...(await processMdRules({
             rulesDir,
@@ -919,51 +940,42 @@ export const getMemoryFiles = memoize(
         )
       }
 
-      // Try reading CLAUDE.local.md (Local) - only if localSettings is enabled
+      // Try reading FANG.local.md / CLAUDE.local.md (Local) - only if localSettings is enabled
       if (isSettingSourceEnabled('localSettings')) {
-        const localPath = join(dir, 'CLAUDE.local.md')
-        result.push(
-          ...(await processMemoryFile(
-            localPath,
-            'Local',
-            processedPaths,
-            includeExternal,
-          )),
-        )
+        for (const localPath of memoryFileCandidates(dir, true)) {
+          result.push(
+            ...(await processMemoryFile(
+              localPath,
+              'Local',
+              processedPaths,
+              includeExternal,
+            )),
+          )
+        }
       }
     }
 
     // Process CLAUDE.md from additional directories (--add-dir) if env var is enabled
-    // This is controlled by CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD and defaults to off
+    // This is controlled by FANG_ADDITIONAL_DIRECTORIES_CLAUDE_MD and defaults to off
     // Note: we don't check isSettingSourceEnabled('projectSettings') here because --add-dir
     // is an explicit user action and the SDK defaults settingSources to [] when not specified
-    if (isEnvTruthy(process.env.CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD)) {
+    if (isEnvTruthy(process.env.FANG_ADDITIONAL_DIRECTORIES_CLAUDE_MD)) {
       const additionalDirs = getAdditionalDirectoriesForClaudeMd()
       for (const dir of additionalDirs) {
-        // Try reading CLAUDE.md from the additional directory
-        const projectPath = join(dir, 'CLAUDE.md')
-        result.push(
-          ...(await processMemoryFile(
-            projectPath,
-            'Project',
-            processedPaths,
-            includeExternal,
-          )),
-        )
+        // Try reading FANG.md / CLAUDE.md from the additional directory
+        for (const projectPath of memoryFileCandidates(dir, false)) {
+          result.push(
+            ...(await processMemoryFile(
+              projectPath,
+              'Project',
+              processedPaths,
+              includeExternal,
+            )),
+          )
+        }
 
-        // Try reading .claude/CLAUDE.md from the additional directory
-        const dotClaudePath = join(dir, '.claude', 'CLAUDE.md')
-        result.push(
-          ...(await processMemoryFile(
-            dotClaudePath,
-            'Project',
-            processedPaths,
-            includeExternal,
-          )),
-        )
-
-        // Try reading .claude/rules/*.md files from the additional directory
-        const rulesDir = join(dir, '.claude', 'rules')
+        // Try reading .fang/rules/*.md files from the additional directory
+        const rulesDir = join(dir, '.fang', 'rules')
         result.push(
           ...(await processMdRules({
             rulesDir,
@@ -1041,14 +1053,14 @@ export const getMemoryFiles = memoize(
 
     // Fire InstructionsLoaded hook for each instruction file loaded
     // (fire-and-forget, audit/observability only).
-    // AutoMem/TeamMem are intentionally excluded — they're a separate
+    // AutoMem/TeamMem are intentionally excluded â€” they're a separate
     // memory system, not "instructions" in the CLAUDE.md/rules sense.
     // Gated on !forceIncludeExternal: the forceIncludeExternal=true variant
     // is only used by getExternalClaudeMdIncludes() for approval checks, not
-    // for building context — firing the hook there would double-fire on startup.
+    // for building context â€” firing the hook there would double-fire on startup.
     // The one-shot flag is consumed on every !forceIncludeExternal cache miss
     // (NOT gated on hasInstructionsLoadedHook) so the flag is released even
-    // when no hook is configured — otherwise a mid-session hook registration
+    // when no hook is configured â€” otherwise a mid-session hook registration
     // followed by a direct .cache.clear() would spuriously fire with a stale
     // 'session_start' reason.
     if (!forceIncludeExternal) {
@@ -1253,37 +1265,30 @@ export async function getMemoryFilesForNestedDirectory(
 ): Promise<MemoryFileInfo[]> {
   const result: MemoryFileInfo[] = []
 
-  // Process project memory files (CLAUDE.md and .claude/CLAUDE.md)
+  // Process project memory files (FANG.md, .fang/FANG.md and legacy names)
   if (isSettingSourceEnabled('projectSettings')) {
-    const projectPath = join(dir, 'CLAUDE.md')
-    result.push(
-      ...(await processMemoryFile(
-        projectPath,
-        'Project',
-        processedPaths,
-        false,
-      )),
-    )
-    const dotClaudePath = join(dir, '.claude', 'CLAUDE.md')
-    result.push(
-      ...(await processMemoryFile(
-        dotClaudePath,
-        'Project',
-        processedPaths,
-        false,
-      )),
-    )
+    for (const projectPath of memoryFileCandidates(dir, false)) {
+      result.push(
+        ...(await processMemoryFile(
+          projectPath,
+          'Project',
+          processedPaths,
+          false,
+        )),
+      )
+    }
   }
 
-  // Process local memory file (CLAUDE.local.md)
+  // Process local memory file (FANG.local.md / CLAUDE.local.md)
   if (isSettingSourceEnabled('localSettings')) {
-    const localPath = join(dir, 'CLAUDE.local.md')
-    result.push(
-      ...(await processMemoryFile(localPath, 'Local', processedPaths, false)),
-    )
+    for (const localPath of memoryFileCandidates(dir, true)) {
+      result.push(
+        ...(await processMemoryFile(localPath, 'Local', processedPaths, false)),
+      )
+    }
   }
 
-  const rulesDir = join(dir, '.claude', 'rules')
+  const rulesDir = join(dir, '.fang', 'rules')
 
   // Process project unconditional .claude/rules/*.md files, which were not eagerly loaded
   // Use a separate processedPaths set to avoid marking conditional rule files as processed
@@ -1430,27 +1435,28 @@ export async function shouldShowClaudeMdExternalIncludesWarning(): Promise<boole
 }
 
 /**
- * Check if a file path is a memory file (CLAUDE.md, CLAUDE.local.md, or .claude/rules/*.md)
+ * Check if a file path is a memory file (FANG.md, FANG.local.md, the legacy
+ * CLAUDE names, or .fang/rules/*.md)
  */
 export function isMemoryFilePath(filePath: string): boolean {
   const name = basename(filePath)
 
-  // CLAUDE.md or CLAUDE.local.md anywhere
-  if (name === 'CLAUDE.md' || name === 'CLAUDE.local.md') {
+  // FANG.md / FANG.local.md (or legacy CLAUDE names) anywhere
+  if (isMemoryFileName(name)) {
     return true
   }
 
-  // .md files in .claude/rules/ directories
+  // .md files in .fang/rules/ (or legacy .claude/rules/) directories
   if (
     name.endsWith('.md') &&
-    filePath.includes(`${sep}.claude${sep}rules${sep}`)
+    (filePath.includes(`${sep}.fang${sep}rules${sep}`) ||
+      filePath.includes(`${sep}.claude${sep}rules${sep}`))
   ) {
     return true
   }
 
   return false
 }
-
 /**
  * Get all memory file paths from both standard discovery and readFileState.
  * Combines:

@@ -204,8 +204,8 @@ export function isDangerousPowerShellPermission(
     'enter-pssession',
     'etsn', // alias
     // .NET escape hatches
-    'add-type', // Add-Type -TypeDefinition '<C#>' → P/Invoke
-    'new-object', // New-Object -ComObject WScript.Shell → .Run()
+    'add-type', // Add-Type -TypeDefinition '<C#>' â†’ P/Invoke
+    'new-object', // New-Object -ComObject WScript.Shell â†’ .Run()
   ]
 
   for (const pattern of patterns) {
@@ -215,8 +215,8 @@ export function isDangerousPowerShellPermission(
     if (content === `${pattern}*`) return true
     if (content === `${pattern} *`) return true
     if (content.startsWith(`${pattern} -`) && content.endsWith('*')) return true
-    // .exe — goes on the FIRST word. `python` → `python.exe`.
-    // `npm run` → `npm.exe run` (npm.exe is the real Windows binary name).
+    // .exe â€” goes on the FIRST word. `python` â†’ `python.exe`.
+    // `npm run` â†’ `npm.exe run` (npm.exe is the real Windows binary name).
     // A rule like `PowerShell(npm.exe run:*)` needs to match `npm run`.
     const sp = pattern.indexOf(' ')
     const exe =
@@ -346,7 +346,7 @@ export function findDangerousClassifierPermissions(
  * Returns true for tool-level Bash allow rules with no content restriction,
  * which auto-allow every bash command.
  *
- * Matches: Bash, Bash(*), Bash() — all parse to { toolName: 'Bash' } with no ruleContent.
+ * Matches: Bash, Bash(*), Bash() â€” all parse to { toolName: 'Bash' } with no ruleContent.
  */
 export function isOverlyBroadBashAllowRule(
   ruleValue: PermissionRuleValue,
@@ -359,7 +359,7 @@ export function isOverlyBroadBashAllowRule(
 /**
  * PowerShell equivalent of isOverlyBroadBashAllowRule.
  *
- * Matches: PowerShell, PowerShell(*), PowerShell() — all parse to
+ * Matches: PowerShell, PowerShell(*), PowerShell() â€” all parse to
  * { toolName: 'PowerShell' } with no ruleContent.
  */
 export function isOverlyBroadPowerShellAllowRule(
@@ -505,7 +505,7 @@ export function removeDangerousPermissions(
 /**
  * Prepares a ToolPermissionContext for auto mode by stripping
  * dangerous permissions that would bypass the classifier.
- * Returns the cleaned context (with mode unchanged — caller sets the mode).
+ * Returns the cleaned context (with mode unchanged â€” caller sets the mode).
  */
 export function stripDangerousPermissionsForAutoMode(
   context: ToolPermissionContext,
@@ -599,7 +599,7 @@ export function transitionPermissionMode(
   toMode: string,
   context: ToolPermissionContext,
 ): ToolPermissionContext {
-  // plan→plan (SDK set_permission_mode) would wrongly hit the leave branch below
+  // planâ†’plan (SDK set_permission_mode) would wrongly hit the leave branch below
   if (fromMode === toMode) return context
 
   handlePlanModeTransition(fromMode, toMode)
@@ -615,7 +615,7 @@ export function transitionPermissionMode(
     }
 
     // Plan with auto active counts as using the classifier (for the leaving side).
-    // isAutoModeActive() is the authoritative signal — prePlanMode/strippedDangerousRules
+    // isAutoModeActive() is the authoritative signal â€” prePlanMode/strippedDangerousRules
     // are unreliable proxies because auto can be deactivated mid-plan (non-opt-in
     // entry, transitionPlanAutoMode) while those fields remain set/unset.
     const fromUsesClassifier =
@@ -730,7 +730,7 @@ export function initialPermissionModeFromCLI({
     if (feature('TRANSCRIPT_CLASSIFIER') && parsedMode === 'auto') {
       if (autoModeCircuitBrokenSync) {
         logForDebugging(
-          'auto mode circuit breaker active (cached) — falling back to default',
+          'auto mode circuit breaker active (cached) â€” falling back to default',
           { level: 'warn' },
         )
       } else {
@@ -742,15 +742,15 @@ export function initialPermissionModeFromCLI({
   }
   if (settings.permissions?.defaultMode) {
     const settingsMode = settings.permissions.defaultMode as PermissionMode
-    // CCR only supports acceptEdits and plan — ignore other defaultModes from
+    // CCR only supports acceptEdits and plan â€” ignore other defaultModes from
     // settings (e.g. bypassPermissions would otherwise silently grant full
     // access in a remote environment).
     if (
-      isEnvTruthy(process.env.CLAUDE_CODE_REMOTE) &&
+      isEnvTruthy(process.env.FANG_REMOTE) &&
       !['acceptEdits', 'plan', 'default'].includes(settingsMode)
     ) {
       logForDebugging(
-        `settings defaultMode "${settingsMode}" is not supported in CLAUDE_CODE_REMOTE — only acceptEdits and plan are allowed`,
+        `settings defaultMode "${settingsMode}" is not supported in FANG_REMOTE â€” only acceptEdits and plan are allowed`,
         { level: 'warn' },
       )
       logEvent('tengu_ccr_unsupported_default_mode_ignored', {
@@ -761,7 +761,7 @@ export function initialPermissionModeFromCLI({
     else if (feature('TRANSCRIPT_CLASSIFIER') && settingsMode === 'auto') {
       if (autoModeCircuitBrokenSync) {
         logForDebugging(
-          'auto mode circuit breaker active (cached) — falling back to default',
+          'auto mode circuit breaker active (cached) â€” falling back to default',
           { level: 'warn' },
         )
       } else {
@@ -890,7 +890,7 @@ export async function initializeToolPermissionContext({
   overlyBroadBashPermissions: DangerousPermissionInfo[]
 }> {
   // Parse comma-separated allowed and disallowed tools if provided
-  // Normalize legacy tool names (e.g., 'Task' → 'Agent') so that in-memory
+  // Normalize legacy tool names (e.g., 'Task' â†’ 'Agent') so that in-memory
   // rule removal in stripDangerousPermissionsForAutoMode matches correctly.
   const parsedAllowedToolsCli = parseToolListFromCLI(allowedToolsCli).map(
     rule => permissionRuleValueToString(permissionRuleValueFromString(rule)),
@@ -901,7 +901,7 @@ export async function initializeToolPermissionContext({
   // We need to check if base tools were explicitly provided (not just empty default)
   if (baseToolsCli && baseToolsCli.length > 0) {
     const baseToolsResult = parseBaseToolsFromCLI(baseToolsCli)
-    // Normalize legacy tool names (e.g., 'Task' → 'Agent') so user-provided
+    // Normalize legacy tool names (e.g., 'Task' â†’ 'Agent') so user-provided
     // base tool lists using old names still match canonical names.
     const baseToolsSet = new Set(baseToolsResult.map(normalizeLegacyToolName))
     const allToolNames = getToolsForDefaultPreset()
@@ -952,8 +952,8 @@ export async function initializeToolPermissionContext({
   let overlyBroadBashPermissions: DangerousPermissionInfo[] = []
   if (
     process.env.USER_TYPE === 'ant' &&
-    !isEnvTruthy(process.env.CLAUDE_CODE_REMOTE) &&
-    process.env.CLAUDE_CODE_ENTRYPOINT !== 'local-agent'
+    !isEnvTruthy(process.env.FANG_REMOTE) &&
+    process.env.FANG_ENTRYPOINT !== 'local-agent'
   ) {
     overlyBroadBashPermissions = [
       ...findOverlyBroadBashPermissions(rulesFromDisk, parsedAllowedToolsCli),
@@ -997,7 +997,7 @@ export async function initializeToolPermissionContext({
   ]
   // Parallelize fs validation; apply updates serially (cumulative context).
   // validateDirectoryForWorkspace only reads permissionContext to check if the
-  // dir is already covered — behavioral difference from parallelizing is benign
+  // dir is already covered â€” behavioral difference from parallelizing is benign
   // (two overlapping --add-dirs both succeed instead of one being flagged
   // alreadyInWorkingDirectory, which was silently skipped anyway).
   const validationResults = await Promise.all(
@@ -1060,7 +1060,7 @@ export function getAutoModeUnavailableNotification(
       break
   }
   return process.env.USER_TYPE === 'ant'
-    ? `${base} · #claude-code-feedback`
+    ? `${base} Â· #claude-code-feedback`
     : base
 }
 
@@ -1077,14 +1077,14 @@ export function getAutoModeUnavailableNotification(
  */
 export async function verifyAutoModeGateAccess(
   currentContext: ToolPermissionContext,
-  // Runtime AppState.fastMode — passed from callers with AppState access so
+  // Runtime AppState.fastMode â€” passed from callers with AppState access so
   // the disableFastMode circuit breaker reads current state, not stale
   // settings.fastMode (which is intentionally sticky across /model auto-
   // downgrades). Optional for callers without AppState (e.g. SDK init paths).
   fastMode?: boolean,
 ): Promise<AutoModeGateCheckResult> {
-  // Auto-mode config — runs in ALL builds (circuit breaker, carousel, kick-out)
-  // Fresh read of tengu_auto_mode_config.enabled — this async check runs once
+  // Auto-mode config â€” runs in ALL builds (circuit breaker, carousel, kick-out)
+  // Fresh read of tengu_auto_mode_config.enabled â€” this async check runs once
   // after GrowthBook initialization and is the authoritative source for
   // isAutoModeAvailable. The sync startup path uses stale cache; this
   // corrects it. Circuit breaker (enabled==='disabled') takes effect here.
@@ -1095,7 +1095,7 @@ export async function verifyAutoModeGateAccess(
   const enabledState = parseAutoModeEnabledState(autoModeConfig?.enabled)
   const disabledBySettings = isAutoModeDisabledBySettings()
   // Treat settings-disable the same as GrowthBook 'disabled' for circuit-breaker
-  // semantics — blocks SDK/explicit re-entry via isAutoModeGateEnabled().
+  // semantics â€” blocks SDK/explicit re-entry via isAutoModeGateEnabled().
   autoModeStateModule?.setAutoModeCircuitBroken(
     enabledState === 'disabled' || disabledBySettings,
   )
@@ -1121,7 +1121,7 @@ export async function verifyAutoModeGateAccess(
       enabledState === 'enabled' || hasAutoModeOptInAnySource()
   }
   // canEnterAuto gates explicit entry (--permission-mode auto, defaultMode: auto)
-  // — explicit entry IS an opt-in, so we only block on circuit breaker + settings + model
+  // â€” explicit entry IS an opt-in, so we only block on circuit breaker + settings + model
   const canEnterAuto =
     enabledState !== 'disabled' && !disabledBySettings && modelSupported
   logForDebugging(
@@ -1134,10 +1134,10 @@ export async function verifyAutoModeGateAccess(
   // Return a transform function that re-evaluates context-dependent conditions
   // against the CURRENT context at setAppState time. The async GrowthBook
   // results above (canEnterAuto, carouselAvailable, enabledState, reason) are
-  // closure-captured — those don't depend on context. But mode, prePlanMode,
+  // closure-captured â€” those don't depend on context. But mode, prePlanMode,
   // and isAutoModeAvailable checks MUST use the fresh ctx or a mid-await
   // shift-tab gets reverted (or worse, the user stays in auto despite the
-  // circuit breaker if they entered auto DURING the await — which is possible
+  // circuit breaker if they entered auto DURING the await â€” which is possible
   // because setAutoModeCircuitBroken above runs AFTER the await).
   const setAvailable = (
     ctx: ToolPermissionContext,
@@ -1157,7 +1157,7 @@ export async function verifyAutoModeGateAccess(
     return { updateContext: ctx => setAvailable(ctx, carouselAvailable) }
   }
 
-  // Gate is off or circuit-broken — determine reason (context-independent).
+  // Gate is off or circuit-broken â€” determine reason (context-independent).
   let reason: AutoModeUnavailableReason
   if (disabledBySettings) {
     reason = 'settings'
@@ -1225,7 +1225,7 @@ export async function verifyAutoModeGateAccess(
     }
   }
 
-  // Notification decisions use the stale context — that's OK: we're deciding
+  // Notification decisions use the stale context â€” that's OK: we're deciding
   // WHETHER to notify based on what the user WAS doing when this check started.
   // (Side effects and mode mutation are decided inside the transform above,
   // against the fresh ctx.)
@@ -1238,14 +1238,14 @@ export async function verifyAutoModeGateAccess(
   const wantedAuto = wasInAuto || autoActiveDuringPlan || autoModeFlagCli
 
   if (!wantedAuto) {
-    // User didn't want auto at call time — no notification. But still apply
+    // User didn't want auto at call time â€” no notification. But still apply
     // the full kick-out transform: if they shift-tabbed INTO auto during the
     // await (before setAutoModeCircuitBroken landed), we need to evict them.
     return { updateContext: kickOutOfAutoIfNeeded }
   }
 
   if (wasInAuto || autoActiveDuringPlan) {
-    // User was in auto or had auto active during plan — kick out + notify.
+    // User was in auto or had auto active during plan â€” kick out + notify.
     return { updateContext: kickOutOfAutoIfNeeded, notification }
   }
 
@@ -1289,7 +1289,7 @@ export function isAutoModeGateEnabled(): boolean {
 
 /**
  * Returns the reason auto mode is currently unavailable, or null if available.
- * Synchronous — uses state populated by verifyAutoModeGateAccess.
+ * Synchronous â€” uses state populated by verifyAutoModeGateAccess.
  */
 export function getAutoModeUnavailableReason(): AutoModeUnavailableReason | null {
   if (isAutoModeDisabledBySettings()) return 'settings'
@@ -1304,7 +1304,7 @@ export function getAutoModeUnavailableReason(): AutoModeUnavailableReason | null
  * The `enabled` field in the tengu_auto_mode_config GrowthBook JSON config.
  * Controls auto mode availability in UI surfaces (CLI, IDE, Desktop).
  * - 'enabled': auto mode is available in the shift-tab carousel (or equivalent)
- * - 'disabled': auto mode is fully unavailable — circuit breaker for incident response
+ * - 'disabled': auto mode is fully unavailable â€” circuit breaker for incident response
  * - 'opt-in': auto mode is available only if the user has explicitly opted in
  *   (via --enable-auto-mode in CLI, or a settings toggle in IDE/Desktop)
  */
@@ -1338,7 +1338,7 @@ const NO_CACHED_AUTO_MODE_CONFIG = Symbol('no-cached-auto-mode-config')
  * Like getAutoModeEnabledState but returns undefined when no cached value
  * exists (cold start, before GrowthBook init). Used by the sync
  * circuit-breaker check in initialPermissionModeFromCLI, which must not
- * conflate "not yet fetched" with "fetched and disabled" — the former
+ * conflate "not yet fetched" with "fetched and disabled" â€” the former
  * defers to verifyAutoModeGateAccess, the latter blocks immediately.
  */
 export function getAutoModeEnabledStateIfCached():
@@ -1353,7 +1353,7 @@ export function getAutoModeEnabledStateIfCached():
 
 /**
  * Returns true if the user has opted in to auto mode via any trusted mechanism:
- * - CLI flag (--enable-auto-mode / --permission-mode auto) — session-scoped
+ * - CLI flag (--enable-auto-mode / --permission-mode auto) â€” session-scoped
  *   availability request; the startup dialog in showSetupScreens enforces
  *   persistent consent before the REPL renders.
  * - skipAutoPermissionPrompt setting (persistent; set by accepting the opt-in
@@ -1504,7 +1504,7 @@ export function transitionPlanAutoMode(
 ): ToolPermissionContext {
   if (!feature('TRANSCRIPT_CLASSIFIER')) return context
   if (context.mode !== 'plan') return context
-  // Mirror prepareContextForPlanMode's entry-time exclusion — never activate
+  // Mirror prepareContextForPlanMode's entry-time exclusion â€” never activate
   // auto mid-plan when the user entered from a dangerous mode.
   if (context.prePlanMode === 'bypassPermissions') {
     return context

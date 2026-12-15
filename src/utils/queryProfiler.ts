@@ -1,6 +1,6 @@
 /**
  * Query profiling utility for measuring and reporting time spent in the query
- * pipeline from user input to first token arrival. Enable by setting CLAUDE_CODE_PROFILE_QUERY=1
+ * pipeline from user input to first token arrival. Enable by setting FANG_PROFILE_QUERY=1
  *
  * Uses Node.js built-in performance hooks API for standard timing measurement.
  * Tracks each query session with detailed checkpoints for identifying bottlenecks.
@@ -33,7 +33,7 @@ import { formatMs, formatTimelineLine, getPerformance } from './profilerBase.js'
 
 // Module-level state - initialized once when the module loads
 // eslint-disable-next-line custom-rules/no-process-env-top-level
-const ENABLED = isEnvTruthy(process.env.CLAUDE_CODE_PROFILE_QUERY)
+const ENABLED = isEnvTruthy(process.env.FANG_PROFILE_QUERY)
 
 // Track memory snapshots separately (perf_hooks doesn't track memory)
 const memorySnapshots = new Map<string, NodeJS.MemoryUsage>()
@@ -103,21 +103,21 @@ function getSlowWarning(deltaMs: number, name: string): string {
   }
 
   if (deltaMs > 1000) {
-    return ` ⚠️  VERY SLOW`
+    return ` âš ï¸  VERY SLOW`
   }
   if (deltaMs > 100) {
-    return ` ⚠️  SLOW`
+    return ` âš ï¸  SLOW`
   }
 
   // Specific warnings for known bottlenecks
   if (name.includes('git_status') && deltaMs > 50) {
-    return ' ⚠️  git status'
+    return ' âš ï¸  git status'
   }
   if (name.includes('tool_schema') && deltaMs > 50) {
-    return ' ⚠️  tool schemas'
+    return ' âš ï¸  tool schemas'
   }
   if (name.includes('client_creation') && deltaMs > 50) {
-    return ' ⚠️  client creation'
+    return ' âš ï¸  client creation'
   }
 
   return ''
@@ -128,7 +128,7 @@ function getSlowWarning(deltaMs: number, name: string): string {
  */
 function getQueryProfileReport(): string {
   if (!ENABLED) {
-    return 'Query profiling not enabled (set CLAUDE_CODE_PROFILE_QUERY=1)'
+    return 'Query profiling not enabled (set FANG_PROFILE_QUERY=1)'
   }
 
   const perf = getPerformance()
@@ -273,7 +273,7 @@ function getPhaseSummary(
 
     if (startTime !== undefined && endTime !== undefined) {
       const duration = endTime - startTime
-      const bar = '█'.repeat(Math.min(Math.ceil(duration / 10), 50)) // 1 block per 10ms, max 50
+      const bar = 'â–ˆ'.repeat(Math.min(Math.ceil(duration / 10), 50)) // 1 block per 10ms, max 50
       lines.push(
         `  ${phase.name.padEnd(22)} ${formatMs(duration).padStart(10)}ms ${bar}`,
       )

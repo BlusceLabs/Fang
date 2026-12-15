@@ -154,7 +154,7 @@ export function buildMcpProperties(
     return []
   }
 
-  // Summary instead of a full server list — 20+ servers wrapped onto many
+  // Summary instead of a full server list â€” 20+ servers wrapped onto many
   // rows, dominating the Status pane. Show counts by state + /mcp hint.
   const byState = { connected: 0, pending: 0, needsAuth: 0, failed: 0 }
   for (const s of servers) {
@@ -176,7 +176,7 @@ export function buildMcpProperties(
   return [
     {
       label: 'MCP servers',
-      value: `${parts.join(', ')} ${color('inactive', theme)('· /mcp')}`,
+      value: `${parts.join(', ')} ${color('inactive', theme)('Â· /mcp')}`,
     },
   ]
 }
@@ -369,7 +369,7 @@ export function buildAPIProviderProperties(): Property[] {
       value: getAWSRegion(),
     })
 
-    if (isEnvTruthy(process.env.CLAUDE_CODE_SKIP_BEDROCK_AUTH)) {
+    if (isEnvTruthy(process.env.FANG_SKIP_BEDROCK_AUTH)) {
       properties.push({
         value: 'AWS auth skipped',
       })
@@ -396,7 +396,7 @@ export function buildAPIProviderProperties(): Property[] {
       value: getDefaultVertexRegion(),
     })
 
-    if (isEnvTruthy(process.env.CLAUDE_CODE_SKIP_VERTEX_AUTH)) {
+    if (isEnvTruthy(process.env.FANG_SKIP_VERTEX_AUTH)) {
       properties.push({
         value: 'GCP auth skipped',
       })
@@ -418,7 +418,7 @@ export function buildAPIProviderProperties(): Property[] {
       })
     }
 
-    if (isEnvTruthy(process.env.CLAUDE_CODE_SKIP_FOUNDRY_AUTH)) {
+    if (isEnvTruthy(process.env.FANG_SKIP_FOUNDRY_AUTH)) {
       properties.push({
         value: 'Microsoft Foundry auth skipped',
       })
@@ -441,17 +441,17 @@ export function buildAPIProviderProperties(): Property[] {
     })
   }
   if (mtlsConfig) {
-    if (mtlsConfig.cert && process.env.CLAUDE_CODE_CLIENT_CERT) {
+    if (mtlsConfig.cert && process.env.FANG_CLIENT_CERT) {
       properties.push({
         label: 'mTLS client cert',
-        value: process.env.CLAUDE_CODE_CLIENT_CERT,
+        value: process.env.FANG_CLIENT_CERT,
       })
     }
 
-    if (mtlsConfig.key && process.env.CLAUDE_CODE_CLIENT_KEY) {
+    if (mtlsConfig.key && process.env.FANG_CLIENT_KEY) {
       properties.push({
         label: 'mTLS client key',
-        value: process.env.CLAUDE_CODE_CLIENT_KEY,
+        value: process.env.FANG_CLIENT_KEY,
       })
     }
   }

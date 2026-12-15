@@ -71,7 +71,7 @@ export function Passes({
         setReferrerReward(eligibilityData.referrer_reward);
 
         // Use the campaign returned from eligibility for redemptions
-        const campaign = eligibilityData.referral_code_details?.campaign ?? 'claude_code_guest_pass';
+        const campaign = eligibilityData.referral_code_details?.campaign ?? 'FANG_guest_pass';
 
         // Fetch redemptions data
         let redemptionsData: ReferralRedemptionsResponse;
@@ -109,7 +109,7 @@ export function Passes({
   if (loading) {
     return <Pane>
         <Box flexDirection="column" gap={1}>
-          <Text dimColor>Loading guest pass information…</Text>
+          <Text dimColor>Loading guest pass informationâ€¦</Text>
           <Text dimColor italic>
             {exitState.pending ? <>Press {exitState.keyName} again to exit</> : <>Esc to cancel</>}
           </Text>
@@ -137,24 +137,24 @@ export function Passes({
     if (isRedeemed) {
       // Grayed out redeemed ticket with slashes
       return <Box key={pass.passNumber} flexDirection="column" marginRight={1}>
-          <Text dimColor>{'┌─────────╱'}</Text>
-          <Text dimColor>{` ) CC ${TEARDROP_ASTERISK} ┊╱`}</Text>
-          <Text dimColor>{'└───────╱'}</Text>
+          <Text dimColor>{'â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â•±'}</Text>
+          <Text dimColor>{` ) CC ${TEARDROP_ASTERISK} â”Šâ•±`}</Text>
+          <Text dimColor>{'â””â”€â”€â”€â”€â”€â”€â”€â•±'}</Text>
         </Box>;
     }
     return <Box key={pass.passNumber} flexDirection="column" marginRight={1}>
-        <Text>{'┌──────────┐'}</Text>
+        <Text>{'â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”'}</Text>
         <Text>
           {' ) CC '}
           <Text color="claude">{TEARDROP_ASTERISK}</Text>
-          {' ┊ ( '}
+          {' â”Š ( '}
         </Text>
-        <Text>{'└──────────┘'}</Text>
+        <Text>{'â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜'}</Text>
       </Box>;
   };
   return <Pane>
       <Box flexDirection="column" gap={1}>
-        <Text color="permission">Guest passes · {availableCount} left</Text>
+        <Text color="permission">Guest passes Â· {availableCount} left</Text>
 
         <Box flexDirection="row" marginLeft={2}>
           {sortedPasses.slice(0, 3).map(pass_0 => renderTicket(pass_0))}
@@ -175,7 +175,7 @@ export function Passes({
 
         <Box>
           <Text dimColor italic>
-            {exitState.pending ? <>Press {exitState.keyName} again to exit</> : <>Enter to copy link · Esc to cancel</>}
+            {exitState.pending ? <>Press {exitState.keyName} again to exit</> : <>Enter to copy link Â· Esc to cancel</>}
           </Text>
         </Box>
       </Box>

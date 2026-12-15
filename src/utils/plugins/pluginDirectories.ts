@@ -4,9 +4,9 @@
  * This module provides the single source of truth for the plugins directory path.
  * It supports switching between 'plugins' and 'cowork_plugins' directories via:
  * - CLI flag: --cowork
- * - Environment variable: CLAUDE_CODE_USE_COWORK_PLUGINS
+ * - Environment variable: FANG_USE_COWORK_PLUGINS
  *
- * The base directory can be overridden via CLAUDE_CODE_PLUGIN_CACHE_DIR.
+ * The base directory can be overridden via FANG_PLUGIN_CACHE_DIR.
  */
 
 import { mkdirSync } from 'fs'
@@ -28,7 +28,7 @@ const COWORK_PLUGINS_DIR = 'cowork_plugins'
  *
  * Priority:
  * 1. Session state (set by CLI flag --cowork)
- * 2. Environment variable CLAUDE_CODE_USE_COWORK_PLUGINS
+ * 2. Environment variable FANG_USE_COWORK_PLUGINS
  * 3. Default: 'plugins'
  */
 function getPluginsDirectoryName(): string {
@@ -37,7 +37,7 @@ function getPluginsDirectoryName(): string {
     return COWORK_PLUGINS_DIR
   }
   // Fall back to env var
-  if (isEnvTruthy(process.env.CLAUDE_CODE_USE_COWORK_PLUGINS)) {
+  if (isEnvTruthy(process.env.FANG_USE_COWORK_PLUGINS)) {
     return COWORK_PLUGINS_DIR
   }
   return PLUGINS_DIR
@@ -47,15 +47,15 @@ function getPluginsDirectoryName(): string {
  * Get the full path to the plugins directory.
  *
  * Priority:
- * 1. CLAUDE_CODE_PLUGIN_CACHE_DIR env var (explicit override)
+ * 1. FANG_PLUGIN_CACHE_DIR env var (explicit override)
  * 2. Default: ~/.claude/plugins or ~/.claude/cowork_plugins
  */
 export function getPluginsDirectory(): string {
-  // expandTilde: when CLAUDE_CODE_PLUGIN_CACHE_DIR is set via settings.json
+  // expandTilde: when FANG_PLUGIN_CACHE_DIR is set via settings.json
   // `env` (not shell), ~ is not expanded by the shell. Without this, a value
   // like "~/.claude/plugins" becomes a literal `~` directory created in the
   // cwd of every project (gh-30794 / CC-212).
-  const envOverride = process.env.CLAUDE_CODE_PLUGIN_CACHE_DIR
+  const envOverride = process.env.FANG_PLUGIN_CACHE_DIR
   if (envOverride) {
     return expandTilde(envOverride)
   }
@@ -66,16 +66,16 @@ export function getPluginsDirectory(): string {
  * Get the read-only plugin seed directories, if configured.
  *
  * Customers can pre-bake a populated plugins directory into their container
- * image and point CLAUDE_CODE_PLUGIN_SEED_DIR at it. CC will use it as a
- * read-only fallback layer under the primary plugins directory — marketplaces
+ * image and point FANG_PLUGIN_SEED_DIR at it. CC will use it as a
+ * read-only fallback layer under the primary plugins directory â€” marketplaces
  * and plugin caches found in the seed are used in place without re-cloning.
  *
  * Multiple seed directories can be layered using the platform path delimiter
- * (':' on Unix, ';' on Windows), in PATH-like precedence order — the first
+ * (':' on Unix, ';' on Windows), in PATH-like precedence order â€” the first
  * seed that contains a given marketplace or plugin cache wins.
  *
  * Seed structure mirrors the primary plugins directory:
- *   $CLAUDE_CODE_PLUGIN_SEED_DIR/
+ *   $FANG_PLUGIN_SEED_DIR/
  *     known_marketplaces.json
  *     marketplaces/<name>/...
  *     cache/<marketplace>/<plugin>/<version>/...
@@ -84,7 +84,7 @@ export function getPluginsDirectory(): string {
  */
 export function getPluginSeedDirs(): string[] {
   // Same tilde-expansion rationale as getPluginsDirectory (gh-30794).
-  const raw = process.env.CLAUDE_CODE_PLUGIN_SEED_DIR
+  const raw = process.env.FANG_PLUGIN_SEED_DIR
   if (!raw) return []
   return raw.split(delimiter).filter(Boolean).map(expandTilde)
 }
@@ -94,7 +94,7 @@ function sanitizePluginId(pluginId: string): string {
   return pluginId.replace(/[^a-zA-Z0-9\-_]/g, '-')
 }
 
-/** Pure path — no mkdir. For display (e.g. uninstall dialog). */
+/** Pure path â€” no mkdir. For display (e.g. uninstall dialog). */
 export function pluginDataDirPath(pluginId: string): string {
   return join(getPluginsDirectory(), 'data', sanitizePluginId(pluginId))
 }
@@ -103,17 +103,17 @@ export function pluginDataDirPath(pluginId: string): string {
  * Persistent per-plugin data directory, exposed to plugins as
  * ${CLAUDE_PLUGIN_DATA}. Unlike the version-scoped install cache
  * (${CLAUDE_PLUGIN_ROOT}, which is orphaned and GC'd on every update),
- * this survives plugin updates — only removed on last-scope uninstall.
+ * this survives plugin updates â€” only removed on last-scope uninstall.
  *
  * Creates the directory on call (mkdir). The *lazy* behavior is at the
- * substitutePluginVariables call site — the DATA pattern uses function-form
+ * substitutePluginVariables call site â€” the DATA pattern uses function-form
  * .replace() so this isn't invoked unless ${CLAUDE_PLUGIN_DATA} is present
  * (ROOT also uses function-form, but for $-pattern safety, not laziness).
  * Env-var export sites (MCP/LSP server env, hook env) call this eagerly
  * since subprocesses may expect the dir to exist before writing to it.
  *
  * Sync because it's called from substitutePluginVariables (sync, inside
- * String.replace) — making this async would cascade through 6 call sites
+ * String.replace) â€” making this async would cascade through 6 call sites
  * and their sync iteration loops. One mkdir in plugin-load path is cheap.
  */
 export function getPluginDataDir(pluginId: string): string {
@@ -125,7 +125,7 @@ export function getPluginDataDir(pluginId: string): string {
 /**
  * Size of the data dir for the uninstall confirmation prompt. Returns null
  * when the dir is absent or empty so callers can skip the prompt entirely.
- * Recursive walk — not hot-path (only on uninstall).
+ * Recursive walk â€” not hot-path (only on uninstall).
  */
 export async function getPluginDataDirSize(
   pluginId: string,
@@ -139,12 +139,12 @@ export async function getPluginDataDirSize(
         await walk(full)
       } else {
         // Per-entry catch: a broken symlink makes stat() throw ENOENT.
-        // Without this, one broken link bubbles to the outer catch →
-        // returns null → dialog skipped → data silently deleted.
+        // Without this, one broken link bubbles to the outer catch â†’
+        // returns null â†’ dialog skipped â†’ data silently deleted.
         try {
           bytes += (await stat(full)).size
         } catch {
-          // Broken symlink / raced delete — skip this entry, keep walking
+          // Broken symlink / raced delete â€” skip this entry, keep walking
         }
       }
     }
@@ -161,7 +161,7 @@ export async function getPluginDataDirSize(
 
 /**
  * Best-effort cleanup on last-scope uninstall. Failure is logged but does
- * not throw — the uninstall itself already succeeded; we don't want a
+ * not throw â€” the uninstall itself already succeeded; we don't want a
  * cleanup side-effect surfacing as "uninstall failed". Same rationale as
  * deletePluginOptions (pluginOptionsStorage.ts).
  */

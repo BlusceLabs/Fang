@@ -233,7 +233,7 @@ export async function trackDatadogEvent(
 
     // Build ddtags with high-cardinality fields for filtering.
     // event:<name> is prepended so the event name is searchable via the
-    // log search API — the `message` field (where eventName also lives)
+    // log search API â€” the `message` field (where eventName also lives)
     // is a DD reserved field and is NOT queryable from dashboard widget
     // queries or the aggregation API. See scripts/release/MONITORING.md.
     const allDataRecord = allData
@@ -301,7 +301,7 @@ const getUserBucket = memoize((): number => {
 function getFlushIntervalMs(): number {
   // Allow tests to override to not block on the default flush interval.
   return (
-    parseInt(process.env.CLAUDE_CODE_DATADOG_FLUSH_INTERVAL_MS || '', 10) ||
+    parseInt(process.env.FANG_DATADOG_FLUSH_INTERVAL_MS || '', 10) ||
     DEFAULT_FLUSH_INTERVAL_MS
   )
 }

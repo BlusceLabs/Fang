@@ -11,7 +11,7 @@
  *    Context: TeammateAgentContext with agentType: 'teammate'
  *
  * For swarm teammates in separate processes (tmux/iTerm2), use environment
- * variables instead: CLAUDE_CODE_AGENT_ID, CLAUDE_CODE_PARENT_SESSION_ID
+ * variables instead: FANG_AGENT_ID, FANG_PARENT_SESSION_ID
  *
  * WHY AsyncLocalStorage (not AppState):
  * When agents are backgrounded (ctrl+b), multiple agents can run concurrently
@@ -32,7 +32,7 @@ import { isAgentSwarmsEnabled } from './agentSwarmsEnabled.js'
 export type SubagentContext = {
   /** The subagent's UUID (from createAgentId()) */
   agentId: string
-  /** The team lead's session ID (from CLAUDE_CODE_PARENT_SESSION_ID env var), undefined for main REPL subagents */
+  /** The team lead's session ID (from FANG_PARENT_SESSION_ID env var), undefined for main REPL subagents */
   parentSessionId?: string
   /** Agent type - 'subagent' for Agent tool agents */
   agentType: 'subagent'
@@ -41,7 +41,7 @@ export type SubagentContext = {
   /** Whether this is a built-in agent (vs user-defined custom agent) */
   isBuiltIn?: boolean
   /** The request_id in the invoking agent that spawned or resumed this agent.
-   *  For nested subagents this is the immediate invoker, not the root —
+   *  For nested subagents this is the immediate invoker, not the root â€”
    *  session_id already bundles the whole tree. Updated on each resume. */
   invokingRequestId?: string
   /** Whether this invocation is the initial spawn or a subsequent resume
@@ -151,7 +151,7 @@ export function getSubagentLogName():
 }
 
 /**
- * Get the invoking request_id for the current agent context — once per
+ * Get the invoking request_id for the current agent context â€” once per
  * invocation. Returns the id on the first call after a spawn/resume, then
  * undefined until the next boundary. Also undefined on the main thread or
  * when the spawn path had no request_id.

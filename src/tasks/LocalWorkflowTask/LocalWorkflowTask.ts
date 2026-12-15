@@ -14,6 +14,11 @@ export type LocalWorkflowTaskState = TaskStateBase & {
   summary?: string
   /** Number of agents currently orchestrated by the workflow. */
   agentCount: number
+  /** Agents orchestrated by the workflow. */
+  agents?: Array<{
+    agentId: string
+    status: 'pending' | 'running' | 'completed' | 'skipped' | 'failed'
+  }>
   /** Agent ids the user chose to skip. */
   skippedAgentIds?: string[]
 }
@@ -38,6 +43,9 @@ export function skipWorkflowAgent(
 ): void {
   updateTaskState<LocalWorkflowTaskState>(taskId, setAppState, task => ({
     ...task,
+    agents: task.agents?.map(agent =>
+      agent.agentId === agentId ? { ...agent, status: 'skipped' } : agent,
+    ),
     skippedAgentIds: [...(task.skippedAgentIds ?? []), agentId],
   }))
 }
@@ -50,6 +58,9 @@ export function retryWorkflowAgent(
 ): void {
   updateTaskState<LocalWorkflowTaskState>(taskId, setAppState, task => ({
     ...task,
+    agents: task.agents?.map(agent =>
+      agent.agentId === agentId ? { ...agent, status: 'pending' } : agent,
+    ),
     skippedAgentIds: task.skippedAgentIds?.filter(id => id !== agentId),
   }))
 }

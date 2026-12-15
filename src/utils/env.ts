@@ -12,17 +12,33 @@ type Platform = 'win32' | 'darwin' | 'linux'
 
 // Config and data paths
 export const getGlobalClaudeFile = memoize((): string => {
-  // Legacy fallback for backwards compatibility
-  if (
-    getFsImplementation().existsSync(
-      join(getClaudeConfigHomeDir(), '.config.json'),
-    )
-  ) {
-    return join(getClaudeConfigHomeDir(), '.config.json')
+  const configDir =
+    process.env.FANG_CONFIG_DIR ?? process.env.CLAUDE_CONFIG_DIR ?? homedir()
+  const suffix = fileSuffixForOauthConfig()
+  const fangFile = join(configDir, `.fang${suffix}.json`)
+
+  // Migrate a legacy Claude config once, without deleting the original:
+  // other tools on the machine may still use it.
+  if (!getFsImplementation().existsSync(fangFile)) {
+    const legacyHome =
+      process.env.FANG_CONFIG_DIR ?? join(homedir(), '.claude')
+    const legacyCandidates = [
+      join(configDir, `.claude${suffix}.json`),
+      join(legacyHome, '.config.json'),
+    ]
+    for (const legacy of legacyCandidates) {
+      if (legacy === fangFile) continue
+      if (!getFsImplementation().existsSync(legacy)) continue
+      try {
+        getFsImplementation().copyFileSync(legacy, fangFile)
+      } catch {
+        // Unreadable/read-only config: continue with the new path.
+      }
+      break
+    }
   }
 
-  const filename = `.claude${fileSuffixForOauthConfig()}.json`
-  return join(process.env.CLAUDE_CONFIG_DIR || homedir(), filename)
+  return fangFile
 })
 
 const hasInternetAccess = memoize(async (): Promise<boolean> => {
@@ -334,12 +350,12 @@ export const env = {
 
 /**
  * Returns the host platform for analytics reporting.
- * If CLAUDE_CODE_HOST_PLATFORM is set to a valid platform value, that overrides
+ * If FANG_HOST_PLATFORM is set to a valid platform value, that overrides
  * the detected platform. This is useful for container/remote environments where
  * process.platform reports the container OS but the actual host platform differs.
  */
 export function getHostPlatformForAnalytics(): Platform {
-  const override = process.env.CLAUDE_CODE_HOST_PLATFORM
+  const override = process.env.FANG_HOST_PLATFORM
   if (override === 'win32' || override === 'darwin' || override === 'linux') {
     return override
   }

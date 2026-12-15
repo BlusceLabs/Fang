@@ -1,16 +1,28 @@
 import memoize from 'lodash-es/memoize.js'
+import { existsSync } from 'fs'
 import { homedir } from 'os'
 import { join } from 'path'
 
-// Memoized: 150+ callers, many on hot paths. Keyed off CLAUDE_CONFIG_DIR so
-// tests that change the env var get a fresh value without explicit cache.clear.
+// Memoized: 150+ callers, many on hot paths. Keyed off the config-dir env
+// vars so tests that change them get a fresh value without explicit
+// cache.clear. FANG_CONFIG_DIR is the Fang-native override; CLAUDE_CONFIG_DIR
+// is still honored for compatibility.
 export const getClaudeConfigHomeDir = memoize(
   (): string => {
+    const explicit =
+      process.env.FANG_CONFIG_DIR ?? process.env.CLAUDE_CONFIG_DIR
+    if (explicit) return explicit.normalize('NFC')
+    // Prefer ~/.fang; fall back to the legacy ~/.claude when only it exists.
+    const legacyDir = join(homedir(), '.claude')
+    const fangDir = join(homedir(), '.fang')
     return (
-      process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude')
+      existsSync(fangDir) || !existsSync(legacyDir) ? fangDir : legacyDir
     ).normalize('NFC')
   },
-  () => process.env.CLAUDE_CONFIG_DIR,
+  () =>
+    `${process.env.FANG_CONFIG_DIR ?? ''}\u0000${
+      process.env.FANG_CONFIG_DIR ?? ''
+    }`,
 )
 
 export function getTeamsDir(): string {
@@ -47,19 +59,19 @@ export function isEnvDefinedFalsy(
 }
 
 /**
- * --bare / CLAUDE_CODE_SIMPLE — skip hooks, LSP, plugin sync, skill dir-walk,
+ * --bare / FANG_SIMPLE Ã¢â‚¬â€ skip hooks, LSP, plugin sync, skill dir-walk,
  * attribution, background prefetches, and ALL keychain/credential reads.
  * Auth is strictly ANTHROPIC_API_KEY env or apiKeyHelper from --settings.
  * Explicit CLI flags (--plugin-dir, --add-dir, --mcp-config) still honored.
  * ~30 gates across the codebase.
  *
  * Checks argv directly (in addition to the env var) because several gates
- * run before main.tsx's action handler sets CLAUDE_CODE_SIMPLE=1 from --bare
- * — notably startKeychainPrefetch() at main.tsx top-level.
+ * run before main.tsx's action handler sets FANG_SIMPLE=1 from --bare
+ * Ã¢â‚¬â€ notably startKeychainPrefetch() at main.tsx top-level.
  */
 export function isBareMode(): boolean {
   return (
-    isEnvTruthy(process.env.CLAUDE_CODE_SIMPLE) ||
+    isEnvTruthy(process.env.FANG_SIMPLE) ||
     process.argv.includes('--bare')
   )
 }
@@ -109,7 +121,7 @@ export function getDefaultVertexRegion(): string {
  * @returns true if CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR is set to a truthy value
  */
 export function shouldMaintainProjectWorkingDir(): boolean {
-  return isEnvTruthy(process.env.CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR)
+  return isEnvTruthy(process.env.FANG_BASH_MAINTAIN_PROJECT_WORKING_DIR)
 }
 
 /**
@@ -148,7 +160,7 @@ export function isInProtectedNamespace(): boolean {
 
 // @[MODEL LAUNCH]: Add a Vertex region override env var for the new model.
 /**
- * Model prefix → env var for Vertex region overrides.
+ * Model prefix Ã¢â€ â€™ env var for Vertex region overrides.
  * Order matters: more specific prefixes must come before less specific ones
  * (e.g., 'claude-opus-4-1' before 'claude-opus-4').
  */

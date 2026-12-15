@@ -244,7 +244,7 @@ export function ConsoleOAuthFlow({
       });
       if (mode === 'setup-token') {
         // For setup-token mode, return the OAuth access token directly (it can be used as an API key)
-        // Don't save to keychain - the token is displayed for manual use with CLAUDE_CODE_OAUTH_TOKEN
+        // Don't save to keychain - the token is displayed for manual use with FANG_OAUTH_TOKEN
         setOAuthStatus({
           state: 'success',
           token: result.accessToken
@@ -327,7 +327,7 @@ export function ConsoleOAuthFlow({
         </Box>}
       {mode === 'setup-token' && oauthStatus.state === 'success' && oauthStatus.token && <Box key="tokenOutput" flexDirection="column" gap={1} paddingTop={1}>
             <Text color="success">
-              ✓ Long-lived authentication token created successfully!
+              âœ“ Long-lived authentication token created successfully!
             </Text>
             <Box flexDirection="column" gap={1}>
               <Text>Your OAuth token (valid for 1 year):</Text>
@@ -338,7 +338,7 @@ export function ConsoleOAuthFlow({
               </Text>
               <Text dimColor>
                 Use this token by setting: export
-                CLAUDE_CODE_OAUTH_TOKEN=&lt;token&gt;
+                FANG_OAUTH_TOKEN=&lt;token&gt;
               </Text>
             </Box>
           </Box>}
@@ -416,10 +416,10 @@ function OAuthStatusMessage(t0) {
         }
         // Two options: subscription plans, or an API key from any provider.
         const loginOptions = [{
-          label: <Text>Subscription ·{" "}<Text dimColor={true}>use a provider plan (Claude or Grok)</Text>{"\n"}</Text>,
+          label: <Text>Subscription Â·{" "}<Text dimColor={true}>use a provider plan (Claude or Grok)</Text>{"\n"}</Text>,
           value: "claudeai"
         }, {
-          label: <Text>API ·{" "}<Text dimColor={true}>choose any provider from models.dev</Text>{"\n"}</Text>,
+          label: <Text>API Â·{" "}<Text dimColor={true}>choose any provider from models.dev</Text>{"\n"}</Text>,
           value: "api"
         }];
         // The provider picker replaces the option list once opened.
@@ -429,18 +429,18 @@ function OAuthStatusMessage(t0) {
             FANG_MODEL: selection.modelId
           });
           onDone();
-        }} onCancel={() => setShowOtherProviders(false)} /> : <Box><Spinner /><Text>Loading providers from models.dev…</Text></Box>) : undefined;
+        }} onCancel={() => setShowOtherProviders(false)} /> : <Box><Spinner /><Text>Loading providers from models.devâ€¦</Text></Box>) : undefined;
         // Subscription sub-picker: Claude runs the OAuth flow; Grok selects xAI.
         const subscriptionBody = showSubscriptionPicker ? <Box flexDirection="column" gap={1} marginTop={1}>
             <Text bold={true}>Choose a subscription</Text>
             <Select options={[{
-            label: <Text>Claude ·{" "}<Text dimColor={true}>Pro, Max, Team, or Enterprise</Text></Text>,
+            label: <Text>Claude Â·{" "}<Text dimColor={true}>Pro, Max, Team, or Enterprise</Text></Text>,
             value: "claude"
           }, {
-            label: <Text>Grok ·{" "}<Text dimColor={true}>xAI models (needs XAI_API_KEY)</Text></Text>,
+            label: <Text>Grok Â·{" "}<Text dimColor={true}>xAI models (needs XAI_API_KEY)</Text></Text>,
             value: "grok"
           }, {
-            label: <Text dimColor={true}>← back</Text>,
+            label: <Text dimColor={true}>â† back</Text>,
             value: "__back"
           }]} onChange={value_1 => {
             if (value_1 === "__back") {
@@ -512,21 +512,21 @@ function OAuthStatusMessage(t0) {
         }
         let t5;
         if ($[16] === Symbol.for("react.memo_cache_sentinel")) {
-          t5 = <Text>· Amazon Bedrock:{" "}<Link url="https://code.claude.com/docs/en/amazon-bedrock">https://code.claude.com/docs/en/amazon-bedrock</Link></Text>;
+          t5 = <Text>Â· Amazon Bedrock:{" "}<Link url="https://code.claude.com/docs/en/amazon-bedrock">https://code.claude.com/docs/en/amazon-bedrock</Link></Text>;
           $[16] = t5;
         } else {
           t5 = $[16];
         }
         let t6;
         if ($[17] === Symbol.for("react.memo_cache_sentinel")) {
-          t6 = <Text>· Microsoft Foundry:{" "}<Link url="https://code.claude.com/docs/en/microsoft-foundry">https://code.claude.com/docs/en/microsoft-foundry</Link></Text>;
+          t6 = <Text>Â· Microsoft Foundry:{" "}<Link url="https://code.claude.com/docs/en/microsoft-foundry">https://code.claude.com/docs/en/microsoft-foundry</Link></Text>;
           $[17] = t6;
         } else {
           t6 = $[17];
         }
         let t7;
         if ($[18] === Symbol.for("react.memo_cache_sentinel")) {
-          t7 = <Box flexDirection="column" marginTop={1}>{t4}{t5}{t6}<Text>· Vertex AI:{" "}<Link url="https://code.claude.com/docs/en/google-vertex-ai">https://code.claude.com/docs/en/google-vertex-ai</Link></Text></Box>;
+          t7 = <Box flexDirection="column" marginTop={1}>{t4}{t5}{t6}<Text>Â· Vertex AI:{" "}<Link url="https://code.claude.com/docs/en/google-vertex-ai">https://code.claude.com/docs/en/google-vertex-ai</Link></Text></Box>;
           $[18] = t7;
         } else {
           t7 = $[18];
@@ -552,7 +552,7 @@ function OAuthStatusMessage(t0) {
         }
         let t2;
         if ($[22] !== showPastePrompt) {
-          t2 = !showPastePrompt && <Box><Spinner /><Text>Opening browser to sign in…</Text></Box>;
+          t2 = !showPastePrompt && <Box><Spinner /><Text>Opening browser to sign inâ€¦</Text></Box>;
           $[22] = showPastePrompt;
           $[23] = t2;
         } else {
@@ -589,7 +589,7 @@ function OAuthStatusMessage(t0) {
       {
         let t1;
         if ($[37] === Symbol.for("react.memo_cache_sentinel")) {
-          t1 = <Box flexDirection="column" gap={1}><Box><Spinner /><Text>Creating API key for Fang…</Text></Box></Box>;
+          t1 = <Box flexDirection="column" gap={1}><Box><Spinner /><Text>Creating API key for Fangâ€¦</Text></Box></Box>;
           $[37] = t1;
         } else {
           t1 = $[37];
@@ -600,7 +600,7 @@ function OAuthStatusMessage(t0) {
       {
         let t1;
         if ($[38] === Symbol.for("react.memo_cache_sentinel")) {
-          t1 = <Box flexDirection="column" gap={1}><Text color="permission">Retrying…</Text></Box>;
+          t1 = <Box flexDirection="column" gap={1}><Text color="permission">Retryingâ€¦</Text></Box>;
           $[38] = t1;
         } else {
           t1 = $[38];
@@ -611,7 +611,7 @@ function OAuthStatusMessage(t0) {
       {
         let t1;
         if ($[39] !== mode || $[40] !== oauthStatus.token) {
-          t1 = mode === "setup-token" && oauthStatus.token ? null : <>{getOauthAccountInfo()?.emailAddress ? <Text dimColor={true}>Logged in as{" "}<Text>{getOauthAccountInfo()?.emailAddress}</Text></Text> : null}<Text color="success">Login successful. Press <Text bold={true}>Enter</Text> to continue…</Text></>;
+          t1 = mode === "setup-token" && oauthStatus.token ? null : <>{getOauthAccountInfo()?.emailAddress ? <Text dimColor={true}>Logged in as{" "}<Text>{getOauthAccountInfo()?.emailAddress}</Text></Text> : null}<Text color="success">Login successful. Press <Text bold={true}>Enter</Text> to continueâ€¦</Text></>;
           $[39] = mode;
           $[40] = oauthStatus.token;
           $[41] = t1;

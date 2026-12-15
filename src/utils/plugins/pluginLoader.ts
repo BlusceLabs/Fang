@@ -14,14 +14,14 @@
  * Plugin Directory Structure:
  * ```
  * my-plugin/
- * ├── plugin.json          # Optional manifest with metadata
- * ├── commands/            # Custom slash commands
- * │   ├── build.md
- * │   └── deploy.md
- * ├── agents/              # Custom AI agents
- * │   └── test-runner.md
- * └── hooks/               # Hook configurations
- *     └── hooks.json       # Hook definitions
+ * â”œâ”€â”€ plugin.json          # Optional manifest with metadata
+ * â”œâ”€â”€ commands/            # Custom slash commands
+ * â”‚   â”œâ”€â”€ build.md
+ * â”‚   â””â”€â”€ deploy.md
+ * â”œâ”€â”€ agents/              # Custom AI agents
+ * â”‚   â””â”€â”€ test-runner.md
+ * â””â”€â”€ hooks/               # Hook configurations
+ *     â””â”€â”€ hooks.json       # Hook definitions
  * ```
  *
  * The loader handles:
@@ -214,14 +214,14 @@ async function probeSeedCache(
  * version can only be known after cloning, but seed already has the clone.
  *
  * Per seed, only matches when exactly one version exists (typical BYOC case).
- * Multiple versions within a single seed → ambiguous → try next seed.
+ * Multiple versions within a single seed â†’ ambiguous â†’ try next seed.
  * Seeds are checked in precedence order; first match wins.
  */
 export async function probeSeedCacheAnyVersion(
   pluginId: string,
 ): Promise<string | null> {
   for (const seedDir of getPluginSeedDirs()) {
-    // The parent of the version dir — computed the same way as
+    // The parent of the version dir â€” computed the same way as
     // getVersionedCachePathIn, just without the version component.
     const pluginDir = dirname(getVersionedCachePathIn(seedDir, pluginId, '_'))
     try {
@@ -397,7 +397,7 @@ export async function copyPluginToVersionedCache(
     await rmdir(cachePath)
   }
 
-  // Seed cache hit — return seed path in place (read-only, no copy).
+  // Seed cache hit â€” return seed path in place (read-only, no copy).
   // Callers handle both directory and .zip paths; this returns a directory.
   const seedPath = await probeSeedCache(pluginId, version)
   if (seedPath) {
@@ -421,7 +421,7 @@ export async function copyPluginToVersionedCache(
     try {
       await copyDir(sourceDir, cachePath)
     } catch (e: unknown) {
-      // Only remap ENOENT from the top-level sourceDir itself — nested ENOENTs
+      // Only remap ENOENT from the top-level sourceDir itself â€” nested ENOENTs
       // from recursive copyDir (broken symlinks, raced deletes) should preserve
       // their original path in the error.
       if (isENOENT(e) && getErrnoPath(e) === sourceDir) {
@@ -630,7 +630,7 @@ export async function gitClone(
   }
 
   // Fire success only after ALL network ops (clone + optional SHA fetch)
-  // complete — same telemetry-scope discipline as mcpb and marketplace_url.
+  // complete â€” same telemetry-scope discipline as mcpb and marketplace_url.
   logPluginFetch(
     'plugin_clone',
     gitUrl,
@@ -671,7 +671,7 @@ async function installFromGitHub(
     )
   }
   // Use HTTPS for CCR (no SSH keys), SSH for normal CLI
-  const gitUrl = isEnvTruthy(process.env.CLAUDE_CODE_REMOTE)
+  const gitUrl = isEnvTruthy(process.env.FANG_REMOTE)
     ? `https://github.com/${repo}.git`
     : `git@github.com:${repo}.git`
   return installFromGit(gitUrl, targetPath, ref, sha)
@@ -680,12 +680,12 @@ async function installFromGitHub(
 /**
  * Resolve a git-subdir `url` field to a clonable git URL.
  * Accepts GitHub owner/repo shorthand (converted to ssh or https depending on
- * CLAUDE_CODE_REMOTE) or any URL that passes validateGitUrl (https, http,
+ * FANG_REMOTE) or any URL that passes validateGitUrl (https, http,
  * file, git@ ssh).
  */
 function resolveGitSubdirUrl(url: string): string {
   if (/^[a-zA-Z0-9-_.]+\/[a-zA-Z0-9-_.]+$/.test(url)) {
-    return isEnvTruthy(process.env.CLAUDE_CODE_REMOTE)
+    return isEnvTruthy(process.env.FANG_REMOTE)
       ? `https://github.com/${url}.git`
       : `git@github.com:${url}.git`
   }
@@ -698,7 +698,7 @@ function resolveGitSubdirUrl(url: string): string {
  *
  * Uses partial clone (--filter=tree:0) + sparse-checkout so only the tree
  * objects along the path and the blobs under it are downloaded. For large
- * monorepos this is dramatically cheaper than a full clone — the tree objects
+ * monorepos this is dramatically cheaper than a full clone â€” the tree objects
  * for a million-file repo can be hundreds of MB, all avoided here.
  *
  * Sequence:
@@ -711,7 +711,7 @@ function resolveGitSubdirUrl(url: string): string {
  *    If no sha: checkout HEAD (points to ref if --branch was used).
  * 4. Move <cloneDir>/<path> to targetPath and discard the clone.
  *
- * The clone is ephemeral — it goes into a sibling temp directory and is
+ * The clone is ephemeral â€” it goes into a sibling temp directory and is
  * removed after the subdir is extracted. targetPath ends up containing only
  * the plugin files with no .git directory.
  */
@@ -730,7 +730,7 @@ export async function installFromGitSubdir(
   }
 
   const gitUrl = resolveGitSubdirUrl(url)
-  // Clone into a sibling temp dir (same filesystem → rename works, no EXDEV).
+  // Clone into a sibling temp dir (same filesystem â†’ rename works, no EXDEV).
   const cloneDir = `${targetPath}.clone`
 
   const cloneArgs = [
@@ -801,7 +801,7 @@ export async function installFromGitSubdir(
       resolvedSha = sha
     } else {
       // checkout HEAD materializes the working tree (this is where blobs are
-      // lazy-fetched — the slow, network-bound step). It doesn't move HEAD;
+      // lazy-fetched â€” the slow, network-bound step). It doesn't move HEAD;
       // --branch at clone time already positioned it. rev-parse HEAD is a
       // purely read-only ref lookup (no index lock), so it runs safely in
       // parallel with checkout and we avoid waiting on the network for it.
@@ -1247,9 +1247,9 @@ async function loadPluginHooks(
  * This helper parallelizes the pathExists checks (the expensive async part) while
  * preserving deterministic error/log ordering by iterating results sequentially.
  *
- * Introduced to fix a perf regression from the sync→async fs migration: sequential
+ * Introduced to fix a perf regression from the syncâ†’async fs migration: sequential
  * `for { await pathExists }` loops add ~1-5ms of event-loop overhead per iteration.
- * With many plugins × several component types, this compounds to hundreds of ms.
+ * With many plugins Ã— several component types, this compounds to hundreds of ms.
  *
  * @param relPaths - Relative paths from the manifest/marketplace entry to validate
  * @param pluginPath - Plugin root directory to resolve relative paths against
@@ -1317,15 +1317,15 @@ async function validatePluginPaths(
  * Directory structure it looks for:
  * ```
  * plugin-directory/
- * ├── plugin.json          # Optional: Plugin manifest
- * ├── commands/            # Optional: Custom slash commands
- * │   ├── build.md         # /build command
- * │   └── test.md          # /test command
- * ├── agents/              # Optional: Custom AI agents
- * │   ├── reviewer.md      # Code review agent
- * │   └── optimizer.md     # Performance optimization agent
- * └── hooks/               # Optional: Hook configurations
- *     └── hooks.json       # Hook definitions
+ * â”œâ”€â”€ plugin.json          # Optional: Plugin manifest
+ * â”œâ”€â”€ commands/            # Optional: Custom slash commands
+ * â”‚   â”œâ”€â”€ build.md         # /build command
+ * â”‚   â””â”€â”€ test.md          # /test command
+ * â”œâ”€â”€ agents/              # Optional: Custom AI agents
+ * â”‚   â”œâ”€â”€ reviewer.md      # Code review agent
+ * â”‚   â””â”€â”€ optimizer.md     # Performance optimization agent
+ * â””â”€â”€ hooks/               # Optional: Hook configurations
+ *     â””â”€â”€ hooks.json       # Hook definitions
  * ```
  *
  * Component detection:
@@ -1392,7 +1392,7 @@ export async function createPluginFromPath(
 
   // Step 3a: Process additional command paths from manifest
   if (manifest.commands) {
-    // Check if it's an object mapping (record of command name → metadata)
+    // Check if it's an object mapping (record of command name â†’ metadata)
     const firstValue = Object.values(manifest.commands)[0]
     if (
       typeof manifest.commands === 'object' &&
@@ -1879,10 +1879,10 @@ function mergeHooksSettings(
 /**
  * Shared discovery/policy/merge pipeline for both load modes.
  *
- * Resolves enabledPlugins → marketplace entries, runs enterprise policy
+ * Resolves enabledPlugins â†’ marketplace entries, runs enterprise policy
  * checks, pre-loads catalogs, then dispatches each entry to the full or
  * cache-only per-entry loader. The ONLY difference between loadAllPlugins
- * and loadAllPluginsCacheOnly is which loader runs — discovery and policy
+ * and loadAllPluginsCacheOnly is which loader runs â€” discovery and policy
  * are identical.
  */
 async function loadPluginsFromMarketplaces({
@@ -1908,7 +1908,7 @@ async function loadPluginsFromMarketplaces({
       // Check if it's in plugin@marketplace format (includes both enabled and disabled)
       const isValidFormat = PluginIdSchema().safeParse(key).success
       if (!isValidFormat || value === undefined) return false
-      // Skip built-in plugins — handled separately by getBuiltinPlugins()
+      // Skip built-in plugins â€” handled separately by getBuiltinPlugins()
       const { marketplace } = parsePluginIdentifier(key)
       return marketplace !== BUILTIN_MARKETPLACE_NAME
     },
@@ -1916,7 +1916,7 @@ async function loadPluginsFromMarketplaces({
 
   // Load known marketplaces config to look up sources for policy checking.
   // Use the Safe variant so a corrupted config file doesn't crash all plugin
-  // loading — this is a read-only path, so returning {} degrades gracefully.
+  // loading â€” this is a read-only path, so returning {} degrades gracefully.
   const knownMarketplaces = await loadKnownMarketplacesConfigSafe()
 
   // Fail-closed guard for enterprise policy: if a policy IS configured and we
@@ -1925,11 +1925,11 @@ async function loadPluginsFromMarketplaces({
   // plugin anyway. Before Safe, a corrupted config crashed everything (loud,
   // fail-closed). With Safe + no guard, the policy check short-circuits on
   // undefined marketplaceConfig and the fallback path (getPluginByIdCacheOnly)
-  // loads the plugin unchecked — a silent fail-open. This guard restores
-  // fail-closed: unknown source + active policy → block.
+  // loads the plugin unchecked â€” a silent fail-open. This guard restores
+  // fail-closed: unknown source + active policy â†’ block.
   //
-  // Allowlist: any value (including []) is active — empty allowlist = deny all.
-  // Blocklist: empty [] is a semantic no-op — only non-empty counts as active.
+  // Allowlist: any value (including []) is active â€” empty allowlist = deny all.
+  // Blocklist: empty [] is a semantic no-op â€” only non-empty counts as active.
   const strictAllowlist = getStrictKnownMarketplaces()
   const blocklist = getBlockedMarketplaces()
   const hasEnterprisePolicy =
@@ -1937,7 +1937,7 @@ async function loadPluginsFromMarketplaces({
 
   // Pre-load marketplace catalogs once per marketplace rather than re-reading
   // known_marketplaces.json + marketplace.json for every plugin. This is the
-  // hot path — with N plugins across M marketplaces, the old per-plugin
+  // hot path â€” with N plugins across M marketplaces, the old per-plugin
   // getPluginByIdCacheOnly() did 2N config reads + N catalog reads; this does M.
   const uniqueMarketplaces = new Set(
     marketplacePluginEntries
@@ -1976,12 +1976,12 @@ async function loadPluginsFromMarketplaces({
       // marketplace" case, which is a UX trade-off: the user gets a policy
       // error instead of plugin-not-found. Accepted because the fallback path
       // (getPluginByIdCacheOnly) does a raw cast of known_marketplaces.json
-      // with NO schema validation — if one entry is malformed enough to fail
+      // with NO schema validation â€” if one entry is malformed enough to fail
       // our validation but readable enough for the raw cast, it would load
-      // unchecked. Unverifiable source + active policy → block, always.
+      // unchecked. Unverifiable source + active policy â†’ block, always.
       if (!marketplaceConfig && hasEnterprisePolicy) {
         // We can't know whether the unverifiable source would actually be in
-        // the blocklist or not in the allowlist — so pick the error variant
+        // the blocklist or not in the allowlist â€” so pick the error variant
         // that matches whichever policy IS configured. If an allowlist exists,
         // "not in allowed list" is the right framing; if only a blocklist
         // exists, "blocked by blocklist" is less misleading than showing an
@@ -2106,7 +2106,7 @@ async function loadPluginFromMarketplaceEntryCacheOnly(
   let pluginPath: string
 
   if (typeof entry.source === 'string') {
-    // Local relative path — read from the marketplace source dir directly.
+    // Local relative path â€” read from the marketplace source dir directly.
     // Skip copyPluginToVersionedCache; startup doesn't need a fresh copy.
     let marketplaceDir: string
     try {
@@ -2123,10 +2123,10 @@ async function loadPluginFromMarketplaceEntryCacheOnly(
       return null
     }
     pluginPath = join(marketplaceDir, entry.source)
-    // finishLoadingPluginFromPath reads pluginPath — its error handling
+    // finishLoadingPluginFromPath reads pluginPath â€” its error handling
     // surfaces ENOENT as a load failure, no need to pre-check here.
   } else {
-    // External source (npm/github/url/git-subdir) — use recorded installPath.
+    // External source (npm/github/url/git-subdir) â€” use recorded installPath.
     if (!installPath || !(await pathExists(installPath))) {
       errorsOut.push({
         type: 'plugin-cache-miss',
@@ -2139,7 +2139,7 @@ async function loadPluginFromMarketplaceEntryCacheOnly(
     pluginPath = installPath
   }
 
-  // Zip cache extraction — must still happen in cacheOnly mode (invariant 4)
+  // Zip cache extraction â€” must still happen in cacheOnly mode (invariant 4)
   if (isPluginZipCacheEnabled() && pluginPath.endsWith('.zip')) {
     const sessionDir = await getSessionPluginCachePath()
     const extractDir = join(
@@ -2163,7 +2163,7 @@ async function loadPluginFromMarketplaceEntryCacheOnly(
     }
   }
 
-  // Delegate to the shared tail — identical to the full loader from here
+  // Delegate to the shared tail â€” identical to the full loader from here
   return finishLoadingPluginFromPath(
     entry,
     pluginId,
@@ -2279,9 +2279,9 @@ async function loadPluginFromMarketplaceEntry(
     try {
       // Calculate version with fallback order:
       // 1. No manifest yet, 2. installed_plugins.json version,
-      //    3. Marketplace entry version, 4. source.sha (pinned commits — the
+      //    3. Marketplace entry version, 4. source.sha (pinned commits â€” the
       //    exact value the post-clone call at cached.gitCommitSha would see),
-      //    5. 'unknown' → ref-tracked, falls through to clone by design.
+      //    5. 'unknown' â†’ ref-tracked, falls through to clone by design.
       const version = await calculatePluginVersion(
         pluginId,
         entry.source,
@@ -2293,7 +2293,7 @@ async function loadPluginFromMarketplaceEntry(
 
       const versionedPath = getVersionedCachePath(pluginId, version)
 
-      // Check for cached version — ZIP file (zip cache mode) or directory
+      // Check for cached version â€” ZIP file (zip cache mode) or directory
       const zipPath = getVersionedZipCachePath(pluginId, version)
       if (isPluginZipCacheEnabled() && (await pathExists(zipPath))) {
         logForDebugging(
@@ -2307,11 +2307,11 @@ async function loadPluginFromMarketplaceEntry(
         pluginPath = versionedPath
       } else {
         // Seed cache probe (CCR pre-baked images, read-only). Seed content is
-        // frozen at image build time — no freshness concern, 'whatever's there'
+        // frozen at image build time â€” no freshness concern, 'whatever's there'
         // is what the image builder put there. Primary cache is NOT probed
         // here; ref-tracked sources fall through to clone (the re-clone IS
         // the freshness mechanism). If the clone fails, the plugin is simply
-        // disabled for this session — errorsOut.push below surfaces it.
+        // disabled for this session â€” errorsOut.push below surfaces it.
         const seedPath =
           (await probeSeedCache(pluginId, version)) ??
           (version === 'unknown'
@@ -2331,11 +2331,11 @@ async function loadPluginFromMarketplaceEntry(
           // If the pre-clone version was deterministic (source.sha /
           // entry.version / installedVersion), REUSE it. The post-clone
           // recomputation with cached.manifest can return a DIFFERENT value
-          // — manifest.version (step 1) outranks gitCommitSha (step 3) —
+          // â€” manifest.version (step 1) outranks gitCommitSha (step 3) â€”
           // which would cache at e.g. "2.0.0/" while every warm start
           // probes "{sha12}-{hash}/". Mismatched keys = re-clone forever.
           // Recomputation is only needed when pre-clone was 'unknown'
-          // (ref-tracked, no hints) — the clone is the ONLY way to learn.
+          // (ref-tracked, no hints) â€” the clone is the ONLY way to learn.
           const actualVersion =
             version !== 'unknown'
               ? version
@@ -2413,8 +2413,8 @@ async function loadPluginFromMarketplaceEntry(
  * Shared tail of both loadPluginFromMarketplaceEntry variants.
  *
  * Once pluginPath is resolved (via clone, cache, or installPath lookup),
- * the rest of the load — manifest probe, createPluginFromPath, marketplace
- * entry supplementation — is identical. Extracted so the cache-only path
+ * the rest of the load â€” manifest probe, createPluginFromPath, marketplace
+ * entry supplementation â€” is identical. Extracted so the cache-only path
  * doesn't duplicate ~500 lines.
  */
 async function finishLoadingPluginFromPath(
@@ -2610,7 +2610,7 @@ async function finishLoadingPluginFromPath(
 
       // Parallelize pathExists checks; process results in order.
       // Note: previously this loop called pathExists() TWICE per iteration
-      // (once in a debug log template, once in the if) — now called once.
+      // (once in a debug log template, once in the if) â€” now called once.
       const checks = await Promise.all(
         skillPaths.map(async skillPath => {
           const fullPath = join(pluginPath, skillPath)
@@ -2995,7 +2995,7 @@ async function loadSessionOnlyPlugins(
 /**
  * Merge plugins from session (--plugin-dir), marketplace (installed), and
  * builtin sources. Session plugins override marketplace plugins with the
- * same name — the user explicitly pointed at a directory for this session.
+ * same name â€” the user explicitly pointed at a directory for this session.
  *
  * Exception: marketplace plugins locked by managed settings (policySettings)
  * cannot be overridden. Enterprise admin intent beats local dev convenience.
@@ -3017,14 +3017,14 @@ export function mergePluginSources(sources: {
 
   // Managed settings win over --plugin-dir. Drop session plugins whose
   // name appears in policySettings.enabledPlugins (whether force-enabled
-  // OR force-disabled — both are admin intent that --plugin-dir must not
+  // OR force-disabled â€” both are admin intent that --plugin-dir must not
   // bypass). Surface an error so the user knows why their dev copy was
   // ignored.
   //
   // NOTE: managedNames contains the pluginId prefix (entry.name), which is
   // expected to equal manifest.name by convention (schema description at
   // schemas.ts PluginMarketplaceEntry.name). If a marketplace publishes a
-  // plugin where entry.name ≠ manifest.name, this guard will silently miss —
+  // plugin where entry.name â‰  manifest.name, this guard will silently miss â€”
   // but that's a marketplace misconfiguration that breaks other things too
   // (e.g., ManagePlugins constructs pluginIds from manifest.name).
   const sessionPlugins = sources.session.filter(p => {
@@ -3071,7 +3071,7 @@ export function mergePluginSources(sources: {
  * multiple sources and returns categorized results.
  *
  * Loading order and precedence (see mergePluginSources):
- * 1. Session-only plugins (from --plugin-dir CLI flag) — override
+ * 1. Session-only plugins (from --plugin-dir CLI flag) â€” override
  *    installed plugins with the same name, UNLESS that plugin is
  *    locked by managed settings (policySettings, either force-enabled
  *    or force-disabled)
@@ -3079,7 +3079,7 @@ export function mergePluginSources(sources: {
  * 3. Built-in plugins shipped with the CLI
  *
  * Name collision: session plugin wins over installed. The user explicitly
- * pointed at a directory for this session — that intent beats whatever
+ * pointed at a directory for this session â€” that intent beats whatever
  * is installed. Exception: managed settings (enterprise policy) win over
  * --plugin-dir. Admin intent beats local dev convenience.
  *
@@ -3100,8 +3100,8 @@ export const loadAllPlugins = memoize(async (): Promise<PluginLoadResult> => {
   // A fresh full-load result is strictly valid for cache-only callers
   // (both variants share assemblePluginLoadResult). Warm the separate
   // memoize so refreshActivePlugins()'s downstream getPluginCommands() /
-  // getAgentDefinitionsWithOverrides() — which now call
-  // loadAllPluginsCacheOnly — see just-cloned plugins instead of reading
+  // getAgentDefinitionsWithOverrides() â€” which now call
+  // loadAllPluginsCacheOnly â€” see just-cloned plugins instead of reading
   // an installed_plugins.json that nothing writes mid-session.
   loadAllPluginsCacheOnly.cache?.set(undefined, Promise.resolve(result))
   return result
@@ -3120,7 +3120,7 @@ export const loadAllPlugins = memoize(async (): Promise<PluginLoadResult> => {
  * plugins. Use loadAllPlugins() in explicit refresh paths (/plugins,
  * refresh.ts, headlessPluginInstall) where fresh source is the intent.
  *
- * CLAUDE_CODE_SYNC_PLUGIN_INSTALL=1 delegates to the full loader — that
+ * FANG_SYNC_PLUGIN_INSTALL=1 delegates to the full loader â€” that
  * mode explicitly opts into blocking install before first query, and
  * main.tsx's getClaudeCodeMcpConfigs()/getInitialSettings().agent run
  * BEFORE runHeadless() can warm this cache. First-run CCR/headless has
@@ -3128,7 +3128,7 @@ export const loadAllPlugins = memoize(async (): Promise<PluginLoadResult> => {
  * and plugin settings (the agent key). The interactive startup win is
  * preserved since interactive mode doesn't set SYNC_PLUGIN_INSTALL.
  *
- * Separate memoize cache from loadAllPlugins — a cache-only result must
+ * Separate memoize cache from loadAllPlugins â€” a cache-only result must
  * never satisfy a caller that wants fresh source. The reverse IS valid:
  * loadAllPlugins warms this cache on completion so refresh paths that run
  * the full loader don't get plugin-cache-miss from their downstream
@@ -3136,7 +3136,7 @@ export const loadAllPlugins = memoize(async (): Promise<PluginLoadResult> => {
  */
 export const loadAllPluginsCacheOnly = memoize(
   async (): Promise<PluginLoadResult> => {
-    if (isEnvTruthy(process.env.CLAUDE_CODE_SYNC_PLUGIN_INSTALL)) {
+    if (isEnvTruthy(process.env.FANG_SYNC_PLUGIN_INSTALL)) {
       return loadAllPlugins()
     }
     return assemblePluginLoadResult(() =>
@@ -3148,7 +3148,7 @@ export const loadAllPluginsCacheOnly = memoize(
 /**
  * Shared body of loadAllPlugins and loadAllPluginsCacheOnly.
  *
- * The only difference between the two is which marketplace loader runs —
+ * The only difference between the two is which marketplace loader runs â€”
  * session plugins, builtins, merge, verifyAndDemote, and cachePluginSettings
  * are identical (invariants 1-3).
  */
@@ -3186,7 +3186,7 @@ async function assemblePluginLoadResult(
     ...mergeErrors,
   ]
 
-  // Verify dependencies. Runs AFTER the parallel load — deps are presence
+  // Verify dependencies. Runs AFTER the parallel load â€” deps are presence
   // checks, not load-order, so no topological sort needed. Demotion is
   // session-local: does NOT write settings (user fixes intent via /doctor).
   const { demoted, errors: depErrors } = verifyAndDemote(allPlugins)
@@ -3284,7 +3284,7 @@ export function cachePluginSettings(plugins: LoadedPlugin[]): void {
   // Only bust the session settings cache if there are actually plugin settings
   // to merge. In the common case (no plugins, or plugins without settings) the
   // base layer is empty and loadSettingsFromDisk would produce the same result
-  // anyway — resetting here would waste ~17ms on startup re-reading and
+  // anyway â€” resetting here would waste ~17ms on startup re-reading and
   // re-validating every settings file on the next getSettingsWithErrors() call.
   if (settings && Object.keys(settings).length > 0) {
     resetSettingsCache()

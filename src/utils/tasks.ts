@@ -31,7 +31,7 @@ let leaderTeamName: string | undefined
 export function setLeaderTeamName(teamName: string): void {
   if (leaderTeamName === teamName) return
   leaderTeamName = teamName
-  // Changing the task list ID is a "tasks updated" event for subscribers —
+  // Changing the task list ID is a "tasks updated" event for subscribers â€”
   // they're now looking at a different directory.
   notifyTasksUpdated()
 }
@@ -62,7 +62,7 @@ export function notifyTasksUpdated(): void {
   try {
     tasksUpdated.emit()
   } catch {
-    // Ignore listener errors — task mutations must not fail due to notification issues
+    // Ignore listener errors â€” task mutations must not fail due to notification issues
   }
 }
 
@@ -97,7 +97,7 @@ const HIGH_WATER_MARK_FILE = '.highwatermark'
 // to achieve the same serialization semantics.
 //
 // Budget sized for ~10+ concurrent swarm agents: each critical section does
-// readdir + N×readFile + writeFile (~50-100ms on slow disks), so the last
+// readdir + NÃ—readFile + writeFile (~50-100ms on slow disks), so the last
 // caller in a 10-way race needs ~900ms. retries=30 gives ~2.6s total wait.
 const LOCK_OPTIONS = {
   retries: {
@@ -132,7 +132,7 @@ async function writeHighWaterMark(
 
 export function isTodoV2Enabled(): boolean {
   // Force-enable tasks in non-interactive mode (e.g. SDK users who want Task tools over TodoWrite)
-  if (isEnvTruthy(process.env.CLAUDE_CODE_ENABLE_TASKS)) {
+  if (isEnvTruthy(process.env.FANG_ENABLE_TASKS)) {
     return true
   }
   return !getIsNonInteractiveSession()
@@ -190,15 +190,15 @@ export async function resetTaskList(taskListId: string): Promise<void> {
 /**
  * Gets the task list ID based on the current context.
  * Priority:
- * 1. CLAUDE_CODE_TASK_LIST_ID - explicit task list ID
+ * 1. FANG_TASK_LIST_ID - explicit task list ID
  * 2. In-process teammate: leader's team name (so teammates share the leader's task list)
- * 3. CLAUDE_CODE_TEAM_NAME - set when running as a process-based teammate
+ * 3. FANG_TEAM_NAME - set when running as a process-based teammate
  * 4. Leader team name - set when the leader creates a team via TeamCreate
  * 5. Session ID - fallback for standalone sessions
  */
 export function getTaskListId(): string {
-  if (process.env.CLAUDE_CODE_TASK_LIST_ID) {
-    return process.env.CLAUDE_CODE_TASK_LIST_ID
+  if (process.env.FANG_TASK_LIST_ID) {
+    return process.env.FANG_TASK_LIST_ID
   }
   // In-process teammates use the leader's team name so they share the same
   // task list that tmux/iTerm2 teammates also resolve to.
@@ -374,7 +374,7 @@ export async function updateTask(
 ): Promise<Task | null> {
   const path = getTaskPath(taskListId, taskId)
 
-  // Check existence before locking — proper-lockfile throws if the
+  // Check existence before locking â€” proper-lockfile throws if the
   // target file doesn't exist, and we want a clean null result.
   const taskBeforeLock = await getTask(taskListId, taskId)
   if (!taskBeforeLock) {
@@ -517,7 +517,7 @@ async function ensureTaskListLockFile(taskListId: string): Promise<string> {
   try {
     await writeFile(lockPath, '', { flag: 'wx' })
   } catch {
-    // EEXIST or other — file already exists, which is fine.
+    // EEXIST or other â€” file already exists, which is fine.
   }
   return lockPath
 }
@@ -546,7 +546,7 @@ export async function claimTask(
 ): Promise<ClaimTaskResult> {
   const taskPath = getTaskPath(taskListId, taskId)
 
-  // Check existence before locking — proper-lockfile.lock throws if the
+  // Check existence before locking â€” proper-lockfile.lock throws if the
   // target file doesn't exist, and we want a clean task_not_found result.
   const taskBeforeLock = await getTask(taskListId, taskId)
   if (!taskBeforeLock) {
@@ -593,7 +593,7 @@ export async function claimTask(
       return { success: false, reason: 'blocked', task, blockedByTasks }
     }
 
-    // Claim the task (already holding taskPath lock — use unsafe variant)
+    // Claim the task (already holding taskPath lock â€” use unsafe variant)
     const updated = await updateTaskUnsafe(taskListId, taskId, {
       owner: claimantAgentId,
     })

@@ -4,7 +4,7 @@ import { isEnvTruthy } from 'src/utils/envUtils.js'
 import { useStartupNotification } from './useStartupNotification.js'
 
 const NPM_DEPRECATION_MESSAGE =
-  'Fang has switched from npm to native installer. Run `claude install` or see https://docs.anthropic.com/en/docs/claude-code/getting-started for more options.'
+  'Fang has switched from npm to native installer. Run `fang install` or see https://docs.anthropic.com/en/docs/claude-code/getting-started for more options.'
 
 export function useNpmDeprecationNotification(): void {
   useStartupNotification(async () => {
@@ -15,7 +15,14 @@ export function useNpmDeprecationNotification(): void {
       return null
     }
     const installationType = await getCurrentInstallationType()
-    if (installationType === 'development') return null
+    // Only warn when actually installed through a package manager; running
+    // from source reports 'development' or 'unknown'.
+    if (
+      installationType !== 'package-manager' &&
+      installationType !== 'npm-local'
+    ) {
+      return null
+    }
     return {
       timeoutMs: 15000,
       key: 'npm-deprecation-warning',

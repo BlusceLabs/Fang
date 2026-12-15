@@ -1,22 +1,22 @@
 /**
  * Leaf state module for the remote-managed-settings sync cache.
  *
- * Split from syncCache.ts to break the settings.ts → syncCache.ts → auth.ts →
+ * Split from syncCache.ts to break the settings.ts â†’ syncCache.ts â†’ auth.ts â†’
  * settings.ts cycle. auth.ts sits inside the large settings SCC; importing it
  * from settings.ts's own dependency chain pulls hundreds of modules into the
  * eagerly-evaluated SCC at startup.
  *
  * This module imports only leaves (path, envUtils, file, json, types,
- * settings/settingsCache — also a leaf, only type-imports validation). settings.ts
+ * settings/settingsCache â€” also a leaf, only type-imports validation). settings.ts
  * reads the cache from here. syncCache.ts keeps isRemoteManagedSettingsEligible
  * (the auth-touching part) and re-exports everything from here for callers that
  * don't care about the cycle.
  *
- * Eligibility is a tri-state here: undefined (not yet determined — return
- * null), false (ineligible — return null), true (proceed). managedEnv.ts
+ * Eligibility is a tri-state here: undefined (not yet determined â€” return
+ * null), false (ineligible â€” return null), true (proceed). managedEnv.ts
  * calls isRemoteManagedSettingsEligible() just before the policySettings
- * read — after userSettings/flagSettings env vars are applied, so the check
- * sees config-provided CLAUDE_CODE_USE_BEDROCK/ANTHROPIC_BASE_URL. That call
+ * read â€” after userSettings/flagSettings env vars are applied, so the check
+ * sees config-provided FANG_USE_BEDROCK/ANTHROPIC_BASE_URL. That call
  * computes once and mirrors the result here via setEligibility(). Every
  * subsequent read hits the cached bool instead of re-running the auth chain.
  */
@@ -52,7 +52,7 @@ export function getSettingsPath(): string {
   return join(getClaudeConfigHomeDir(), SETTINGS_FILENAME)
 }
 
-// sync IO — settings pipeline is sync. fileRead and jsonRead are leaves;
+// sync IO â€” settings pipeline is sync. fileRead and jsonRead are leaves;
 // file.ts and json.ts both sit in the settings SCC.
 function loadSettings(): SettingsJson | null {
   try {
@@ -81,11 +81,11 @@ export function getRemoteManagedSettingsSyncFromCache(): SettingsJson | null {
     // Fires at most once: subsequent calls hit `if (sessionCache)` above.
     // When called from loadSettingsFromDisk() (settings.ts:546), the merged
     // cache is still null (setSessionSettingsCache runs at :732 after
-    // loadSettingsFromDisk returns) — no-op. The async-fetch arm (index.ts
+    // loadSettingsFromDisk returns) â€” no-op. The async-fetch arm (index.ts
     // setSessionCache + notifyChange) already handles its own reset.
     //
     // gh-23085: isBridgeEnabled() at main.tsx Commander-definition time
-    // (before preAction → init() → isRemoteManagedSettingsEligible()) reached
+    // (before preAction â†’ init() â†’ isRemoteManagedSettingsEligible()) reached
     // getSettings_DEPRECATED() at auth.ts:115. The try/catch in bridgeEnabled
     // swallowed the later getGlobalConfig() throw, but the merged settings
     // cache was already poisoned. See managedSettingsHeadless.int.test.ts.

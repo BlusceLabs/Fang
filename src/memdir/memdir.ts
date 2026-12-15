@@ -61,7 +61,7 @@ export function truncateEntrypointContent(raw: string): EntrypointTruncation {
   const byteCount = trimmed.length
 
   const wasLineTruncated = lineCount > MAX_ENTRYPOINT_LINES
-  // Check original byte count — long lines are the failure mode the byte cap
+  // Check original byte count Ã¢â‚¬â€ long lines are the failure mode the byte cap
   // targets, so post-line-truncation size would understate the warning.
   const wasByteTruncated = byteCount > MAX_ENTRYPOINT_BYTES
 
@@ -86,7 +86,7 @@ export function truncateEntrypointContent(raw: string): EntrypointTruncation {
 
   const reason =
     wasByteTruncated && !wasLineTruncated
-      ? `${formatFileSize(byteCount)} (limit: ${formatFileSize(MAX_ENTRYPOINT_BYTES)}) — index entries are too long`
+      ? `${formatFileSize(byteCount)} (limit: ${formatFileSize(MAX_ENTRYPOINT_BYTES)}) Ã¢â‚¬â€ index entries are too long`
       : wasLineTruncated && !wasByteTruncated
         ? `${lineCount} lines (limit: ${MAX_ENTRYPOINT_LINES})`
         : `${lineCount} lines and ${formatFileSize(byteCount)}`
@@ -114,12 +114,12 @@ const teamMemPrompts = feature('TEAMMEM')
  * Harness guarantees the directory exists via ensureMemoryDirExists().
  */
 export const DIR_EXISTS_GUIDANCE =
-  'This directory already exists — write to it directly with the Write tool (do not run mkdir or check for its existence).'
+  'This directory already exists Ã¢â‚¬â€ write to it directly with the Write tool (do not run mkdir or check for its existence).'
 export const DIRS_EXIST_GUIDANCE =
-  'Both directories already exist — write to them directly with the Write tool (do not run mkdir or check for their existence).'
+  'Both directories already exist Ã¢â‚¬â€ write to them directly with the Write tool (do not run mkdir or check for their existence).'
 
 /**
- * Ensure a memory directory exists. Idempotent — called from loadMemoryPrompt
+ * Ensure a memory directory exists. Idempotent Ã¢â‚¬â€ called from loadMemoryPrompt
  * (once per session via systemPromptSection cache) so the model can always
  * write without checking existence first. FsOperations.mkdir is recursive
  * by default and already swallows EEXIST, so the full parent chain
@@ -132,7 +132,7 @@ export async function ensureMemoryDirExists(memoryDir: string): Promise<void> {
     await fs.mkdir(memoryDir)
   } catch (e) {
     // fs.mkdir already handles EEXIST internally. Anything reaching here is
-    // a real problem (EACCES/EPERM/EROFS) — log so --debug shows why. Prompt
+    // a real problem (EACCES/EPERM/EROFS) Ã¢â‚¬â€ log so --debug shows why. Prompt
     // building continues either way; the model's Write will surface the
     // real perm error (and FileWriteTool does its own mkdir of the parent).
     const code =
@@ -148,7 +148,7 @@ export async function ensureMemoryDirExists(memoryDir: string): Promise<void> {
 
 /**
  * Log memory directory file/subdir counts asynchronously.
- * Fire-and-forget — doesn't block prompt building.
+ * Fire-and-forget Ã¢â‚¬â€ doesn't block prompt building.
  */
 function logMemoryDirCounts(
   memoryDir: string,
@@ -178,7 +178,7 @@ function logMemoryDirCounts(
       })
     },
     () => {
-      // Directory unreadable — log without counts
+      // Directory unreadable Ã¢â‚¬â€ log without counts
       logEvent('tengu_memdir_loaded', baseMetadata)
     },
   )
@@ -187,7 +187,7 @@ function logMemoryDirCounts(
 /**
  * Build the typed-memory behavioral instructions (without MEMORY.md content).
  * Constrains memories to a closed four-type taxonomy (user / feedback / project /
- * reference) — content that is derivable from the current project state (code
+ * reference) Ã¢â‚¬â€ content that is derivable from the current project state (code
  * patterns, architecture, git history) is explicitly excluded.
  *
  * Individual-only variant: no `## Memory scope` section, no <scope> tags
@@ -220,13 +220,13 @@ export function buildMemoryLines(
         '',
         'Saving a memory is a two-step process:',
         '',
-        '**Step 1** — write the memory to its own file (e.g., `user_role.md`, `feedback_testing.md`) using this frontmatter format:',
+        '**Step 1** Ã¢â‚¬â€ write the memory to its own file (e.g., `user_role.md`, `feedback_testing.md`) using this frontmatter format:',
         '',
         ...MEMORY_FRONTMATTER_EXAMPLE,
         '',
-        `**Step 2** — add a pointer to that file in \`${ENTRYPOINT_NAME}\`. \`${ENTRYPOINT_NAME}\` is an index, not a memory — each entry should be one line, under ~150 characters: \`- [Title](file.md) — one-line hook\`. It has no frontmatter. Never write memory content directly into \`${ENTRYPOINT_NAME}\`.`,
+        `**Step 2** Ã¢â‚¬â€ add a pointer to that file in \`${ENTRYPOINT_NAME}\`. \`${ENTRYPOINT_NAME}\` is an index, not a memory Ã¢â‚¬â€ each entry should be one line, under ~150 characters: \`- [Title](file.md) Ã¢â‚¬â€ one-line hook\`. It has no frontmatter. Never write memory content directly into \`${ENTRYPOINT_NAME}\`.`,
         '',
-        `- \`${ENTRYPOINT_NAME}\` is always loaded into your conversation context — lines after ${MAX_ENTRYPOINT_LINES} will be truncated, so keep the index concise`,
+        `- \`${ENTRYPOINT_NAME}\` is always loaded into your conversation context Ã¢â‚¬â€ lines after ${MAX_ENTRYPOINT_LINES} will be truncated, so keep the index concise`,
         '- Keep the name, description, and type fields in memory files up-to-date with the content',
         '- Organize memory semantically by topic, not chronologically',
         '- Update or remove memories that turn out to be wrong or outdated',
@@ -322,7 +322,7 @@ export function buildMemoryPrompt(params: {
  * append-only to a date-named log file rather than maintaining MEMORY.md as
  * a live index. A separate nightly /dream skill distills logs into topic
  * files + MEMORY.md. MEMORY.md is still loaded into context (via claudemd.ts)
- * as the distilled index — this prompt only changes where NEW memories go.
+ * as the distilled index Ã¢â‚¬â€ this prompt only changes where NEW memories go.
  */
 function buildAssistantDailyLogPrompt(skipIndex = false): string {
   const memoryDir = getAutoMemPath()
@@ -330,7 +330,7 @@ function buildAssistantDailyLogPrompt(skipIndex = false): string {
   // this prompt is cached by systemPromptSection('memory', ...) and NOT
   // invalidated on date change. The model derives the current date from the
   // date_change attachment (appended at the tail on midnight rollover) rather
-  // than the user-context message — the latter is intentionally left stale to
+  // than the user-context message Ã¢â‚¬â€ the latter is intentionally left stale to
   // preserve the prompt cache prefix across midnight.
   const logPathPattern = join(memoryDir, 'logs', 'YYYY', 'MM', 'YYYY-MM-DD.md')
 
@@ -345,7 +345,7 @@ function buildAssistantDailyLogPrompt(skipIndex = false): string {
     '',
     "Substitute today's date (from `currentDate` in your context) for `YYYY-MM-DD`. When the date rolls over mid-session, start appending to the new day's file.",
     '',
-    'Write each entry as a short timestamped bullet. Create the file (and parent directories) on first write if it does not exist. Do not rewrite or reorganize the log — it is append-only. A separate nightly process distills these logs into `MEMORY.md` and topic files.',
+    'Write each entry as a short timestamped bullet. Create the file (and parent directories) on first write if it does not exist. Do not rewrite or reorganize the log Ã¢â‚¬â€ it is append-only. A separate nightly process distills these logs into `MEMORY.md` and topic files.',
     '',
     '## What to log',
     '- User corrections and preferences ("use bun, not npm"; "stop summarizing diffs")',
@@ -360,7 +360,7 @@ function buildAssistantDailyLogPrompt(skipIndex = false): string {
       ? []
       : [
           `## ${ENTRYPOINT_NAME}`,
-          `\`${ENTRYPOINT_NAME}\` is the distilled index (maintained nightly from your logs) and is loaded into your context automatically. Read it for orientation, but do not edit it directly — record new information in today's log instead.`,
+          `\`${ENTRYPOINT_NAME}\` is the distilled index (maintained nightly from your logs) and is loaded into your context automatically. Read it for orientation, but do not edit it directly Ã¢â‚¬â€ record new information in today's log instead.`,
           '',
         ]),
     ...buildSearchingPastContextSection(memoryDir),
@@ -379,7 +379,7 @@ export function buildSearchingPastContextSection(autoMemDir: string): string[] {
   const projectDir = getProjectDir(getOriginalCwd())
   // Ant-native builds alias grep to embedded ugrep and remove the dedicated
   // Grep tool, so give the model a real shell invocation there.
-  // In REPL mode, both Grep and Bash are hidden from direct use — the model
+  // In REPL mode, both Grep and Bash are hidden from direct use Ã¢â‚¬â€ the model
   // calls them from inside REPL scripts, so the grep shell form is what it
   // will write in the script anyway.
   const embedded = hasEmbeddedSearchTools() || isReplModeEnabled()
@@ -397,7 +397,7 @@ export function buildSearchingPastContextSection(autoMemDir: string): string[] {
     '```',
     memSearch,
     '```',
-    '2. Session transcript logs (last resort — large files, slow):',
+    '2. Session transcript logs (last resort Ã¢â‚¬â€ large files, slow):',
     '```',
     transcriptSearch,
     '```',
@@ -439,7 +439,7 @@ export async function loadMemoryPrompt(): Promise<string | null> {
 
   // Cowork injects memory-policy text via env var; thread into all builders.
   const coworkExtraGuidelines =
-    process.env.CLAUDE_COWORK_MEMORY_EXTRA_GUIDELINES
+    process.env.FANG_COWORK_MEMORY_EXTRA_GUIDELINES
   const extraGuidelines =
     coworkExtraGuidelines && coworkExtraGuidelines.trim().length > 0
       ? [coworkExtraGuidelines]
@@ -491,13 +491,13 @@ export async function loadMemoryPrompt(): Promise<string | null> {
 
   logEvent('tengu_memdir_disabled', {
     disabled_by_env_var: isEnvTruthy(
-      process.env.CLAUDE_CODE_DISABLE_AUTO_MEMORY,
+      process.env.FANG_DISABLE_AUTO_MEMORY,
     ),
     disabled_by_setting:
-      !isEnvTruthy(process.env.CLAUDE_CODE_DISABLE_AUTO_MEMORY) &&
+      !isEnvTruthy(process.env.FANG_DISABLE_AUTO_MEMORY) &&
       getInitialSettings().autoMemoryEnabled === false,
   })
-  // Gate on the GB flag directly, not isTeamMemoryEnabled() — that function
+  // Gate on the GB flag directly, not isTeamMemoryEnabled() Ã¢â‚¬â€ that function
   // checks isAutoMemoryEnabled() first, which is definitionally false in this
   // branch. We want "was this user in the team-memory cohort at all."
   if (getFeatureValue_CACHED_MAY_BE_STALE('tengu_herring_clock', false)) {

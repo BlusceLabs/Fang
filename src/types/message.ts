@@ -9,7 +9,6 @@ import type {
 } from '@anthropic-ai/sdk/resources/beta/messages/messages.mjs'
 import type {
   ContentBlockParam,
-  ToolResultBlockParam,
 } from '@anthropic-ai/sdk/resources/messages.mjs'
 import type { UUID } from 'crypto'
 import type {
@@ -203,6 +202,19 @@ export type SystemFileSnapshotMessage = SystemMessageBase & {
   }>
 }
 
+/** Marker inserted when older messages are snipped from the model view. */
+export type SystemSnipBoundaryMessage = SystemMessageBase & {
+  subtype: 'snip_boundary'
+  content: string
+  level: 'info'
+  snipMetadata?: {
+    /** UUIDs of messages removed from the model-facing view. */
+    snippedMessageUuids?: UUID[]
+    /** Approximate tokens saved by the snip. */
+    tokensSaved?: number
+  }
+}
+
 /** Marker inserted when context is microcompacted. */
 export type SystemMicrocompactBoundaryMessage = SystemMessageBase & {
   subtype: 'microcompact_boundary'
@@ -320,6 +332,7 @@ export type SystemMessage =
   | SystemScheduledTaskFireMessage
   | SystemPermissionRetryMessage
   | SystemFileSnapshotMessage
+  | SystemSnipBoundaryMessage
 
 // ---------------------------------------------------------------------------
 // Stream control events

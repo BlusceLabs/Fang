@@ -39,7 +39,7 @@ export type WorkSecret = {
     git_info?: { type: string; repo: string; ref?: string; token?: string }
   }>
   auth: Array<{ type: string; token: string }>
-  claude_code_args?: Record<string, string> | null
+  FANG_args?: Record<string, string> | null
   mcp_config?: unknown | null
   environment_variables?: Record<string, string> | null
   /**
@@ -72,11 +72,11 @@ export type SpawnMode = 'single-session' | 'worktree' | 'same-dir'
  * Well-known worker_type values THIS codebase produces. Sent as
  * `metadata.worker_type` at environment registration so claude.ai can filter
  * the session picker by origin (e.g. assistant tab only shows assistant
- * workers). The backend treats this as an opaque string — desktop cowork
+ * workers). The backend treats this as an opaque string â€” desktop cowork
  * sends `"cowork"`, which isn't in this union. REPL code uses this narrow
  * type for its own exhaustiveness; wire-level fields accept any string.
  */
-export type BridgeWorkerType = 'claude_code' | 'claude_code_assistant'
+export type BridgeWorkerType = 'claude_code' | 'FANG_assistant'
 
 export type BridgeConfig = {
   dir: string
@@ -91,7 +91,7 @@ export type BridgeConfig = {
   bridgeId: string
   /**
    * Sent as metadata.worker_type so web clients can filter by origin.
-   * Backend treats this as opaque — any string, not just BridgeWorkerType.
+   * Backend treats this as opaque â€” any string, not just BridgeWorkerType.
    */
   workerType: string
   /** Client-generated UUID for idempotent environment registration. */
@@ -100,7 +100,7 @@ export type BridgeConfig = {
    * Backend-issued environment_id to reuse on re-register. When set, the
    * backend treats registration as a reconnect to the existing environment
    * instead of creating a new one. Used by `claude remote-control
-   * --session-id` resume. Must be a backend-format ID — client UUIDs are
+   * --session-id` resume. Must be a backend-format ID â€” client UUIDs are
    * rejected with 400.
    */
   reuseEnvironmentId?: string

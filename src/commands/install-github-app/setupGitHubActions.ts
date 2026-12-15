@@ -41,11 +41,11 @@ async function createWorkflowFile(
   }
 
   let content = workflowContent
-  if (secretName === 'CLAUDE_CODE_OAUTH_TOKEN') {
-    // For OAuth tokens, use the claude_code_oauth_token parameter
+  if (secretName === 'FANG_OAUTH_TOKEN') {
+    // For OAuth tokens, use the FANG_oauth_token parameter
     content = workflowContent.replace(
       /anthropic_api_key: \$\{\{ secrets\.ANTHROPIC_API_KEY \}\}/g,
-      `claude_code_oauth_token: \${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}`,
+      `FANG_oauth_token: \${{ secrets.FANG_OAUTH_TOKEN }}`,
     )
   } else if (secretName !== 'ANTHROPIC_API_KEY') {
     // For other custom secret names, keep using anthropic_api_key parameter
@@ -99,9 +99,9 @@ async function createWorkflowFile(
 
     const helpText =
       '\n\nNeed help? Common issues:\n' +
-      '· Permission denied → Run: gh auth refresh -h github.com -s repo,workflow\n' +
-      '· Not authorized → Ensure you have admin access to the repository\n' +
-      '· For manual setup → Visit: https://github.com/anthropics/claude-code-action'
+      'Â· Permission denied â†’ Run: gh auth refresh -h github.com -s repo,workflow\n' +
+      'Â· Not authorized â†’ Ensure you have admin access to the repository\n' +
+      'Â· For manual setup â†’ Visit: https://github.com/anthropics/claude-code-action'
 
     throw new Error(
       `Failed to create workflow file ${workflowPath}: ${createFileResult.stderr}${helpText}`,
@@ -272,9 +272,9 @@ export async function setupGitHubActions(
 
         const helpText =
           '\n\nNeed help? Common issues:\n' +
-          '· Permission denied → Run: gh auth refresh -h github.com -s repo\n' +
-          '· Not authorized → Ensure you have admin access to the repository\n' +
-          '· For manual setup → Visit: https://github.com/anthropics/claude-code-action'
+          'Â· Permission denied â†’ Run: gh auth refresh -h github.com -s repo\n' +
+          'Â· Not authorized â†’ Ensure you have admin access to the repository\n' +
+          'Â· For manual setup â†’ Visit: https://github.com/anthropics/claude-code-action'
 
         throw new Error(
           `Failed to set API key secret: ${setSecretResult.stderr || 'Unknown error'}${helpText}`,

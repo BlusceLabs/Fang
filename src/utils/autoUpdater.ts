@@ -87,7 +87,7 @@ It looks like your version of Fang (${MACRO.VERSION}) needs an update.
 A newer version (${versionConfig.minVersion} or higher) is required to continue.
 
 To update, please run:
-    claude update
+    fang update
 
 This will ensure you have access to the latest features and improvements.
 `)
@@ -488,7 +488,7 @@ This configuration is not supported for updates.
 To fix this issue:
   1. Install Node.js within your Linux distribution: e.g. sudo apt install nodejs npm
   2. Make sure Linux NPM is in your PATH before the Windows version
-  3. Try updating again with 'claude update'
+  3. Try updating again with 'fang update'
 `)
       return 'install_failed'
     }

@@ -92,9 +92,9 @@ export function isToolDetailsLoggingEnabled(): boolean {
  * for analytics events.
  *
  * Per go/taxonomy, MCP names are medium PII. We log them for:
- * - Cowork (entrypoint=local-agent) — no ZDR concept, log all MCPs
- * - claude.ai-proxied connectors — always official (from claude.ai's list)
- * - Servers whose URL matches the official MCP registry — directory
+ * - Cowork (entrypoint=local-agent) ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â no ZDR concept, log all MCPs
+ * - claude.ai-proxied connectors ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â always official (from claude.ai's list)
+ * - Servers whose URL matches the official MCP registry ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â directory
  *   connectors added via `claude mcp add`, not customer-specific config
  *
  * Custom/user-configured MCPs stay sanitized (toolName='mcp_tool').
@@ -103,7 +103,7 @@ export function isAnalyticsToolDetailsLoggingEnabled(
   mcpServerType: string | undefined,
   mcpServerBaseUrl: string | undefined,
 ): boolean {
-  if (process.env.CLAUDE_CODE_ENTRYPOINT === 'local-agent') {
+  if (process.env.FANG_ENTRYPOINT === 'local-agent') {
     return true
   }
   if (mcpServerType === 'claudeai-proxy') {
@@ -117,7 +117,7 @@ export function isAnalyticsToolDetailsLoggingEnabled(
 
 /**
  * Built-in first-party MCP servers whose names are fixed reserved strings,
- * not user-configured — so logging them is not PII. Checked in addition to
+ * not user-configured ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â so logging them is not PII. Checked in addition to
  * isAnalyticsToolDetailsLoggingEnabled's transport/URL gates, which a stdio
  * built-in would otherwise fail.
  *
@@ -138,7 +138,7 @@ const BUILTIN_MCP_SERVER_NAMES: ReadonlySet<string> = new Set(
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 /**
- * Spreadable helper for logEvent payloads — returns {mcpServerName, mcpToolName}
+ * Spreadable helper for logEvent payloads ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â returns {mcpServerName, mcpToolName}
  * if the gate passes, empty object otherwise. Consolidates the identical IIFE
  * pattern at each tengu_tool_use_* call site.
  */
@@ -242,7 +242,7 @@ const TOOL_INPUT_MAX_DEPTH = 2
 function truncateToolInputValue(value: unknown, depth = 0): unknown {
   if (typeof value === 'string') {
     if (value.length > TOOL_INPUT_STRING_TRUNCATE_AT) {
-      return `${value.slice(0, TOOL_INPUT_STRING_TRUNCATE_TO)}…[${value.length} chars]`
+      return `${value.slice(0, TOOL_INPUT_STRING_TRUNCATE_TO)}ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦[${value.length} chars]`
     }
     return value
   }
@@ -262,7 +262,7 @@ function truncateToolInputValue(value: unknown, depth = 0): unknown {
       .slice(0, TOOL_INPUT_MAX_COLLECTION_ITEMS)
       .map(v => truncateToolInputValue(v, depth + 1))
     if (value.length > TOOL_INPUT_MAX_COLLECTION_ITEMS) {
-      mapped.push(`…[${value.length} items]`)
+      mapped.push(`ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦[${value.length} items]`)
     }
     return mapped
   }
@@ -275,7 +275,7 @@ function truncateToolInputValue(value: unknown, depth = 0): unknown {
       .slice(0, TOOL_INPUT_MAX_COLLECTION_ITEMS)
       .map(([k, v]) => [k, truncateToolInputValue(v, depth + 1)])
     if (entries.length > TOOL_INPUT_MAX_COLLECTION_ITEMS) {
-      mapped.push(['…', `${entries.length} keys`])
+      mapped.push(['ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦', `${entries.length} keys`])
     }
     return Object.fromEntries(mapped)
   }
@@ -297,7 +297,7 @@ export function extractToolInputForTelemetry(
   const truncated = truncateToolInputValue(input)
   let json = jsonStringify(truncated)
   if (json.length > TOOL_INPUT_MAX_JSON_CHARS) {
-    json = json.slice(0, TOOL_INPUT_MAX_JSON_CHARS) + '…[truncated]'
+    json = json.slice(0, TOOL_INPUT_MAX_JSON_CHARS) + 'ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦[truncated]'
   }
   return json
 }
@@ -484,8 +484,8 @@ export type EventMetadata = {
   sweBenchInstanceId: string
   sweBenchTaskId: string
   // Swarm/team agent identification for analytics attribution
-  agentId?: string // CLAUDE_CODE_AGENT_ID (format: agentName@teamName) or subagent UUID
-  parentSessionId?: string // CLAUDE_CODE_PARENT_SESSION_ID (team lead's session)
+  agentId?: string // FANG_AGENT_ID (format: agentName@teamName) or subagent UUID
+  parentSessionId?: string // FANG_PARENT_SESSION_ID (team lead's session)
   agentType?: 'teammate' | 'subagent' | 'standalone' // Distinguishes swarm teammates, Agent tool subagents, and standalone agents
   teamName?: string // Team name for swarm agents (from env var or AsyncLocalStorage)
   subscriptionType?: string // OAuth subscription tier (max, pro, enterprise, team)
@@ -561,7 +561,7 @@ function getAgentIdentification(): {
 }
 
 /**
- * Extract base version from full version string. "2.0.36-dev.20251107.t174150.sha2709699" → "2.0.36-dev"
+ * Extract base version from full version string. "2.0.36-dev.20251107.t174150.sha2709699" ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ "2.0.36-dev"
  */
 const getVersionBase = memoize((): string | undefined => {
   const match = MACRO.VERSION.match(/^\d+\.\d+\.\d+(?:-[a-z]+)?/)
@@ -583,8 +583,8 @@ const buildEnvContext = memoize(async (): Promise<EnvContext> => {
     platform: getHostPlatformForAnalytics(),
     // Raw process.platform so freebsd/openbsd/aix/sunos are visible in BQ.
     // getHostPlatformForAnalytics() buckets those into 'linux'; here we want
-    // the truth. CLAUDE_CODE_HOST_PLATFORM still overrides for container/remote.
-    platformRaw: process.env.CLAUDE_CODE_HOST_PLATFORM || process.platform,
+    // the truth. FANG_HOST_PLATFORM still overrides for container/remote.
+    platformRaw: process.env.FANG_HOST_PLATFORM || process.platform,
     arch: env.arch,
     nodeVersion: env.nodeVersion,
     terminal: envDynamic.terminal,
@@ -593,29 +593,29 @@ const buildEnvContext = memoize(async (): Promise<EnvContext> => {
     isRunningWithBun: env.isRunningWithBun(),
     isCi: isEnvTruthy(process.env.CI),
     isClaubbit: isEnvTruthy(process.env.CLAUBBIT),
-    isClaudeCodeRemote: isEnvTruthy(process.env.CLAUDE_CODE_REMOTE),
-    isLocalAgentMode: process.env.CLAUDE_CODE_ENTRYPOINT === 'local-agent',
+    isClaudeCodeRemote: isEnvTruthy(process.env.FANG_REMOTE),
+    isLocalAgentMode: process.env.FANG_ENTRYPOINT === 'local-agent',
     isConductor: env.isConductor(),
-    ...(process.env.CLAUDE_CODE_REMOTE_ENVIRONMENT_TYPE && {
-      remoteEnvironmentType: process.env.CLAUDE_CODE_REMOTE_ENVIRONMENT_TYPE,
+    ...(process.env.FANG_REMOTE_ENVIRONMENT_TYPE && {
+      remoteEnvironmentType: process.env.FANG_REMOTE_ENVIRONMENT_TYPE,
     }),
     // Gated by feature flag to prevent leaking "coworkerType" string in external builds
     ...(feature('COWORKER_TYPE_TELEMETRY')
-      ? process.env.CLAUDE_CODE_COWORKER_TYPE
-        ? { coworkerType: process.env.CLAUDE_CODE_COWORKER_TYPE }
+      ? process.env.FANG_COWORKER_TYPE
+        ? { coworkerType: process.env.FANG_COWORKER_TYPE }
         : {}
       : {}),
-    ...(process.env.CLAUDE_CODE_CONTAINER_ID && {
-      claudeCodeContainerId: process.env.CLAUDE_CODE_CONTAINER_ID,
+    ...(process.env.FANG_CONTAINER_ID && {
+      claudeCodeContainerId: process.env.FANG_CONTAINER_ID,
     }),
-    ...(process.env.CLAUDE_CODE_REMOTE_SESSION_ID && {
-      claudeCodeRemoteSessionId: process.env.CLAUDE_CODE_REMOTE_SESSION_ID,
+    ...(process.env.FANG_REMOTE_SESSION_ID && {
+      claudeCodeRemoteSessionId: process.env.FANG_REMOTE_SESSION_ID,
     }),
-    ...(process.env.CLAUDE_CODE_TAGS && {
-      tags: process.env.CLAUDE_CODE_TAGS,
+    ...(process.env.FANG_TAGS && {
+      tags: process.env.FANG_TAGS,
     }),
     isGithubAction: isEnvTruthy(process.env.GITHUB_ACTIONS),
-    isClaudeCodeAction: isEnvTruthy(process.env.CLAUDE_CODE_ACTION),
+    isClaudeCodeAction: isEnvTruthy(process.env.FANG_ACTION),
     isClaudeAiAuth: isClaudeAISubscriber(),
     version: MACRO.VERSION,
     versionBase: getVersionBase(),
@@ -638,7 +638,7 @@ const buildEnvContext = memoize(async (): Promise<EnvContext> => {
 })
 
 // --
-// CPU% delta tracking — inherently process-global, same pattern as logBatch/flushTimer in datadog.ts
+// CPU% delta tracking ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â inherently process-global, same pattern as logBatch/flushTimer in datadog.ts
 let prevCpuUsage: NodeJS.CpuUsage | null = null
 let prevWallTimeMs: number | null = null
 
@@ -710,11 +710,11 @@ export async function getEventMetadata(
     userType: process.env.USER_TYPE || '',
     ...(betas.length > 0 ? { betas: betas } : {}),
     envContext,
-    ...(process.env.CLAUDE_CODE_ENTRYPOINT && {
-      entrypoint: process.env.CLAUDE_CODE_ENTRYPOINT,
+    ...(process.env.FANG_ENTRYPOINT && {
+      entrypoint: process.env.FANG_ENTRYPOINT,
     }),
-    ...(process.env.CLAUDE_AGENT_SDK_VERSION && {
-      agentSdkVersion: process.env.CLAUDE_AGENT_SDK_VERSION,
+    ...(process.env.FANG_AGENT_SDK_VERSION && {
+      agentSdkVersion: process.env.FANG_AGENT_SDK_VERSION,
     }),
     isInteractive: String(getIsInteractive()),
     clientType: getClientType(),
@@ -729,7 +729,7 @@ export async function getEventMetadata(
     ...(getSubscriptionType() && {
       subscriptionType: getSubscriptionType()!,
     }),
-    // Assistant mode tag — lives outside memoized buildEnvContext() because
+    // Assistant mode tag ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â lives outside memoized buildEnvContext() because
     // setKairosActive() runs at main.tsx:~1648, after the first event may
     // have already fired and memoized the env. Read fresh per-event instead.
     ...(feature('KAIROS') && getKairosActive()
@@ -772,7 +772,7 @@ export type FirstPartyEventLoggingMetadata = {
   env: EnvironmentMetadata
   process?: string
   // auth is a top-level field on ClaudeCodeInternalEvent (proto PublicApiAuth).
-  // account_id is intentionally omitted — only UUID fields are populated client-side.
+  // account_id is intentionally omitted ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â only UUID fields are populated client-side.
   auth?: PublicApiAuth
   // core fields correspond to the top level of ClaudeCodeInternalEvent.
   // They get directly exported to their individual columns in the BigQuery tables
@@ -811,7 +811,7 @@ export function to1PEventFormat(
   // Convert envContext to snake_case.
   // IMPORTANT: env is typed as the proto-generated EnvironmentMetadata so that
   // adding a field here that the proto doesn't define is a compile error. The
-  // generated toJSON() serializer silently drops unknown keys — a hand-written
+  // generated toJSON() serializer silently drops unknown keys ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â a hand-written
   // parallel type previously let #11318, #13924, #19448, and coworker_type all
   // ship fields that never reached BQ.
   // Adding a field? Update the monorepo proto first (go/cc-logging):
@@ -847,10 +847,10 @@ export function to1PEventFormat(
     env.coworker_type = envContext.coworkerType
   }
   if (envContext.claudeCodeContainerId) {
-    env.claude_code_container_id = envContext.claudeCodeContainerId
+    env.FANG_container_id = envContext.claudeCodeContainerId
   }
   if (envContext.claudeCodeRemoteSessionId) {
-    env.claude_code_remote_session_id = envContext.claudeCodeRemoteSessionId
+    env.FANG_remote_session_id = envContext.claudeCodeRemoteSessionId
   }
   if (envContext.tags) {
     env.tags = envContext.tags

@@ -11,7 +11,7 @@ export const call: LocalCommandCall = async (_args, context) => {
   // CCR: re-pull user settings before the cache sweep so enabledPlugins /
   // extraKnownMarketplaces pushed from the user's local CLI (settingsSync)
   // take effect. Non-CCR headless (e.g. vscode SDK subprocess) shares disk
-  // with whoever writes settings — the file watcher delivers changes, no
+  // with whoever writes settings â€” the file watcher delivers changes, no
   // re-pull needed there.
   //
   // Managed settings intentionally NOT re-fetched: it already polls hourly
@@ -23,7 +23,7 @@ export const call: LocalCommandCall = async (_args, context) => {
   // can re-run /reload-plugins to retry. Startup path keeps its retries.
   if (
     feature('DOWNLOAD_USER_SETTINGS') &&
-    (isEnvTruthy(process.env.CLAUDE_CODE_REMOTE) || getIsRemoteMode())
+    (isEnvTruthy(process.env.FANG_REMOTE) || getIsRemoteMode())
   ) {
     const applied = await redownloadUserSettings()
     // applyRemoteEntriesToLocal uses markInternalWrite to suppress the
@@ -47,7 +47,7 @@ export const call: LocalCommandCall = async (_args, context) => {
     n(r.mcp_count, 'plugin MCP server'),
     n(r.lsp_count, 'plugin LSP server'),
   ]
-  let msg = `Reloaded: ${parts.join(' · ')}`
+  let msg = `Reloaded: ${parts.join(' Â· ')}`
 
   if (r.error_count > 0) {
     msg += `\n${n(r.error_count, 'error')} during load. Run /doctor for details.`

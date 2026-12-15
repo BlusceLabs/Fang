@@ -4,8 +4,8 @@ import { isEnvDefinedFalsy, isEnvTruthy } from './envUtils.js'
 
 export function getPlanModeV2AgentCount(): number {
   // Environment variable override takes precedence
-  if (process.env.CLAUDE_CODE_PLAN_V2_AGENT_COUNT) {
-    const count = parseInt(process.env.CLAUDE_CODE_PLAN_V2_AGENT_COUNT, 10)
+  if (process.env.FANG_PLAN_V2_AGENT_COUNT) {
+    const count = parseInt(process.env.FANG_PLAN_V2_AGENT_COUNT, 10)
     if (!isNaN(count) && count > 0 && count <= 10) {
       return count
     }
@@ -29,9 +29,9 @@ export function getPlanModeV2AgentCount(): number {
 }
 
 export function getPlanModeV2ExploreAgentCount(): number {
-  if (process.env.CLAUDE_CODE_PLAN_V2_EXPLORE_AGENT_COUNT) {
+  if (process.env.FANG_PLAN_V2_EXPLORE_AGENT_COUNT) {
     const count = parseInt(
-      process.env.CLAUDE_CODE_PLAN_V2_EXPLORE_AGENT_COUNT,
+      process.env.FANG_PLAN_V2_EXPLORE_AGENT_COUNT,
       10,
     )
     if (!isNaN(count) && count > 0 && count <= 10) {
@@ -51,7 +51,7 @@ export function isPlanModeInterviewPhaseEnabled(): boolean {
   // Always on for ants
   if (process.env.USER_TYPE === 'ant') return true
 
-  const env = process.env.CLAUDE_CODE_PLAN_MODE_INTERVIEW_PHASE
+  const env = process.env.FANG_PLAN_MODE_INTERVIEW_PHASE
   if (isEnvTruthy(env)) return true
   if (isEnvDefinedFalsy(env)) return false
 
@@ -64,25 +64,25 @@ export function isPlanModeInterviewPhaseEnabled(): boolean {
 export type PewterLedgerVariant = 'trim' | 'cut' | 'cap' | null
 
 /**
- * tengu_pewter_ledger — plan file structure prompt experiment.
+ * tengu_pewter_ledger â€” plan file structure prompt experiment.
  *
  * Controls the Phase 4 "Final Plan" bullets in the 5-phase plan mode
  * workflow (messages.ts getPlanPhase4Section). 5-phase is 99% of plan
  * traffic; interview-phase (ants) is untouched as a reference population.
  *
- * Arms: null (control), 'trim', 'cut', 'cap' — progressively stricter
+ * Arms: null (control), 'trim', 'cut', 'cap' â€” progressively stricter
  * guidance on plan file size.
  *
  * Baseline (control, 14d ending 2026-03-02, N=26.3M):
  *   p50 4,906 chars | p90 11,617 | mean 6,207 | 82% Opus 4.6
- *   Reject rate monotonic with size: 20% at <2K → 50% at 20K+
+ *   Reject rate monotonic with size: 20% at <2K â†’ 50% at 20K+
  *
- * Primary: session-level Avg Cost (fact__201omjcij85f) — Opus output is
- *   5× input price so cost is an output-weighted proxy. planLengthChars
- *   on tengu_plan_exit is the mechanism but NOT the goal — the cap arm
+ * Primary: session-level Avg Cost (fact__201omjcij85f) â€” Opus output is
+ *   5Ã— input price so cost is an output-weighted proxy. planLengthChars
+ *   on tengu_plan_exit is the mechanism but NOT the goal â€” the cap arm
  *   could shrink the plan file while increasing total output via
- *   write→count→edit cycles.
- * Guardrail: feedback-bad rate, requests/session (too-thin plans →
+ *   writeâ†’countâ†’edit cycles.
+ * Guardrail: feedback-bad rate, requests/session (too-thin plans â†’
  *   more implementation iterations), tool error rate
  */
 export function getPewterLedgerVariant(): PewterLedgerVariant {

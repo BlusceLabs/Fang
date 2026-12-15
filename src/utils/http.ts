@@ -16,34 +16,34 @@ import { getWorkload } from './workloadContext.js'
 // WARNING: We rely on `claude-cli` in the user agent for log filtering.
 // Please do NOT change this without making sure that logging also gets updated!
 export function getUserAgent(): string {
-  const agentSdkVersion = process.env.CLAUDE_AGENT_SDK_VERSION
-    ? `, agent-sdk/${process.env.CLAUDE_AGENT_SDK_VERSION}`
+  const agentSdkVersion = process.env.FANG_AGENT_SDK_VERSION
+    ? `, agent-sdk/${process.env.FANG_AGENT_SDK_VERSION}`
     : ''
   // SDK consumers can identify their app/library via CLAUDE_AGENT_SDK_CLIENT_APP
   // e.g., "my-app/1.0.0" or "my-library/2.1"
-  const clientApp = process.env.CLAUDE_AGENT_SDK_CLIENT_APP
-    ? `, client-app/${process.env.CLAUDE_AGENT_SDK_CLIENT_APP}`
+  const clientApp = process.env.FANG_AGENT_SDK_CLIENT_APP
+    ? `, client-app/${process.env.FANG_AGENT_SDK_CLIENT_APP}`
     : ''
   // Turn-/process-scoped workload tag for cron-initiated requests. 1P-only
-  // observability — proxies strip HTTP headers; QoS routing uses cc_workload
+  // observability Ã¢â‚¬â€ proxies strip HTTP headers; QoS routing uses cc_workload
   // in the billing-header attribution block instead (see constants/system.ts).
   // getAnthropicClient (client.ts:98) calls this per-request inside withRetry,
   // so the read picks up the same setWorkload() value as getAttributionHeader.
   const workload = getWorkload()
   const workloadSuffix = workload ? `, workload/${workload}` : ''
-  return `claude-cli/${MACRO.VERSION} (${process.env.USER_TYPE}, ${process.env.CLAUDE_CODE_ENTRYPOINT ?? 'cli'}${agentSdkVersion}${clientApp}${workloadSuffix})`
+  return `claude-cli/${MACRO.VERSION} (${process.env.USER_TYPE}, ${process.env.FANG_ENTRYPOINT ?? 'cli'}${agentSdkVersion}${clientApp}${workloadSuffix})`
 }
 
 export function getMCPUserAgent(): string {
   const parts: string[] = []
-  if (process.env.CLAUDE_CODE_ENTRYPOINT) {
-    parts.push(process.env.CLAUDE_CODE_ENTRYPOINT)
+  if (process.env.FANG_ENTRYPOINT) {
+    parts.push(process.env.FANG_ENTRYPOINT)
   }
-  if (process.env.CLAUDE_AGENT_SDK_VERSION) {
-    parts.push(`agent-sdk/${process.env.CLAUDE_AGENT_SDK_VERSION}`)
+  if (process.env.FANG_AGENT_SDK_VERSION) {
+    parts.push(`agent-sdk/${process.env.FANG_AGENT_SDK_VERSION}`)
   }
-  if (process.env.CLAUDE_AGENT_SDK_CLIENT_APP) {
-    parts.push(`client-app/${process.env.CLAUDE_AGENT_SDK_CLIENT_APP}`)
+  if (process.env.FANG_AGENT_SDK_CLIENT_APP) {
+    parts.push(`client-app/${process.env.FANG_AGENT_SDK_CLIENT_APP}`)
   }
   const suffix = parts.length > 0 ? ` (${parts.join(', ')})` : ''
   return `claude-code/${MACRO.VERSION}${suffix}`
@@ -106,7 +106,7 @@ export function getAuthHeaders(): AuthHeaders {
  * The request closure is called again on retry, so it should re-read auth
  * (e.g., via getAuthHeaders()) to pick up the refreshed token.
  *
- * Note: bridgeApi.ts has its own DI-injected version — handleOAuth401Error
+ * Note: bridgeApi.ts has its own DI-injected version Ã¢â‚¬â€ handleOAuth401Error
  * transitively pulls in config.ts (~1300 modules), which breaks the SDK bundle.
  *
  * @param opts.also403Revoked - Also retry on 403 with "OAuth token has been

@@ -24,6 +24,10 @@ tsc-baseline.txt
 # local backup of the original source
 .orig-src/
 
+# project-local agent settings
+.fang/
+.claude/
+
 # OS / editor
 .DS_Store
 Thumbs.db

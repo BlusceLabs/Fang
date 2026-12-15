@@ -28,7 +28,7 @@ const CURSOR_WAVEFORM_WIDTH = 1
 // smooth both rises and falls for a steady, non-jittery bar.
 const SMOOTH = 0.7
 
-// Boost factor for audio levels — computeLevel normalizes with a
+// Boost factor for audio levels â€” computeLevel normalizes with a
 // conservative divisor (rms/2000), so normal speech sits around
 // 0.3-0.5. This multiplier lets the bar use the full range.
 const LEVEL_BOOST = 1.8
@@ -45,9 +45,9 @@ export type Props = BaseTextInputProps & {
 export default function TextInput(props: Props): React.ReactNode {
   const [theme] = useTheme()
   const isTerminalFocused = useTerminalFocus()
-  // Hoisted to mount-time — this component re-renders on every keystroke.
+  // Hoisted to mount-time â€” this component re-renders on every keystroke.
   const accessibilityEnabled = useMemo(
-    () => isEnvTruthy(process.env.CLAUDE_CODE_ACCESSIBILITY),
+    () => isEnvTruthy(process.env.FANG_ACCESSIBILITY),
     [],
   )
   const settings = useSettings()
@@ -75,7 +75,7 @@ export default function TextInput(props: Props): React.ReactNode {
   useClipboardImageHint(isTerminalFocused, !!props.onImagePaste)
 
   // Cursor invert function: mini waveform during voice recording,
-  // standard chalk.inverse otherwise. No warmup pulse — the ~120ms
+  // standard chalk.inverse otherwise. No warmup pulse â€” the ~120ms
   // warmup window is too short for a 1s-period pulse to register, and
   // driving TextInput re-renders at 50ms during warmup (while spaces
   // are simultaneously arriving every 30-80ms) causes visible stutter.

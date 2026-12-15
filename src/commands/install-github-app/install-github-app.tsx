@@ -567,10 +567,10 @@ function InstallGitHubApp(props: {
         ...prev,
         apiKeyOrOAuthToken: token,
         useExistingKey: false,
-        secretName: 'CLAUDE_CODE_OAUTH_TOKEN',
+        secretName: 'FANG_OAUTH_TOKEN',
         authType: 'oauth_token',
       }))
-      void runSetupGitHubActions(token, 'CLAUDE_CODE_OAUTH_TOKEN')
+      void runSetupGitHubActions(token, 'FANG_OAUTH_TOKEN')
     },
     [runSetupGitHubActions],
   )

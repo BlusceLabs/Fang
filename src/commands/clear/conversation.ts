@@ -64,7 +64,7 @@ export async function clearConversation({
   setConversationId?: (id: UUID) => void
 }): Promise<void> {
   // Execute SessionEnd hooks before clearing (bounded by
-  // CLAUDE_CODE_SESSIONEND_HOOKS_TIMEOUT_MS, default 1.5s)
+  // FANG_SESSIONEND_HOOKS_TIMEOUT_MS, default 1.5s)
   const sessionEndTimeoutMs = getSessionEndHookTimeoutMs()
   await executeSessionEndHooks('clear', {
     getAppState,
@@ -86,7 +86,7 @@ export async function clearConversation({
 
   // Compute preserved tasks up front so their per-agent state survives the
   // cache wipe below. A task is preserved unless it explicitly has
-  // isBackgrounded === false. Main-session tasks (Ctrl+B) are preserved —
+  // isBackgrounded === false. Main-session tasks (Ctrl+B) are preserved â€”
   // they write to an isolated per-task transcript and run under an agent
   // context, so they're safe across session ID regeneration. See
   // LocalMainSessionTask.ts startBackgroundSession.
@@ -202,8 +202,8 @@ export async function clearConversation({
   // Set the old session as parent for analytics lineage tracking
   regenerateSessionId({ setCurrentAsParent: true })
   // Update the environment variable so subprocesses use the new session ID
-  if (process.env.USER_TYPE === 'ant' && process.env.CLAUDE_CODE_SESSION_ID) {
-    process.env.CLAUDE_CODE_SESSION_ID = getSessionId()
+  if (process.env.USER_TYPE === 'ant' && process.env.FANG_SESSION_ID) {
+    process.env.FANG_SESSION_ID = getSessionId()
   }
   await resetSessionFilePointer()
 
@@ -211,7 +211,7 @@ export async function clearConversation({
   // old session ID at spawn time, but post-clear transcript writes land under
   // the new session directory (appendEntry re-reads getSessionId()). Re-point
   // the symlinks so TaskOutput reads the live file instead of a frozen pre-clear
-  // snapshot. Only re-point running tasks — finished tasks will never write
+  // snapshot. Only re-point running tasks â€” finished tasks will never write
   // again, so re-pointing would replace a valid symlink with a dangling one.
   // Main-session tasks use the same per-agent path (they write via
   // recordSidechainTranscript to getAgentTranscriptPath), so no special case.

@@ -144,7 +144,7 @@ function applyProp(node: DOMElement, key: string, value: unknown): void {
 
 // --
 
-// react-reconciler's Fiber shape — only the fields we walk. The 5th arg to
+// react-reconciler's Fiber shape â€” only the fields we walk. The 5th arg to
 // createInstance is the Fiber (`workInProgress` in react-reconciler.dev.js).
 // _debugOwner is the component that rendered this element (dev builds only);
 // return is the parent fiber (always present). We prefer _debugOwner since it
@@ -168,7 +168,7 @@ export function getOwnerChain(fiber: unknown): string[] {
         ? (t as { displayName?: string; name?: string }).displayName ||
           (t as { displayName?: string; name?: string }).name
         : typeof t === 'string'
-          ? undefined // host element (ink-box etc) — skip
+          ? undefined // host element (ink-box etc) â€” skip
           : t?.displayName || t?.name
     if (name && name !== chain[chain.length - 1]) chain.push(name)
     cur = cur._debugOwner ?? cur.return
@@ -179,7 +179,7 @@ export function getOwnerChain(fiber: unknown): string[] {
 let debugRepaints: boolean | undefined
 export function isDebugRepaintsEnabled(): boolean {
   if (debugRepaints === undefined) {
-    debugRepaints = isEnvTruthy(process.env.CLAUDE_CODE_DEBUG_REPAINTS)
+    debugRepaints = isEnvTruthy(process.env.FANG_DEBUG_REPAINTS)
   }
   return debugRepaints
 }
@@ -188,7 +188,7 @@ export const dispatcher = new Dispatcher()
 
 // --- COMMIT INSTRUMENTATION (temp debugging) ---
 // eslint-disable-next-line custom-rules/no-process-env-top-level -- debug instrumentation, read-once is fine
-const COMMIT_LOG = process.env.CLAUDE_CODE_COMMIT_LOG
+const COMMIT_LOG = process.env.FANG_COMMIT_LOG
 let _commits = 0
 let _lastLog = 0
 let _lastCommitAt = 0

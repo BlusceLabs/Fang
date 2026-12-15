@@ -2,6 +2,11 @@ import React, { useMemo, useState } from 'react'
 import { Box, Text } from '../ink.js'
 import type { ModelsDevModel, ModelsDevProvider } from '../services/ai/modelsDev.js'
 import { Select } from './CustomSelect/select.js'
+import TextInput from './TextInput.js'
+import {
+  getStoredProviderApiKey,
+  setStoredProviderApiKey,
+} from '../utils/providerCredentials.js'
 
 /**
  * Provider picker backed by the models.dev catalog.
@@ -90,6 +95,9 @@ export function OtherProvidersPicker({
 }: Props): React.ReactNode {
   const providers = useMemo(() => orderedProviders(catalog), [catalog])
   const [providerId, setProviderId] = useState<string | undefined>()
+  const [pendingModel, setPendingModel] = useState<string | undefined>()
+  const [keyValue, setKeyValue] = useState('')
+  const [keyError, setKeyError] = useState<string | undefined>()
 
   const active = providerId ? catalog[providerId] : undefined
 
@@ -121,6 +129,68 @@ export function OtherProvidersPicker({
       (a.name ?? a.id).localeCompare(b.name ?? b.id),
   )
 
+  const hasKey = (): boolean => {
+    if (process.env.FANG_API_KEY) return true
+    if (getStoredProviderApiKey(active.id)) return true
+    return (active.env ?? []).some(name => Boolean(process.env[name]))
+  }
+
+  const finish = (modelId: string): void => {
+    const model = active.models[modelId]
+    onSelect({
+      providerId: active.id,
+      providerName: active.name ?? active.id,
+      modelId,
+      modelName: model?.name ?? modelId,
+      envVars: active.env ?? [],
+      baseUrl: active.api,
+    })
+  }
+
+  // Key entry: shown after a model is chosen if no key is available anywhere.
+  if (pendingModel) {
+    const envHint = active.env?.join(' / ')
+    return (
+      <Box flexDirection="column" gap={1} marginTop={1}>
+        <Text bold>
+          {active.name ?? active.id} · API key for{' '}
+          <Text dimColor>{pendingModel}</Text>
+        </Text>
+        {envHint ? (
+          <Text dimColor>Checked first: {envHint}</Text>
+        ) : null}
+        <Box flexDirection="row" gap={1}>
+          <Text>API key &gt;</Text>
+          <TextInput
+            value={keyValue}
+            onChange={setKeyValue}
+            onSubmit={value => {
+              const apiKey = value.trim()
+              if (!apiKey) {
+                setKeyError('API key cannot be empty.')
+                return
+              }
+              const result = setStoredProviderApiKey(active.id, apiKey)
+              if (!result.success) {
+                setKeyError('Could not save the API key to secure storage.')
+                return
+              }
+              finish(pendingModel)
+            }}
+            focus={true}
+            showCursor={true}
+            mask="*"
+            placeholder="Paste key…"
+            columns={40}
+            cursorOffset={0}
+            onChangeCursorOffset={() => {}}
+          />
+        </Box>
+        {keyError ? <Text color="error">{keyError}</Text> : null}
+      </Box>
+    )
+  }
+
   return (
     <Box flexDirection="column" gap={1} marginTop={1}>
       <Text bold>
@@ -150,15 +220,11 @@ export function OtherProvidersPicker({
             setProviderId(undefined)
             return
           }
-          const model = active.models[modelId]
-          onSelect({
-            providerId: active.id,
-            providerName: active.name ?? active.id,
-            modelId,
-            modelName: model?.name ?? modelId,
-            envVars: active.env ?? [],
-            baseUrl: active.api,
-          })
+          if (hasKey()) {
+            finish(modelId)
+          } else {
+            setPendingModel(modelId)
+          }
         }}
       />
     </Box>

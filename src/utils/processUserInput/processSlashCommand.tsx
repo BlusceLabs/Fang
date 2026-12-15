@@ -157,14 +157,14 @@ async function executeForkedSlashCommand(
   // agent turn) cycles blocking user input. With this, N subagents run in
   // parallel and results trickle into the queue as they finish.
   //
-  // Gated on kairosEnabled (not CLAUDE_CODE_BRIEF) because the closed loop
+  // Gated on kairosEnabled (not FANG_BRIEF) because the closed loop
   // depends on assistant-mode invariants: scheduled_tasks.json exists,
   // the main agent knows to pipe results through SendUserMessage, and
   // isMeta prompts are hidden. Outside assistant mode, context:fork commands
   // are user-invoked skills (/commit etc.) that should run synchronously
   // with the progress UI.
   if (feature('KAIROS') && (await context.getAppState()).kairosEnabled) {
-    // Standalone abortController — background subagents survive main-thread
+    // Standalone abortController â€” background subagents survive main-thread
     // ESC (same policy as AgentTool's async path). They're cron-driven; if
     // killed mid-run they just re-fire on the next schedule.
     const bgAbortController = createAbortController()
@@ -172,12 +172,12 @@ async function executeForkedSlashCommand(
 
     // Workload: handlePromptSubmit wraps the entire turn in runWithWorkload
     // (AsyncLocalStorage). ALS context is captured when this `void` fires
-    // and survives every await inside — isolated from the parent's
+    // and survives every await inside â€” isolated from the parent's
     // continuation. The detached closure's runAgent calls see the cron tag
     // automatically. We still capture the value here ONLY for the
     // re-enqueued result prompt below: that second turn runs in a fresh
-    // handlePromptSubmit → fresh runWithWorkload boundary (which always
-    // establishes a new context, even for `undefined`) → so it needs its
+    // handlePromptSubmit â†’ fresh runWithWorkload boundary (which always
+    // establishes a new context, even for `undefined`) â†’ so it needs its
     // own QueuedCommand.workload tag to preserve attribution.
     const spawnTimeWorkload = getWorkload()
 
@@ -201,7 +201,7 @@ async function executeForkedSlashCommand(
       // Wait for MCP servers to settle. Scheduled tasks fire at startup and
       // all N drain within ~1ms (since we return immediately), capturing
       // context.options.tools before MCP connects. The sync path
-      // accidentally avoided this — tasks serialized, so task N's drain
+      // accidentally avoided this â€” tasks serialized, so task N's drain
       // happened after task N-1's 30s run, by which time MCP was up.
       // Poll until no 'pending' clients remain, then refresh.
       const deadline = Date.now() + MCP_SETTLE_TIMEOUT_MS
@@ -245,7 +245,7 @@ async function executeForkedSlashCommand(
       )
     })
 
-    // Nothing to render, nothing to query — the background runner re-enters
+    // Nothing to render, nothing to query â€” the background runner re-enters
     // the queue on its own schedule.
     return { messages: [], shouldQuery: false, command }
   }
@@ -291,7 +291,7 @@ async function executeForkedSlashCommand(
     })
   }
 
-  // Show initial "Initializing…" state
+  // Show initial "Initializingâ€¦" state
   updateProgress()
 
   // Run the sub-agent
@@ -434,7 +434,7 @@ export async function processSlashCommand(
       await getFsImplementation().stat(`/${commandName}`)
       isFilePath = true
     } catch {
-      // Not a file path — treat as command name
+      // Not a file path â€” treat as command name
     }
     if (looksLikeCommand(commandName) && !isFilePath) {
       logEvent('tengu_input_slash_invalid', {
@@ -761,12 +761,12 @@ async function getMessagesForSlashCommand(
             )
 
             // In fullscreen the command just showed as a centered modal
-            // pane — the transient notification is enough feedback. The
-            // "❯ /config" + "⎿ dismissed" transcript entries are
+            // pane â€” the transient notification is enough feedback. The
+            // "â¯ /config" + "âŽ¿ dismissed" transcript entries are
             // type:system subtype:local_command (user-visible but NOT sent
             // to the model), so skipping them doesn't affect model context.
             // Outside fullscreen keep them so scrollback shows what ran.
-            // Only skip "<Name> dismissed" modal-close notifications —
+            // Only skip "<Name> dismissed" modal-close notifications â€”
             // commands that early-exit before showing a modal (/ultraplan
             // usage, /rename, /proactive) use display:system for actual
             // output that must reach the transcript.
@@ -827,7 +827,7 @@ async function getMessagesForSlashCommand(
               }
               // Guard: if onDone fired during mod.call() (early-exit path
               // that calls onDone then returns JSX), skip setToolJSX. This
-              // chain is fire-and-forget — the outer Promise resolves when
+              // chain is fire-and-forget â€” the outer Promise resolves when
               // onDone is called, so executeUserInput may have already run
               // its setToolJSX({clearLocalJSX: true}) before we get here.
               // Setting isLocalJSXCommand after clear leaves it stuck true,
@@ -908,7 +908,7 @@ async function getMessagesForSlashCommand(
               ],
             }
             // Reset microcompact state since full compact replaces all
-            // messages — old tool IDs are no longer relevant. Budget state
+            // messages â€” old tool IDs are no longer relevant. Budget state
             // (on toolUseContext) needs no reset: stale entries are inert
             // (UUIDs never repeat, so they're never looked up).
             resetMicrocompactState()
@@ -921,7 +921,7 @@ async function getMessagesForSlashCommand(
             }
           }
 
-          // Text result — use system message so it doesn't render as a user bubble
+          // Text result â€” use system message so it doesn't render as a user bubble
           return {
             messages: [
               userMessage,
@@ -1124,13 +1124,13 @@ async function getMessagesForPromptSlashCommand(
   // skill content and allowedTools are useless. Instead, send a brief summary
   // telling the coordinator how to delegate this skill to a worker.
   //
-  // Workers run in-process and inherit CLAUDE_CODE_COORDINATOR_MODE from the
+  // Workers run in-process and inherit FANG_COORDINATOR_MODE from the
   // parent env, so we also check !context.agentId: agentId is only set for
   // subagents, letting workers fall through to getPromptForCommand and receive
   // the real skill content when they invoke the Skill tool.
   if (
     feature('COORDINATOR_MODE') &&
-    isEnvTruthy(process.env.CLAUDE_CODE_COORDINATOR_MODE) &&
+    isEnvTruthy(process.env.FANG_COORDINATOR_MODE) &&
     !context.agentId
   ) {
     const metadata = formatCommandLoadingMetadata(command, args)
@@ -1170,7 +1170,7 @@ async function getMessagesForPromptSlashCommand(
   const result = await command.getPromptForCommand(args, context)
 
   // Register skill hooks if defined. Under ["hooks"]-only (skills not locked),
-  // user skills still load and reach this point — block hook REGISTRATION here
+  // user skills still load and reach this point â€” block hook REGISTRATION here
   // where source is known. Mirrors the agent frontmatter gate in runAgent.ts.
   const hooksAllowedForThisSkill =
     !isRestrictedToPluginOnly('hooks') || isSourceAdminTrusted(command.source)
@@ -1216,7 +1216,7 @@ async function getMessagesForPromptSlashCommand(
 
   // Extract attachments from command arguments (@-mentions, MCP resources,
   // agent mentions in SKILL.md). skipSkillDiscovery prevents the SKILL.md
-  // content itself from triggering discovery — it's meta-content, not user
+  // content itself from triggering discovery â€” it's meta-content, not user
   // intent, and a large SKILL.md (e.g. 110KB) would fire chunked AKI queries
   // adding seconds of latency to every skill invocation.
   const attachmentMessages = await toArray(
