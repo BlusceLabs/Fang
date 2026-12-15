@@ -193,9 +193,9 @@ function ripGrepRaw(
         // 0 = matches found, 1 = no matches (both are success)
         callback(null, stdout, stderr)
       } else {
-        const error: ExecFileException = new Error(
+        const error = new Error(
           `ripgrep exited with code ${code}`,
-        )
+        ) as ExecFileException
         error.code = code ?? undefined
         error.signal = signal ?? undefined
         callback(error, stdout, stderr)
@@ -207,7 +207,11 @@ function ripGrepRaw(
       settled = true
       clearTimeout(timeoutId)
       clearTimeout(killTimeoutId)
-      const error: ExecFileException = err
+      // ExecFileException consumers expect the command that failed; spawn's
+      // ErrnoException only knows the path.
+      const error: ExecFileException = Object.assign(err, {
+        cmd: `${rgPath} ${fullArgs.join(' ')}`,
+      })
       callback(error, stdout, stderr)
     })
 

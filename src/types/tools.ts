@@ -16,7 +16,7 @@ export type ShellProgress = {
   /** Complete output captured so far. */
   fullOutput: string
   /** Seconds elapsed since the command started. */
-  elapsedTimeSeconds?: number
+  elapsedTimeSeconds: number
   /** Total number of output lines. */
   totalLines?: number
   /** Total number of output bytes. */
@@ -119,6 +119,13 @@ export type SdkWorkflowProgress = {
   [key: string]: unknown
 }
 
+/** Progress of a background indexing operation. */
+export type IndexingProgress = {
+  type: 'indexing'
+  /** Number of documents indexed so far. */
+  documents: number
+}
+
 /** Any tool progress payload. */
 export type ToolProgressData =
   | BashProgress
@@ -129,3 +136,4 @@ export type ToolProgressData =
   | WebSearchProgress
   | TaskOutputProgress
   | REPLToolProgress
+  | IndexingProgress

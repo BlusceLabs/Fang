@@ -27,7 +27,9 @@ export type NavigableOf<T extends NavigableType> = Extract<
 export type NavigableMessage = RenderableMessage
 
 // Tier-2 blocklist (tier-1 is height > 0) — things that render but aren't actionable.
-export function isNavigableMessage(msg: NavigableMessage): boolean {
+export function isNavigableMessage(
+  msg: NavigableMessage,
+): msg is Extract<RenderableMessage, { type: NavigableType }> {
   switch (msg.type) {
     case 'assistant': {
       const b = msg.message.content[0]
@@ -74,6 +76,8 @@ export function isNavigableMessage(msg: NavigableMessage): boolean {
         case 'hook_error_during_execution':
           return true
       }
+      return false
+    default:
       return false
   }
 }
@@ -370,7 +374,7 @@ export function copyTextOf(msg: NavigableMessage): string {
         .filter(Boolean)
         .join('\n\n')
     case 'system':
-      if ('content' in msg) return msg.content
+      if (msg.content !== undefined) return msg.content
       if ('error' in msg) return String(msg.error)
       return msg.subtype
     case 'attachment': {
@@ -383,6 +387,8 @@ export function copyTextOf(msg: NavigableMessage): string {
       }
       return `[${a.type}]`
     }
+    default:
+      return ''
   }
 }
 

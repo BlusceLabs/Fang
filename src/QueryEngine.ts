@@ -785,25 +785,32 @@ export class QueryEngine {
           this.mutableMessages.push(message)
           yield* normalizeMessage(message)
           break
-        case 'stream_event':
-          if (message.event.type === 'message_start') {
+        case 'stream_event': {
+          // Stream parts come from the AI SDK (or legacy Anthropic events);
+          // read the discriminant loosely so both shapes are handled.
+          const event = message.event as {
+            type: string
+            message?: { usage?: unknown }
+            usage?: unknown
+            delta?: { stop_reason?: string | null }
+            finishReason?: string
+            totalUsage?: {
+              inputTokens?: number
+              outputTokens?: number
+              cachedInputTokens?: number
+            }
+          }
+          if (event.type === 'message_start') {
             // Reset current message usage for new message
             currentMessageUsage = EMPTY_USAGE
             currentMessageUsage = updateUsage(
               currentMessageUsage,
-              message.event.message.usage,
+              event.message?.usage as never,
             )
           }
-          if (message.event.type === 'finish') {
+          if (event.type === 'finish') {
             // AI SDK finish part: usage + stop reason arrive together.
-            const finish = message.event as {
-              totalUsage?: {
-                inputTokens?: number
-                outputTokens?: number
-                cachedInputTokens?: number
-              }
-              finishReason?: string
-            }
+            const finish = event
             currentMessageUsage = {
               ...EMPTY_USAGE,
               input_tokens: finish.totalUsage?.inputTokens ?? 0,
@@ -822,20 +829,20 @@ export class QueryEngine {
               currentMessageUsage,
             )
           }
-          if (message.event.type === 'message_delta') {
+          if (event.type === 'message_delta') {
             currentMessageUsage = updateUsage(
               currentMessageUsage,
-              message.event.usage,
+              message.event as never,
             )
             // Capture stop_reason from message_delta. The assistant message
             // is yielded at content_block_stop with stop_reason=null; the
             // real value only arrives here (see claude.ts message_delta
             // handler). Without this, result.stop_reason is always null.
-            if (message.event.delta.stop_reason != null) {
-              lastStopReason = message.event.delta.stop_reason
+            if (event.delta?.stop_reason != null) {
+              lastStopReason = event.delta.stop_reason
             }
           }
-          if (message.event.type === 'message_stop') {
+          if (event.type === 'message_stop') {
             // Accumulate current message usage into total
             this.totalUsage = accumulateUsage(
               this.totalUsage,
@@ -846,7 +853,7 @@ export class QueryEngine {
           if (includePartialMessages) {
             yield {
               type: 'stream_event' as const,
-              event: message.event,
+              event: message.event as never,
               session_id: getSessionId(),
               parent_tool_use_id: null,
               uuid: randomUUID(),
@@ -854,6 +861,7 @@ export class QueryEngine {
           }
 
           break
+        }
         case 'attachment':
           this.mutableMessages.push(message)
           // Record inline (same reason as progress above).

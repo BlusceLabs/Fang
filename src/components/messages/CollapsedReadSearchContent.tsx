@@ -312,7 +312,7 @@ export function CollapsedReadSearchContent({
       }
       if (elapsed === undefined || data.elapsedTimeSeconds > elapsed) {
         elapsed = data.elapsedTimeSeconds
-        lines = data.totalLines
+        lines = data.totalLines ?? 0
       }
     }
     if (elapsed !== undefined && elapsed >= 2) {

@@ -1074,7 +1074,9 @@ function runHeadlessStreaming(
         subtype: 'status',
         status: null,
         permissionMode:
-          newMode === 'auto' || newMode === 'bubble' ? 'default' : newMode,
+          (newMode as string) === 'auto'
+            ? 'default'
+            : (newMode as Exclude<InternalPermissionMode, 'auto' | 'bubble'>),
         uuid: randomUUID(),
         session_id: getSessionId(),
       })
@@ -4069,11 +4071,11 @@ function runHeadlessStreaming(
         const sessionId = getSessionId() as UUID
         const existsInSession = await doesMessageExistInSession(
           sessionId,
-          message.uuid,
+          message.uuid as UUID,
         )
 
         // Check both historical duplicates (from file) and runtime duplicates (this session)
-        if (existsInSession || receivedMessageUuids.has(message.uuid)) {
+        if (existsInSession || receivedMessageUuids.has(message.uuid as UUID)) {
           logForDebugging(`Skipping duplicate user message: ${message.uuid}`)
           // Send acknowledgment for duplicate message if replay mode is enabled
           if (options.replayUserMessages) {
@@ -4101,15 +4103,19 @@ function runHeadlessStreaming(
         }
 
         // Track this UUID to prevent runtime duplicates
-        trackReceivedMessageUuid(message.uuid)
+        trackReceivedMessageUuid(message.uuid as UUID)
       }
 
       enqueue({
         mode: 'prompt' as const,
         // file_attachments rides the protobuf catchall from the web composer.
         // Same-ref no-op when absent (no 'file_attachments' key).
-        value: await resolveAndPrepend(message, message.message.content),
-        uuid: message.uuid,
+        value: await resolveAndPrepend(
+          message,
+          (message.message as { content: Parameters<typeof resolveAndPrepend>[1] })
+            .content,
+        ),
+        uuid: message.uuid as UUID,
         priority: message.priority,
       })
       // Increment prompt count for attribution tracking and save snapshot

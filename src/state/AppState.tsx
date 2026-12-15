@@ -34,7 +34,7 @@ type Props = {
   }) => void;
 };
 const HasAppStateContext = React.createContext<boolean>(false);
-export function AppStateProvider(t0) {
+export function AppStateProvider(t0: Props) {
   const $ = _c(13);
   const {
     children,
@@ -71,7 +71,7 @@ export function AppStateProvider(t0) {
   } else {
     t2 = $[4];
   }
-  let t3;
+  let t3: React.DependencyList;
   if ($[5] === Symbol.for("react.memo_cache_sentinel")) {
     t3 = [];
     $[5] = t3;
@@ -81,7 +81,7 @@ export function AppStateProvider(t0) {
   useEffect(t2, t3);
   let t4;
   if ($[6] !== store.setState) {
-    t4 = source => applySettingsChange(source, store.setState);
+    t4 = (source: SettingSource) => applySettingsChange(source, store.setState);
     $[6] = store.setState;
     $[7] = t4;
   } else {
@@ -108,7 +108,7 @@ export function AppStateProvider(t0) {
   }
   return t6;
 }
-function _temp(prev) {
+function _temp(prev: AppState): AppState {
   return {
     ...prev,
     toolPermissionContext: createDisabledBypassPermissionsContext(prev.toolPermissionContext)

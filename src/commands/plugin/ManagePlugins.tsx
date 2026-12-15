@@ -2548,7 +2548,7 @@ export function ManagePlugins({
         client,
         scope,
         transport: 'claudeai-proxy',
-        isAuthenticated: undefined,
+        isAuthenticated: false,
         config: client.config as McpClaudeAIProxyServerConfig,
       }
       return (
@@ -2612,7 +2612,7 @@ export function ManagePlugins({
         client,
         scope,
         transport: 'claudeai-proxy',
-        isAuthenticated: undefined,
+        isAuthenticated: false,
         config: client.config as McpClaudeAIProxyServerConfig,
       }
     }
@@ -2672,7 +2672,7 @@ export function ManagePlugins({
         client,
         scope,
         transport: 'claudeai-proxy',
-        isAuthenticated: undefined,
+        isAuthenticated: false,
         config: client.config as McpClaudeAIProxyServerConfig,
       }
     }

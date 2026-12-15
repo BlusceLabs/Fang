@@ -1,11 +1,13 @@
 import { type ChildProcess, spawn } from 'child_process'
 import {
   createMessageConnection,
+  type GenericRequestHandler,
+  type HandlerResult,
   type MessageConnection,
   StreamMessageReader,
   StreamMessageWriter,
   Trace,
-} from 'vscode-jsonrpc/node.js'
+} from 'vscode-jsonrpc/node'
 import type {
   InitializeParams,
   InitializeResult,
@@ -35,7 +37,7 @@ export type LSPClient = {
   onNotification: (method: string, handler: (params: unknown) => void) => void
   onRequest: <TParams, TResult>(
     method: string,
-    handler: (params: TParams) => TResult | Promise<TResult>,
+    handler: (params: TParams) => HandlerResult<TResult, unknown>,
   ) => void
   stop: () => Promise<void>
 }
@@ -67,7 +69,7 @@ export function createLSPClient(
   }> = []
   const pendingRequestHandlers: Array<{
     method: string
-    handler: (params: unknown) => unknown | Promise<unknown>
+    handler: GenericRequestHandler<unknown, unknown>
   }> = []
 
   function checkStartFailed(): void {
@@ -351,13 +353,13 @@ export function createLSPClient(
 
     onRequest<TParams, TResult>(
       method: string,
-      handler: (params: TParams) => TResult | Promise<TResult>,
+      handler: (params: TParams) => HandlerResult<TResult, unknown>,
     ): void {
       if (!connection) {
         // Queue handler for application when connection is ready (lazy initialization)
         pendingRequestHandlers.push({
           method,
-          handler: handler as (params: unknown) => unknown | Promise<unknown>,
+          handler,
         })
         logForDebugging(
           `Queued request handler for ${serverName}.${method} (connection not ready)`,

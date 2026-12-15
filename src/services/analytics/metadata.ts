@@ -847,10 +847,10 @@ export function to1PEventFormat(
     env.coworker_type = envContext.coworkerType
   }
   if (envContext.claudeCodeContainerId) {
-    env.FANG_container_id = envContext.claudeCodeContainerId
+    env.claude_code_container_id = envContext.claudeCodeContainerId
   }
   if (envContext.claudeCodeRemoteSessionId) {
-    env.FANG_remote_session_id = envContext.claudeCodeRemoteSessionId
+    env.claude_code_remote_session_id = envContext.claudeCodeRemoteSessionId
   }
   if (envContext.tags) {
     env.tags = envContext.tags

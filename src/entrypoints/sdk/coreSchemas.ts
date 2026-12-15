@@ -7,6 +7,14 @@
  * @see scripts/generate-sdk-types.ts for type generation
  */
 
+import type {
+  BetaMessage,
+  BetaRawMessageStreamEvent,
+  BetaUsage,
+} from '@anthropic-ai/sdk/resources/beta/messages/messages.mjs'
+import type { MessageParam } from '@anthropic-ai/sdk/resources/messages.mjs'
+import type { TextStreamPart, ToolSet } from 'ai'
+import type { UUID } from 'crypto'
 import { z } from 'zod/v4'
 import { lazySchema } from '../../utils/lazySchema.js'
 
@@ -1230,24 +1238,31 @@ export const RewindFilesResultSchema = lazySchema(() =>
 // External Type Placeholders
 // ============================================================================
 //
-// These schemas use z.unknown() as placeholders for external types.
-// The generation script uses TypeOverrideMap to output the correct TS type references.
-// This allows us to define SDK message types in Zod while maintaining proper typing.
+// These schemas stand in for external types (they pass anything through at
+// runtime) and are typed with the real TS type so z.infer produces it.
 
 /** Placeholder for APIUserMessage from @anthropic-ai/sdk */
-export const APIUserMessagePlaceholder = lazySchema(() => z.unknown())
+export const APIUserMessagePlaceholder = lazySchema(() =>
+  z.custom<MessageParam>(),
+)
 
 /** Placeholder for APIAssistantMessage from @anthropic-ai/sdk */
-export const APIAssistantMessagePlaceholder = lazySchema(() => z.unknown())
+export const APIAssistantMessagePlaceholder = lazySchema(() =>
+  z.custom<BetaMessage>(),
+)
 
 /** Placeholder for RawMessageStreamEvent from @anthropic-ai/sdk */
-export const RawMessageStreamEventPlaceholder = lazySchema(() => z.unknown())
+export const RawMessageStreamEventPlaceholder = lazySchema(() =>
+  z.custom<BetaRawMessageStreamEvent | TextStreamPart<ToolSet>>(),
+)
 
 /** Placeholder for UUID from crypto */
-export const UUIDPlaceholder = lazySchema(() => z.string())
+export const UUIDPlaceholder = lazySchema(() => z.custom<UUID>())
 
 /** Placeholder for NonNullableUsage (mapped type over Usage) */
-export const NonNullableUsagePlaceholder = lazySchema(() => z.unknown())
+export const NonNullableUsagePlaceholder = lazySchema(() =>
+  z.custom<BetaUsage>(),
+)
 
 // ============================================================================
 // SDK Message Types

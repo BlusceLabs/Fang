@@ -28,13 +28,15 @@ function toToolSet(tools: readonly NativeTool[]): ToolSet | undefined {
   if (tools.length === 0) return undefined
   const set: ToolSet = {}
   for (const def of tools) {
+    // The AI SDK requires an input schema; default to an open object schema.
+    const inputSchema = def.inputJSONSchema
+      ? jsonSchema(def.inputJSONSchema)
+      : def.inputSchema
+        ? (def.inputSchema as never)
+        : jsonSchema({ type: 'object', properties: {} })
     set[def.name] = tool({
       description: def.description,
-      ...(def.inputJSONSchema
-        ? { inputSchema: jsonSchema(def.inputJSONSchema) }
-        : def.inputSchema
-          ? { inputSchema: def.inputSchema as never }
-          : {}),
+      inputSchema,
     })
   }
   return set
@@ -181,7 +183,10 @@ export async function* streamAssistant(
         const total = part.totalUsage
         usage.input_tokens = total?.inputTokens ?? 0
         usage.output_tokens = total?.outputTokens ?? 0
-        usage.cache_read_input_tokens = total?.cachedInputTokens ?? 0
+        // Cached-input reporting varies by AI SDK version; read it loosely.
+        usage.cache_read_input_tokens =
+          (total as { cachedInputTokens?: number } | undefined)
+            ?.cachedInputTokens ?? 0
         stopReason =
           part.finishReason === 'tool-calls'
             ? 'tool_use'

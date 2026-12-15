@@ -43,21 +43,22 @@ export function isProgressReportingAvailable(): boolean {
     return true
   }
 
-  const version = coerce(process.env.TERM_PROGRAM_VERSION)
+  const version = coerce(process.env.TERM_PROGRAM_VERSION ?? '')
   if (!version) {
     return false
   }
+  const rawVersion = version.version ?? String(version)
 
   // Ghostty 1.2.0+ supports OSC 9;4 for progress
   // https://ghostty.org/docs/install/release-notes/1-2-0
   if (process.env.TERM_PROGRAM === 'ghostty') {
-    return gte(version.version, '1.2.0')
+    return gte(rawVersion, '1.2.0')
   }
 
   // iTerm2 3.6.6+ supports OSC 9;4 for progress
   // https://iterm2.com/downloads.html
   if (process.env.TERM_PROGRAM === 'iTerm.app') {
-    return gte(version.version, '3.6.6')
+    return gte(rawVersion, '3.6.6')
   }
 
   return false

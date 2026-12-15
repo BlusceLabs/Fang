@@ -6,7 +6,7 @@
  * Proactive auto-compact runs before the request; this is the after-the-fact
  * path. Both are single-shot per turn (callers track `hasAttempted`).
  */
-import type { AssistantMessage, Message } from '../../types/message.js'
+import type { Message, StreamEvent } from '../../types/message.js'
 import { logForDebugging } from '../../utils/debug.js'
 import type { CacheSafeParams } from '../../utils/forkedAgent.js'
 import { getFeatureValue_CACHED_MAY_BE_STALE } from '../analytics/growthbook.js'
@@ -49,18 +49,18 @@ export function isReactiveOnlyMode(): boolean {
   )
 }
 
-/** Whether this assistant message is a withheld prompt-too-long error. */
+/** Whether this streamed item is a withheld prompt-too-long error. */
 export function isWithheldPromptTooLong(
-  message: AssistantMessage,
+  message: Message | StreamEvent | undefined,
 ): boolean {
-  return isPromptTooLongMessage(message)
+  return message?.type === 'assistant' && isPromptTooLongMessage(message)
 }
 
-/** Whether this assistant message is a withheld media-size error. */
+/** Whether this streamed item is a withheld media-size error. */
 export function isWithheldMediaSizeError(
-  message: AssistantMessage | undefined,
+  message: Message | StreamEvent | undefined,
 ): boolean {
-  return message !== undefined && isMediaSizeErrorMessage(message)
+  return message?.type === 'assistant' && isMediaSizeErrorMessage(message)
 }
 
 /**

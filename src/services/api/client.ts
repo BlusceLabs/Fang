@@ -1,4 +1,5 @@
 import Anthropic, { type ClientOptions } from '@anthropic-ai/sdk'
+import type { ClientOptions as BedrockClientOptions } from '@anthropic-ai/bedrock-sdk/client'
 import { randomUUID } from 'crypto'
 import type { GoogleAuth } from 'google-auth-library'
 import {
@@ -159,7 +160,7 @@ export async function getAnthropicClient({
         ? process.env.ANTHROPIC_SMALL_FAST_MODEL_AWS_REGION
         : getAWSRegion()
 
-    const bedrockArgs: ConstructorParameters<typeof AnthropicBedrock>[0] = {
+    const bedrockArgs: BedrockClientOptions & { awsRegion?: string } = {
       ...ARGS,
       awsRegion,
       ...(isEnvTruthy(process.env.FANG_SKIP_BEDROCK_AUTH) && {
@@ -167,6 +168,15 @@ export async function getAnthropicClient({
       }),
       ...(isDebugToStdErr() && { logger: createStderrLogger() }),
     }
+
+    // Static credentials resolved below, if any.
+    let awsCredentials:
+      | {
+          awsAccessKey: string
+          awsSecretKey: string
+          awsSessionToken?: string
+        }
+      | undefined
 
     // Add API key authentication if available
     if (process.env.AWS_BEARER_TOKEN_BEDROCK) {
@@ -180,13 +190,27 @@ export async function getAnthropicClient({
       // Refresh auth and get credentials with cache clearing
       const cachedCredentials = await refreshAndGetAwsCredentials()
       if (cachedCredentials) {
-        bedrockArgs.awsAccessKey = cachedCredentials.accessKeyId
-        bedrockArgs.awsSecretKey = cachedCredentials.secretAccessKey
-        bedrockArgs.awsSessionToken = cachedCredentials.sessionToken
+        awsCredentials = {
+          awsAccessKey: cachedCredentials.accessKeyId,
+          awsSecretKey: cachedCredentials.secretAccessKey,
+          awsSessionToken: cachedCredentials.sessionToken,
+        }
       }
     }
     // we have always been lying about the return type - this doesn't support batching or models
-    return new AnthropicBedrock(bedrockArgs) as unknown as Anthropic
+    if (awsCredentials) {
+      return new AnthropicBedrock({
+        ...bedrockArgs,
+        ...awsCredentials,
+      }) as unknown as Anthropic
+    }
+    // No static credentials: fall back to the AWS provider chain.
+    return new AnthropicBedrock({
+      ...bedrockArgs,
+      awsAccessKey: null,
+      awsSecretKey: null,
+      awsSessionToken: null,
+    }) as unknown as Anthropic
   }
   if (isEnvTruthy(process.env.FANG_USE_FOUNDRY)) {
     const { AnthropicFoundry } = await import('@anthropic-ai/foundry-sdk')

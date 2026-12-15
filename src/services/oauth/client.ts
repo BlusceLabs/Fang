@@ -498,7 +498,7 @@ export async function populateOAuthAccountInfoIfNeeded(): Promise<boolean> {
       }
       storeOAuthAccountInfo({
         accountUuid: profile.account.uuid,
-        emailAddress: profile.account.email,
+        emailAddress: profile.account.email ?? '',
         organizationUuid: profile.organization.uuid,
         displayName: profile.account.display_name || undefined,
         hasExtraUsageEnabled:

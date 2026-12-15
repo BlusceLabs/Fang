@@ -89,14 +89,20 @@ export async function uploadUserSettingsInBackground(): Promise<void> {
       (value, key) => remoteEntries[key] !== value,
     )
 
-    const entryCount = Object.keys(changedEntries).length
+    // pickBy keeps the key set sparse; drop the keys it filtered out.
+    const entriesToUpload: Record<string, string> = {}
+    for (const [key, value] of Object.entries(changedEntries)) {
+      if (value !== undefined) entriesToUpload[key] = value
+    }
+
+    const entryCount = Object.keys(entriesToUpload).length
     if (entryCount === 0) {
       logForDiagnosticsNoPII('info', 'settings_sync_upload_no_changes')
       logEvent('tengu_settings_sync_upload_skipped', {})
       return
     }
 
-    const uploadResult = await uploadUserSettings(changedEntries)
+    const uploadResult = await uploadUserSettings(entriesToUpload)
     if (uploadResult.success) {
       logForDiagnosticsNoPII('info', 'settings_sync_upload_success')
       logEvent('tengu_settings_sync_upload_success', { entryCount })

@@ -102,7 +102,7 @@ export interface CuPermissionRequest {
 
 export interface CuPermissionDenied {
   bundleId: string
-  displayName: string
+  displayName?: string
   reason: 'user_denied' | 'not_installed'
 }
 

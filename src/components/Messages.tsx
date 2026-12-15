@@ -1154,5 +1154,8 @@ export function shouldRenderStatically(
       // (In transcript mode, we already returned true at the top of this function)
       return false
     }
+    case 'progress':
+      // Progress payloads change every tick and render no inline content.
+      return false
   }
 }

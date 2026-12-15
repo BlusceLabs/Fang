@@ -38,6 +38,10 @@ import uniqBy from 'lodash-es/uniqBy.js'
 import React from 'react'
 import { getOauthConfig } from './constants/oauth.js'
 import { getRemoteSessionUrl } from './constants/product.js'
+import {
+  isPermissionMode,
+  type InternalPermissionMode,
+} from './types/permissions.js'
 import { getSystemContext, getUserContext } from './context.js'
 import { init, initializeTelemetryAfterTrust } from './entrypoints/init.js'
 import { addToHistory } from './history.js'
@@ -852,7 +856,7 @@ const _pendingAssistantChat: PendingAssistantChat | undefined = feature(
 type PendingSSH = {
   host: string | undefined
   cwd: string | undefined
-  permissionMode: string | undefined
+  permissionMode: InternalPermissionMode | undefined
   dangerouslySkipPermissions: boolean
   /** --local: spawn the child CLI directly, skip ssh/probe/deploy. e2e test mode. */
   local: boolean
@@ -1026,14 +1030,18 @@ export async function main() {
         rawCliArgs[pmIdx + 1] &&
         !rawCliArgs[pmIdx + 1]!.startsWith('-')
       ) {
-        _pendingSSH.permissionMode = rawCliArgs[pmIdx + 1]
+        const mode = rawCliArgs[pmIdx + 1]!
+        if (isPermissionMode(mode)) _pendingSSH.permissionMode = mode
         rawCliArgs.splice(pmIdx, 2)
       }
       const pmEqIdx = rawCliArgs.findIndex(a =>
         a.startsWith('--permission-mode='),
       )
       if (pmEqIdx !== -1) {
-        _pendingSSH.permissionMode = rawCliArgs[pmEqIdx]!.split('=')[1]
+        const mode = rawCliArgs[pmEqIdx]!.split('=')[1]
+        if (mode !== undefined && isPermissionMode(mode)) {
+          _pendingSSH.permissionMode = mode
+        }
         rawCliArgs.splice(pmEqIdx, 1)
       }
       // Forward session-resume + model flags to the remote CLI's initial spawn.
@@ -4890,10 +4898,9 @@ async function run(): Promise<CommanderCommand> {
               try {
                 const resumeStart = performance.now()
                 const logOption = await loadCcshare(ccshareId)
-                const result = await loadConversationForResume(
-                  logOption,
-                  undefined,
-                )
+                const result = logOption
+                  ? await loadConversationForResume(logOption, undefined)
+                  : null
                 if (result) {
                   processedResume = await processResumedConversation(
                     result,

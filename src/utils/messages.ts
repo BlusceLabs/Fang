@@ -373,6 +373,8 @@ function baseCreateAssistantMessage({
     inference_geo: null,
     iterations: null,
     speed: null,
+    fallback_credit: null,
+    output_tokens_details: null,
   },
 }: {
   content: BetaContentBlock[]
@@ -398,6 +400,8 @@ function baseCreateAssistantMessage({
       usage,
       content,
       context_management: null,
+      diagnostics: null,
+      stop_details: null,
     },
     requestId: undefined,
     apiError,
@@ -474,10 +478,10 @@ export function createUserMessage({
   origin,
 }: {
   content: string | ContentBlockParam[]
-  isMeta?: true
-  isVisibleInTranscriptOnly?: true
-  isVirtual?: true
-  isCompactSummary?: true
+  isMeta?: boolean
+  isVisibleInTranscriptOnly?: boolean
+  isVirtual?: boolean
+  isCompactSummary?: boolean
   toolUseResult?: unknown // Matches tool's `Output` type
   /** MCP protocol metadata to pass through to SDK consumers (never sent to model) */
   mcpMeta?: {

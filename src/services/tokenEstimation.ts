@@ -67,6 +67,11 @@ function stripToolSearchFieldsFromMessages(
   messages: Anthropic.Beta.Messages.BetaMessageParam[],
 ): Anthropic.Beta.Messages.BetaMessageParam[] {
   return messages.map(message => {
+    // System messages have a narrower content union; the blocks stripped here
+    // (tool_use / tool_result) never appear in them.
+    if (message.role === 'system') {
+      return message
+    }
     if (!Array.isArray(message.content)) {
       return message
     }
@@ -350,8 +355,7 @@ export function roughTokenCountEstimationForMessage(message: {
     return roughTokenCountEstimationForContent(
       message.message?.content as
         | string
-        | Array<Anthropic.ContentBlock>
-        | Array<Anthropic.ContentBlockParam>
+        | EstimableContentBlock[]
         | undefined,
     )
   }
@@ -360,7 +364,9 @@ export function roughTokenCountEstimationForMessage(message: {
     const userMessages = normalizeAttachmentForAPI(message.attachment)
     let total = 0
     for (const userMsg of userMessages) {
-      total += roughTokenCountEstimationForContent(userMsg.message.content)
+      total += roughTokenCountEstimationForContent(
+        userMsg.message.content as string | EstimableContentBlock[],
+      )
     }
     return total
   }
@@ -368,12 +374,23 @@ export function roughTokenCountEstimationForMessage(message: {
   return 0
 }
 
+/**
+ * Structural shape of the content blocks the token estimator reads. Both the
+ * beta and non-beta SDK block unions (and their nested tool_result content)
+ * are assignable to it, without pinning the estimator to one SDK version.
+ */
+type EstimableContentBlock = {
+  type: string
+  text?: string
+  content?: unknown
+  name?: string
+  input?: unknown
+  thinking?: string
+  data?: string
+}
+
 function roughTokenCountEstimationForContent(
-  content:
-    | string
-    | Array<Anthropic.ContentBlock>
-    | Array<Anthropic.ContentBlockParam>
-    | undefined,
+  content: string | EstimableContentBlock[] | undefined,
 ): number {
   if (!content) {
     return 0
@@ -389,13 +406,13 @@ function roughTokenCountEstimationForContent(
 }
 
 function roughTokenCountEstimationForBlock(
-  block: string | Anthropic.ContentBlock | Anthropic.ContentBlockParam,
+  block: string | EstimableContentBlock,
 ): number {
   if (typeof block === 'string') {
     return roughTokenCountEstimation(block)
   }
   if (block.type === 'text') {
-    return roughTokenCountEstimation(block.text)
+    return roughTokenCountEstimation(block.text ?? '')
   }
   if (block.type === 'image' || block.type === 'document') {
     // https://platform.claude.com/docs/en/build-with-claude/vision#calculate-image-costs
@@ -411,21 +428,27 @@ function roughTokenCountEstimationForBlock(
     return 2000
   }
   if (block.type === 'tool_result') {
-    return roughTokenCountEstimationForContent(block.content)
+    const content = block.content
+    if (typeof content === 'string' || Array.isArray(content)) {
+      return roughTokenCountEstimationForContent(content)
+    }
+    return content === undefined
+      ? 0
+      : roughTokenCountEstimation(jsonStringify(content))
   }
   if (block.type === 'tool_use') {
     // input is the JSON the model generated â€” arbitrarily large (bash
     // commands, Edit diffs, file contents).  Stringify once for the
     // char count; the API re-serializes anyway so this is what it sees.
     return roughTokenCountEstimation(
-      block.name + jsonStringify(block.input ?? {}),
+      (block.name ?? '') + jsonStringify(block.input ?? {}),
     )
   }
   if (block.type === 'thinking') {
-    return roughTokenCountEstimation(block.thinking)
+    return roughTokenCountEstimation(block.thinking ?? '')
   }
   if (block.type === 'redacted_thinking') {
-    return roughTokenCountEstimation(block.data)
+    return roughTokenCountEstimation(block.data ?? '')
   }
   // server_tool_use, web_search_tool_result, mcp_tool_use, etc. â€”
   // text-like payloads (tool inputs, search results, no base64).

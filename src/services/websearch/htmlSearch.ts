@@ -95,10 +95,19 @@ async function fetchSearchHtml(
 const CHALLENGE_PATTERN =
   /captcha|anomaly|unusual traffic|challenge-platform|verify(?:ing)? you are (?:a )?human|access denied|request has been flagged/i
 
+// Engines like Google answer scripted requests with a JavaScript-only shell
+// (`/httpservice/retry/enablejs`) instead of results.
+const JS_REQUIRED_PATTERN = /enablejs|httpservice\/retry/i
+
 function challengeError(name: string, html: string): Error | undefined {
+  const hint =
+    'Set FANG_WEBSEARCH_PROVIDER to another engine, or configure an API provider such as TAVILY_API_KEY.'
+  if (JS_REQUIRED_PATTERN.test(html)) {
+    return new Error(`${name} blocked the search (JavaScript required). ${hint}`)
+  }
   if (!CHALLENGE_PATTERN.test(html)) return undefined
   return new Error(
-    `${name} blocked the search with a captcha or rate limit. Set FANG_WEBSEARCH_PROVIDER to another engine, or configure an API provider such as TAVILY_API_KEY.`,
+    `${name} blocked the search with a captcha or rate limit. ${hint}`,
   )
 }
 

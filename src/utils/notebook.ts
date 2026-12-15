@@ -31,9 +31,14 @@ function isLargeOutputs(
   return false
 }
 
-function processOutputText(text: string | string[] | undefined): string {
+function processOutputText(text: unknown): string {
   if (!text) return ''
-  const rawText = Array.isArray(text) ? text.join('') : text
+  const rawText = Array.isArray(text)
+    ? text.filter((part): part is string => typeof part === 'string').join('')
+    : typeof text === 'string'
+      ? text
+      : ''
+  if (!rawText) return ''
   const { truncatedContent } = formatOutput(rawText)
   return truncatedContent
 }

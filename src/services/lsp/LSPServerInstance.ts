@@ -1,5 +1,6 @@
 import * as path from 'path'
 import { pathToFileURL } from 'url'
+import type { HandlerResult } from 'vscode-jsonrpc'
 import type { InitializeParams } from 'vscode-languageserver-protocol'
 import { getCwd } from '../../utils/cwd.js'
 import { logForDebugging } from '../../utils/debug.js'
@@ -60,7 +61,7 @@ export type LSPServerInstance = {
   /** Register a handler for LSP requests from the server */
   onRequest<TParams, TResult>(
     method: string,
-    handler: (params: TParams) => TResult | Promise<TResult>,
+    handler: (params: TParams) => HandlerResult<TResult, unknown>,
   ): void
 }
 
@@ -460,7 +461,7 @@ export function createLSPServerInstance(
    */
   function onRequest<TParams, TResult>(
     method: string,
-    handler: (params: TParams) => TResult | Promise<TResult>,
+    handler: (params: TParams) => HandlerResult<TResult, unknown>,
   ): void {
     client.onRequest(method, handler)
   }

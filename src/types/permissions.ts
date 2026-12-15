@@ -37,6 +37,11 @@ export const INTERNAL_PERMISSION_MODES = [
 
 export const PERMISSION_MODES = INTERNAL_PERMISSION_MODES
 
+/** Type guard for a user-addressable permission mode string. */
+export function isPermissionMode(value: string): value is PermissionMode {
+  return (PERMISSION_MODES as readonly string[]).includes(value)
+}
+
 // ============================================================================
 // Permission Behaviors
 // ============================================================================

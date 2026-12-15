@@ -2,6 +2,7 @@
  * Core message types exchanged between the query loop, the UI and the SDK.
  */
 import type { APIError } from '@anthropic-ai/sdk'
+import type { TextStreamPart, ToolSet } from 'ai'
 import type {
   BetaContentBlock,
   BetaMessage,
@@ -13,6 +14,7 @@ import type {
   ContentBlockParam,
 } from '@anthropic-ai/sdk/resources/messages.mjs'
 import type { UUID } from 'crypto'
+import type { SDKAssistantMessageError } from '../entrypoints/sdk/coreTypes.js'
 import type {
   BranchAction,
   CommitKind,
@@ -73,18 +75,7 @@ export type UserMessage = {
 /** An assistant message from the model (possibly a synthetic error message). */
 export type AssistantMessage = {
   type: 'assistant'
-  message: {
-    id: string
-    role: 'assistant'
-    model: string
-    content: BetaContentBlock[]
-    stop_reason: BetaMessage['stop_reason']
-    stop_sequence: string | null
-    type: 'message'
-    usage: BetaUsage
-    container?: unknown
-    context_management?: unknown
-  }
+  message: BetaMessage
   uuid: UUID
   timestamp: string
   requestId: string | undefined
@@ -94,7 +85,7 @@ export type AssistantMessage = {
   isApiErrorMessage?: boolean
   /** Machine-readable API error kind, e.g. 'max_output_tokens'. */
   apiError?: string
-  error?: string
+  error?: SDKAssistantMessageError
   errorDetails?: string
   advisorModel?: string
   /** Internal research metadata attached to streamed messages. */
@@ -275,6 +266,8 @@ export type SystemMemorySavedMessage = SystemMessageBase & {
   writtenPaths: string[]
   /** Verb shown in the summary, e.g. 'Saved' or 'Updated'. */
   verb?: string
+  /** Team memory files written (team memory feature). */
+  teamCount?: number
 }
 
 /** Notification that background agents were stopped by the user. */
@@ -345,9 +338,7 @@ export type SystemMessage =
 // ---------------------------------------------------------------------------
 
 /** AI-SDK style stream parts forwarded by the AI provider layer. */
-export type AiStreamPart =
-  | { type: 'text-start'; id?: string }
-  | { type: 'text-delta'; id?: string; text: string }
+export type AiStreamPart = TextStreamPart<ToolSet>
 
 /** Raw streaming event forwarded from the API. */
 export type StreamEvent = {

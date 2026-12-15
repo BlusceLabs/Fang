@@ -8,6 +8,7 @@ import type { RemoteMessageContent } from '../utils/teleport/api.js'
 
 /** Permission request forwarded from the remote session. */
 export type SSHPermissionRequest = {
+  subtype: 'can_use_tool'
   tool_name: string
   tool_use_id: string
   input: Record<string, unknown>

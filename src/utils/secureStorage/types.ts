@@ -52,6 +52,10 @@ export type SecureStorageData = {
   claudeAiOauth?: ClaudeAiOAuthData
   /** Per-provider API keys saved by `/connect`, keyed by models.dev provider id. */
   fangApiKeys?: Record<string, string>
+  /** Cached XAA IdP id_tokens, keyed by normalized IdP issuer. */
+  mcpXaaIdp?: Record<string, { idToken: string; expiresAt: number }>
+  /** XAA IdP client secrets, keyed by normalized IdP issuer. */
+  mcpXaaIdpConfig?: Record<string, { clientSecret: string }>
   [key: string]: unknown
 }
 

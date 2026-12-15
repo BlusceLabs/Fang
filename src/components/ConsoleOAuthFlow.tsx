@@ -370,7 +370,7 @@ type OAuthStatusMessageProps = {
   setShowXaiAuth: (value: boolean) => void;
   onDone(): void;
 };
-function OAuthStatusMessage(t0) {
+function OAuthStatusMessage(t0: OAuthStatusMessageProps) {
   const $ = _c(51);
   const {
     oauthStatus,

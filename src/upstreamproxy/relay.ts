@@ -33,18 +33,20 @@ let nodeWSCtor: WSCtor | undefined
 
 // Intersection of the surface openTunnel touches. Both undici's
 // globalThis.WebSocket and the ws package satisfy this via property-style
-// onX handlers.
+// onX handlers. `send` is re-declared so Uint8Array (not just
+// ArrayBufferView<ArrayBuffer>) is accepted.
 type WebSocketLike = Pick<
   WebSocket,
   | 'onopen'
   | 'onmessage'
   | 'onerror'
   | 'onclose'
-  | 'send'
   | 'close'
   | 'readyState'
   | 'binaryType'
->
+> & {
+  send(data: string | ArrayBufferLike | ArrayBufferView | Blob): void
+}
 
 // Envoy per-request buffer cap. Week-1 Datadog payloads won't hit this, but
 // design for it so git-push doesn't need a relay rewrite.
@@ -263,7 +265,7 @@ export async function startNodeRelay(
       end: () => sock.end(),
     }
     sock.on('data', data =>
-      handleData(adapter, st, data, wsUrl, authHeader, wsAuthHeader),
+      handleData(adapter, st, Buffer.from(data), wsUrl, authHeader, wsAuthHeader),
     )
     sock.on('close', () => cleanupConn(states.get(sock)))
     sock.on('error', err => {

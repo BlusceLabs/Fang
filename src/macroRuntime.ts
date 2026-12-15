@@ -22,10 +22,10 @@ const fallback: Macro = {
     'report the issue at https://github.com/anthropics/claude-code/issues',
 }
 
-const existing = (globalThis as { MACRO?: Partial<Macro> }).MACRO
-;(globalThis as { MACRO?: Macro }).MACRO = {
+const existing = (globalThis as unknown as { MACRO?: Partial<Macro> }).MACRO
+;(globalThis as unknown as { MACRO?: Macro }).MACRO = {
   ...fallback,
   ...existing,
 }
 
-export const MACRO = (globalThis as { MACRO: Macro }).MACRO
+export const MACRO = (globalThis as unknown as { MACRO: Macro }).MACRO

@@ -1,4 +1,4 @@
-// Minimal declarations for untyped third-party modules.
+﻿// Minimal declarations for untyped third-party modules.
 //
 // The real typings for these packages (@types/lodash-es, @types/ws, ...) are
 // not installed in this workspace, so consumers would otherwise fail with
@@ -20,16 +20,16 @@ declare module 'lodash-es/*' {
 // contextual types instead of implicit `any`.
 declare module 'lodash-es/uniqBy.js' {
   function uniqBy<T>(
-    array: T[],
-    iteratee: ((value: T, index: number, array: T[]) => unknown) | PropertyKey,
+    array: readonly T[],
+    iteratee: ((value: T, index: number, array: readonly T[]) => unknown) | PropertyKey,
   ): T[]
   export default uniqBy
 }
 
 declare module 'lodash-es/reject.js' {
   function reject<T>(
-    collection: T[] | null | undefined,
-    predicate: (value: T, index: number, array: T[]) => unknown,
+    collection: readonly T[] | null | undefined,
+    predicate: (value: T, index: number, array: readonly T[]) => unknown,
   ): T[]
   export default reject
 }
@@ -45,42 +45,42 @@ declare module 'lodash-es/mapValues.js' {
 declare module 'lodash-es/partition.js' {
   function partition<T>(
     collection: T[],
-    predicate: (value: T, index: number, array: T[]) => unknown,
+    predicate: (value: T, index: number, array: readonly T[]) => unknown,
   ): [T[], T[]]
   export default partition
 }
 
 declare module 'lodash-es/pickBy.js' {
-  function pickBy<T>(
-    object: Record<string, T>,
-    predicate: (value: T, key: string) => unknown,
-  ): Record<string, T>
+  function pickBy<T extends object>(
+    object: T | null | undefined,
+    predicate?: (value: T[keyof T], key: string) => unknown,
+  ): Partial<T>
   export default pickBy
 }
 
 declare module 'lodash-es/sumBy.js' {
   function sumBy<T>(
-    array: T[],
-    iteratee: (value: T) => number | string,
+    array: readonly T[],
+    iteratee: ((value: T) => number | string) | keyof T,
   ): number
   export default sumBy
 }
 
 declare module 'lodash-es/zipObject.js' {
-  function zipObject(
-    keys: PropertyKey[],
-    values: unknown[],
-  ): Record<string, unknown>
+  function zipObject<K extends PropertyKey, V>(
+    keys: readonly K[],
+    values?: readonly V[],
+  ): Record<K, V>
   export default zipObject
 }
 
 declare module 'lodash-es/last.js' {
-  function last<T>(array: T[]): T | undefined
+  function last<T>(array: readonly T[]): T | undefined
   export default last
 }
 
 declare module 'lodash-es/sample.js' {
-  function sample<T>(array: T[]): T | undefined
+  function sample<T>(array: readonly T[]): T | undefined
   export default sample
 }
 
@@ -105,7 +105,10 @@ declare module 'lodash-es/cloneDeep.js' {
 }
 
 declare module 'lodash-es/memoize.js' {
-  function memoize<F extends (...args: never[]) => unknown>(fn: F): F & {
+  function memoize<F extends (...args: never[]) => unknown>(
+    fn: F,
+    resolver?: (...args: Parameters<F>) => unknown,
+  ): F & {
     cache: Map<unknown, unknown>
   }
   export default memoize
@@ -115,7 +118,8 @@ declare module 'lodash-es/throttle.js' {
   function throttle<F extends (...args: never[]) => unknown>(
     fn: F,
     waitMs?: number,
-  ): F
+    options?: { leading?: boolean; trailing?: boolean },
+  ): F & { cancel(): void; flush(): void }
   export default throttle
 }
 
@@ -124,10 +128,131 @@ declare module 'lodash-es/noop.js' {
   export default noop
 }
 
+declare module 'asciichart' {
+  export type AsciichartOptions = {
+    height?: number
+    width?: number
+    padding?: string
+    format?: (value: number) => string
+    colors?: unknown[]
+    min?: number
+    max?: number
+    symbols?: string[]
+    offset?: number
+  }
+  /** Plot one series, or several series (array of arrays) on one chart. */
+  export function plot(
+    series: number | number[] | number[][],
+    options?: AsciichartOptions,
+  ): string
+  const asciichart: { plot: typeof plot }
+  export default asciichart
+}
+
+declare module 'stack-utils' {
+  export type StackLineData = {
+    file?: string
+    line?: number
+    column?: number
+    function?: string
+    method?: string
+    type?: string
+    native?: boolean
+  }
+  class StackUtils {
+    constructor(options?: {
+      cwd?: string
+      internals?: RegExp[]
+      wrapCallSite?: (callSite: unknown) => unknown
+    })
+    static nodeInternals(): RegExp[]
+    clean(stack: string | string[]): string
+    parseLine(line: string): StackLineData | null
+  }
+  export default StackUtils
+}
+
+declare module 'plist' {
+  export function parse(text: string): Record<string, unknown>
+  export function build(value: unknown): string
+}
+
+declare module 'cacache' {
+  export namespace ls {
+    function stream(
+      cache: string,
+    ): AsyncIterable<{
+      key: string
+      time: number
+      integrity?: string
+      path?: string
+    }>
+  }
+  export namespace rm {
+    function entry(cache: string, key: string): Promise<void>
+  }
+}
+
+declare module 'cli-highlight' {
+  export function highlight(code: string, options?: Record<string, unknown>): string
+  export function parse(code: string, options?: Record<string, unknown>): unknown
+  export function supportsLanguage(language: string): boolean
+  const mod: {
+    highlight: typeof highlight
+    parse: typeof parse
+    supportsLanguage: typeof supportsLanguage
+  }
+  export default mod
+}
+
+declare module 'proper-lockfile' {
+  export interface LockOptions {
+    /** Time (ms) after which the lock is considered stale. */
+    stale?: number
+    /** Time (ms) between lock updates. */
+    update?: number
+    /** Number of retries, or a retry configuration. */
+    retries?: number | object
+    /** Resolve symlinks before locking. */
+    realpath?: boolean
+    /** Filesystem implementation to use. */
+    fs?: unknown
+    /** Called when the lock can no longer be kept up to date. */
+    onCompromised?: (err: Error) => void
+    /** Explicit lockfile path (defaults to `<file>.lock`). */
+    lockfilePath?: string
+  }
+
+  export interface UnlockOptions {
+    fs?: unknown
+    realpath?: boolean
+    /** Explicit lockfile path (defaults to `<file>.lock`). */
+    lockfilePath?: string
+  }
+
+  export interface CheckOptions {
+    stale?: number
+    fs?: unknown
+    realpath?: boolean
+    /** Explicit lockfile path (defaults to `<file>.lock`). */
+    lockfilePath?: string
+  }
+
+  export function lock(
+    file: string,
+    options?: LockOptions,
+  ): Promise<() => Promise<void>>
+  export function lockSync(file: string, options?: LockOptions): () => void
+  export function unlock(file: string, options?: UnlockOptions): Promise<void>
+  export function check(file: string, options?: CheckOptions): Promise<boolean>
+}
+
 declare module 'ws' {
   type Listener = (...args: any[]) => void
 
   class WebSocket {
+    constructor(address: string | URL)
+    constructor(address: string | URL, options: Record<string, unknown>)
     constructor(
       address: string | URL,
       protocols?: string | string[],
@@ -161,14 +286,31 @@ declare module 'semver' {
     major: number
     minor: number
     patch: number
+    compare(other: SemVer | string): -1 | 0 | 1
   }
-  export function major(version: string): number
-  export function minor(version: string): number
-  export function patch(version: string): number
+  export type SemverOptions = {
+    loose?: boolean
+    includePrerelease?: boolean
+  }
+  export function major(version: string, options?: SemverOptions): number
+  export function minor(version: string, options?: SemverOptions): number
+  export function patch(version: string, options?: SemverOptions): number
   export function coerce(version: string): SemVer | null
-  export function satisfies(version: string, range: string): boolean
+  export function satisfies(
+    version: string,
+    range: string,
+    options?: SemverOptions,
+  ): boolean
   export function valid(version: string): string | null
-  export function compare(a: string, b: string): number
+  export function gt(a: string, b: string, options?: SemverOptions): boolean
+  export function gte(a: string, b: string, options?: SemverOptions): boolean
+  export function lt(a: string, b: string, options?: SemverOptions): boolean
+  export function lte(a: string, b: string, options?: SemverOptions): boolean
+  export function compare(
+    a: string,
+    b: string,
+    options?: SemverOptions,
+  ): -1 | 0 | 1
 }
 
 declare module 'qrcode' {
@@ -184,4 +326,83 @@ declare module 'qrcode' {
     text: string,
     options?: QRCodeOptions,
   ): Promise<string>
+}
+
+
+declare module 'picomatch' {
+  type Matcher = (input: string) => boolean
+  type MatcherOptions = {
+    dot?: boolean
+    nocase?: boolean
+    nonegate?: boolean
+    noglobstar?: boolean
+    basename?: boolean
+    matchBase?: boolean
+    [key: string]: unknown
+  }
+  function picomatch(
+    glob: string | string[],
+    options?: MatcherOptions,
+  ): Matcher
+  namespace picomatch {
+    function isMatch(
+      input: string,
+      glob: string | string[],
+      options?: MatcherOptions,
+    ): boolean
+  }
+  export default picomatch
+}
+
+// Native addons built alongside the product. Absent from this workspace, so
+// the declarations describe the surface the TypeScript code calls.
+declare module 'audio-capture-napi' {
+  export function isNativeAudioAvailable(): boolean
+  export function isNativeRecordingActive(): boolean
+  export function stopNativeRecording(): void
+  export function startNativeRecording(
+    onData: (data: Buffer) => void,
+    onEnd: () => void,
+  ): boolean
+}
+
+declare module 'url-handler-napi' {
+  export function waitForUrlEvent(timeoutMs: number): string | null
+}
+
+declare module 'image-processor-napi' {
+  type NativeSharpInstance = {
+    metadata(): Promise<{ width: number; height: number; format: string }>
+    resize(
+      width: number,
+      height: number,
+      options?: { fit?: string; withoutEnlargement?: boolean },
+    ): NativeSharpInstance
+    jpeg(options?: { quality?: number }): NativeSharpInstance
+    png(options?: {
+      compressionLevel?: number
+      palette?: boolean
+      colors?: number
+    }): NativeSharpInstance
+    webp(options?: { quality?: number }): NativeSharpInstance
+    toBuffer(): Promise<Buffer>
+  }
+  type NativeSharp = (input: Buffer) => NativeSharpInstance
+  type NativeClipboardModule = {
+    hasClipboardImage?: () => boolean
+    readClipboardImage?: (
+      maxWidth: number,
+      maxHeight: number,
+    ) => {
+      png: Buffer
+      width: number
+      height: number
+      originalWidth: number
+      originalHeight: number
+    } | null
+  } | null
+  export function getNativeModule(): NativeClipboardModule
+  const sharp: NativeSharp
+  export { sharp }
+  export default sharp
 }

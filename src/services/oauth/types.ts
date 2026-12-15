@@ -25,9 +25,9 @@ export type BillingType =
 /** App-level OAuth token bundle stored in secure storage. */
 export type OAuthTokens = {
   accessToken: string
-  refreshToken?: string
-  /** Unix timestamp (ms) at which the access token expires. */
-  expiresAt: number
+  refreshToken?: string | null
+  /** Unix timestamp (ms) at which the access token expires; null when unknown. */
+  expiresAt: number | null
   scopes: string[]
   subscriptionType: SubscriptionType | null
   rateLimitTier: RateLimitTier | null
@@ -62,6 +62,9 @@ export type OAuthProfileResponse = {
     email?: string
     display_name?: string
     created_at?: string
+    /** Entitlements reported by the profile endpoint. */
+    has_claude_max?: boolean
+    has_claude_pro?: boolean
   }
   organization: {
     uuid: string

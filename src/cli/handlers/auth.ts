@@ -57,7 +57,7 @@ export async function installOAuthTokens(tokens: OAuthTokens): Promise<void> {
   if (profile) {
     storeOAuthAccountInfo({
       accountUuid: profile.account.uuid,
-      emailAddress: profile.account.email,
+      emailAddress: profile.account.email ?? '',
       organizationUuid: profile.organization.uuid,
       displayName: profile.account.display_name || undefined,
       hasExtraUsageEnabled:
@@ -71,7 +71,7 @@ export async function installOAuthTokens(tokens: OAuthTokens): Promise<void> {
     // Fallback to token exchange account data when profile endpoint fails
     storeOAuthAccountInfo({
       accountUuid: tokens.tokenAccount.uuid,
-      emailAddress: tokens.tokenAccount.emailAddress,
+      emailAddress: tokens.tokenAccount.emailAddress ?? '',
       organizationUuid: tokens.tokenAccount.organizationUuid,
     })
   }

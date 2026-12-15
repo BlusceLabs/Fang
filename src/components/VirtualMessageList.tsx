@@ -321,13 +321,15 @@ export function VirtualMessageList({
     [getItemHeight, messages],
   )
   useImperativeHandle(cursorNavRef, (): MessageActionsNav => {
-    const select = (m: NavigableMessage) =>
+    const select = (m: NavigableMessage) => {
+      if (!isNavigableMessage(m)) return
       setCursor?.({
         uuid: m.uuid,
         msgType: m.type,
         expanded: false,
         toolName: toolCallOf(m)?.name,
       })
+    }
     const selIdx = selectedIndex ?? -1
     const scan = (
       from: number,

@@ -22,7 +22,7 @@ export type ViewState = ViewStateBase &
   (
     | { type: 'help' }
     | { type: 'menu' }
-    | { type: 'validate'; path: string }
+    | { type: 'validate'; path?: string }
     | {
         type: 'browse-marketplace'
         targetMarketplace?: string

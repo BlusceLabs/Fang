@@ -33,4 +33,14 @@ export const SuggestBackgroundPRTool = buildTool({
   isReadOnly() {
     return false
   },
+  renderToolUseMessage() {
+    return null
+  },
+  mapToolResultToToolResultBlockParam(content, toolUseID) {
+    return {
+      type: 'tool_result',
+      tool_use_id: toolUseID,
+      content: String(content),
+    }
+  },
 })

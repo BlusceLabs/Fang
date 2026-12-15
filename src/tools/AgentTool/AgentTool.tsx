@@ -330,10 +330,17 @@ export type RemoteLaunchedOutput = {
 
 type InternalOutput = Output | TeammateSpawnedOutput | RemoteLaunchedOutput
 
-import type { AgentToolProgress, ShellProgress } from '../../types/tools.js'
+import type {
+  AgentToolProgress,
+  BashProgress,
+  PowerShellProgress,
+} from '../../types/tools.js'
 // AgentTool forwards both its own progress events and shell progress
 // events from the sub-agent so the SDK receives tool_progress updates during bash/powershell runs.
-export type Progress = AgentToolProgress | ShellProgress
+export type Progress =
+  | AgentToolProgress
+  | BashProgress
+  | PowerShellProgress
 
 export const AgentTool = buildTool({
   async prompt({ agents, tools, getToolPermissionContext, allowedAgentTypes }) {

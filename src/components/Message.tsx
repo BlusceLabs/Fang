@@ -1,6 +1,7 @@
 import { feature } from 'bun:bundle'
 import type { BetaContentBlock } from '@anthropic-ai/sdk/resources/beta/messages/messages.mjs'
 import type {
+  ContentBlockParam,
   ImageBlockParam,
   TextBlockParam,
   ThinkingBlockParam,
@@ -54,6 +55,7 @@ export type Props = {
     | SystemMessage
     | GroupedToolUseMessageType
     | CollapsedReadSearchGroupType
+    | ProgressMessage
   lookups: ReturnType<typeof buildMessageLookups>
   // TODO: Find a way to remove this, and leave spacing to the consumer
   /** Absolute width for the container Box. When provided, eliminates a wrapper Box in the caller. */
@@ -278,6 +280,9 @@ function MessageImpl({
           />
         </OffscreenFreeze>
       )
+    case 'progress':
+      // Progress is surfaced by the spinner/status UI, not inline.
+      return null
   }
 }
 
@@ -298,11 +303,7 @@ function UserMessage({
   addMargin: boolean
   tools: Tools
   progressMessagesForMessage: ProgressMessage[]
-  param:
-    | TextBlockParam
-    | ImageBlockParam
-    | ToolUseBlockParam
-    | ToolResultBlockParam
+  param: ContentBlockParam
   style?: 'condensed'
   verbose: boolean
   imageIndex?: number

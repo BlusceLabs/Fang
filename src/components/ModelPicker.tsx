@@ -148,7 +148,9 @@ export function ModelPicker({
   // Clamp display when 'max' is selected but the focused model doesn't support it.
   // resolveAppliedEffort() does the same downgrade at API-send time.
   const displayEffort =
-    effort === 'max' && !focusedSupportsMax ? 'high' : effort
+    effort === 'max' && !focusedSupportsMax
+      ? 'high'
+      : (effort ?? focusedDefaultEffort)
 
   const handleFocus = useCallback(
     (value: string) => {

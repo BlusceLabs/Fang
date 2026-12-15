@@ -18,7 +18,11 @@ import {
 } from '../../utils/webSearchSettings.js'
 import { HTML_SEARCH_PROVIDERS } from './htmlSearch.js'
 import { API_WEB_SEARCH_PROVIDERS } from './providers.js'
-import type { WebSearchProvider, WebSearchResponse } from './types.js'
+import type {
+  WebSearchProvider,
+  WebSearchResponse,
+  WebSearchResult,
+} from './types.js'
 
 export const WEB_SEARCH_PROVIDERS: readonly WebSearchProvider[] = [
   ...API_WEB_SEARCH_PROVIDERS,
@@ -42,7 +46,58 @@ export {
 const COOLDOWN_RATE_LIMIT_MS = 60_000
 const COOLDOWN_QUOTA_MS = 15 * 60_000
 /** Bound failover latency when many providers are configured. */
-const MAX_RANDOM_ATTEMPTS = 3
+const MAX_FAILOVER_ATTEMPTS = 3
+
+/** Words that carry no signal when checking whether a result matches a query. */
+const STOPWORDS = new Set([
+  'a', 'about', 'an', 'and', 'are', 'as', 'at', 'be', 'by', 'can', 'could',
+  'did', 'do', 'does', 'for', 'from', 'had', 'has', 'have', 'how', 'in', 'is',
+  'it', 'its', 'may', 'might', 'must', 'my', 'no', 'not', 'of', 'on', 'or',
+  'our', 'should', 'so', 'that', 'the', 'their', 'them', 'then', 'there',
+  'these', 'they', 'this', 'to', 'was', 'we', 'were', 'what', 'when', 'where',
+  'which', 'who', 'why', 'will', 'with', 'would', 'yes', 'you', 'your',
+])
+
+/** Meaningful query terms, lowercased and deduplicated. */
+export function queryTerms(query: string): string[] {
+  const terms = query
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(term => term.length >= 2 && !STOPWORDS.has(term))
+  return [...new Set(terms)]
+}
+
+function scoreResult(result: WebSearchResult, terms: string[]): number {
+  const title = (result.title ?? '').toLowerCase()
+  const content = (result.content ?? '').toLowerCase()
+  const url = result.url.toLowerCase()
+  let score = 0
+  for (const term of terms) {
+    if (title.includes(term)) score += 3
+    else if (content.includes(term)) score += 2
+    else if (url.includes(term)) score += 1
+  }
+  return score
+}
+
+/**
+ * Keep only results that share at least one meaningful term with the query,
+ * best match first. HTML engines occasionally serve an unrelated page (a
+ * cached query, a consent wall, navigation chrome), and an empty list here is
+ * the signal that lets the caller fail over instead of returning junk.
+ */
+export function rankByRelevance(
+  query: string,
+  results: WebSearchResult[],
+): WebSearchResult[] {
+  const terms = queryTerms(query)
+  if (terms.length === 0) return results
+  return results
+    .map(result => ({ result, score: scoreResult(result, terms) }))
+    .filter(entry => entry.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .map(entry => entry.result)
+}
 
 const providerCooldowns = new Map<string, { until: number; error: Error }>()
 let preferredProviderId: string | undefined
@@ -162,17 +217,21 @@ export async function queryWebSearch(
   }
 
   const isRandom = selection === 'random'
+  // An explicitly chosen provider is used alone; automatic and random
+  // selection fail over so one junk or rate-limited engine cannot sink the
+  // query.
+  const failover = isRandom || selection === undefined
   const ordered = isRandom
     ? randomOrder(available)
     : orderForSelection(selection, available)
-  const attempts = isRandom
-    ? Math.min(MAX_RANDOM_ATTEMPTS, ordered.length)
+  const attempts = failover
+    ? Math.min(MAX_FAILOVER_ATTEMPTS, ordered.length)
     : 1
   let lastError: Error | undefined
 
   for (let index = 0; index < attempts; index++) {
     const provider = ordered[index]!
-    if (isRandom) {
+    if (failover) {
       const cooldown = providerCooldowns.get(provider.id)
       if (cooldown && cooldown.until > Date.now()) {
         lastError ??= cooldown.error
@@ -187,19 +246,23 @@ export async function queryWebSearch(
           ? process.env[provider.env]?.trim() || undefined
           : undefined,
       })
+      const ranked = rankByRelevance(query, results)
+      if (ranked.length === 0 && failover) {
+        lastError = new Error(`${provider.name} returned no relevant results`)
+        continue
+      }
       preferredProviderId = provider.id
       return {
         providerId: provider.id,
         providerName: provider.name,
-        results,
+        results: ranked,
       }
     } catch (error) {
       const failure = toError(error)
       if (options.signal?.aborted) throw failure
       lastError = failure
-      // Only random selection fails over; an explicitly chosen provider's
-      // error stays visible.
-      if (!isRandom) throw failure
+      // An explicitly chosen provider's error stays visible.
+      if (!failover) throw failure
       const cooldownMs = cooldownFor(failure)
       if (cooldownMs !== undefined) {
         providerCooldowns.set(provider.id, {

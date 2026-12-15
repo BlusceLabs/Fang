@@ -33,4 +33,20 @@ export const TungstenTool = buildTool({
   isReadOnly() {
     return false
   },
+  renderToolUseMessage() {
+    return null
+  },
+  mapToolResultToToolResultBlockParam(content, toolUseID) {
+    return {
+      type: 'tool_result',
+      tool_use_id: toolUseID,
+      content: String(content),
+    }
+  },
 })
+
+/** Clear per-session tungsten usage tracking. No-op without a tmux engine. */
+export function clearSessionsWithTungstenUsage(): void {}
+
+/** Reset initialization state. No-op without a tmux engine. */
+export function resetInitializationState(): void {}

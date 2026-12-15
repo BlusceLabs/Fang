@@ -280,13 +280,14 @@ export function dedupPluginMcpServers(
  */
 export function dedupClaudeAiMcpServers(
   claudeAiServers: Record<string, ScopedMcpServerConfig>,
-  manualServers: Record<string, ScopedMcpServerConfig>,
+  manualServers: Partial<Record<string, ScopedMcpServerConfig>>,
 ): {
   servers: Record<string, ScopedMcpServerConfig>
   suppressed: Array<{ name: string; duplicateOf: string }>
 } {
   const manualSigs = new Map<string, string>()
   for (const [name, config] of Object.entries(manualServers)) {
+    if (!config) continue
     if (isMcpServerDisabled(name)) continue
     const sig = getMcpServerSignature(config)
     if (sig && !manualSigs.has(sig)) manualSigs.set(sig, name)

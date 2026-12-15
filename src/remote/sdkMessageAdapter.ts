@@ -8,6 +8,7 @@ import type {
   SDKSystemMessage,
   SDKToolProgressMessage,
 } from '../entrypoints/agentSdkTypes.js'
+import type { UUID } from 'crypto'
 import type {
   AssistantMessage,
   Message,
@@ -17,6 +18,11 @@ import type {
 import { logForDebugging } from '../utils/debug.js'
 import { fromSDKCompactMetadata } from '../utils/messages/mappers.js'
 import { createUserMessage } from '../utils/messages.js'
+
+/** SDK messages carry plain string ids; internal messages use the crypto UUID type. */
+function asUuid(value: string | undefined): UUID {
+  return (value ?? '00000000-0000-0000-0000-000000000000') as UUID
+}
 
 /**
  * Converts SDKMessage from CCR to REPL Message types.
@@ -32,7 +38,7 @@ function convertAssistantMessage(msg: SDKAssistantMessage): AssistantMessage {
   return {
     type: 'assistant',
     message: msg.message,
-    uuid: msg.uuid,
+    uuid: asUuid(msg.uuid),
     requestId: undefined,
     timestamp: new Date().toISOString(),
     error: msg.error,
@@ -63,7 +69,7 @@ function convertResultMessage(msg: SDKResultMessage): SystemMessage {
     subtype: 'informational',
     content,
     level: isError ? 'warning' : 'info',
-    uuid: msg.uuid,
+    uuid: asUuid(msg.uuid),
     timestamp: new Date().toISOString(),
   }
 }
@@ -77,7 +83,7 @@ function convertInitMessage(msg: SDKSystemMessage): SystemMessage {
     subtype: 'informational',
     content: `Remote session initialized (model: ${msg.model})`,
     level: 'info',
-    uuid: msg.uuid,
+    uuid: asUuid(msg.uuid),
     timestamp: new Date().toISOString(),
   }
 }
@@ -95,10 +101,10 @@ function convertStatusMessage(msg: SDKStatusMessage): SystemMessage | null {
     subtype: 'informational',
     content:
       msg.status === 'compacting'
-        ? 'Compacting conversation…'
+        ? 'Compacting conversationâ€¦'
         : `Status: ${msg.status}`,
     level: 'info',
-    uuid: msg.uuid,
+    uuid: asUuid(msg.uuid),
     timestamp: new Date().toISOString(),
   }
 }
@@ -114,9 +120,9 @@ function convertToolProgressMessage(
   return {
     type: 'system',
     subtype: 'informational',
-    content: `Tool ${msg.tool_name} running for ${msg.elapsed_time_seconds}s…`,
+    content: `Tool ${msg.tool_name} running for ${msg.elapsed_time_seconds}sâ€¦`,
     level: 'info',
-    uuid: msg.uuid,
+    uuid: asUuid(msg.uuid),
     timestamp: new Date().toISOString(),
     toolUseID: msg.tool_use_id,
   }
@@ -133,7 +139,7 @@ function convertCompactBoundaryMessage(
     subtype: 'compact_boundary',
     content: 'Conversation compacted',
     level: 'info',
-    uuid: msg.uuid,
+    uuid: asUuid(msg.uuid),
     timestamp: new Date().toISOString(),
     compactMetadata: fromSDKCompactMetadata(msg.compact_metadata),
   }
@@ -177,7 +183,7 @@ export function convertSDKMessage(
       const content = msg.message?.content
       // Tool result messages from the remote server need to be converted so
       // they render and collapse like local tool results. Detect via content
-      // shape (tool_result blocks) — parent_tool_use_id is NOT reliable: the
+      // shape (tool_result blocks) â€” parent_tool_use_id is NOT reliable: the
       // agent-side normalizeMessage() hardcodes it to null for top-level
       // tool results, so it can't distinguish tool results from prompt echoes.
       const isToolResult =
@@ -188,14 +194,14 @@ export function convertSDKMessage(
           message: createUserMessage({
             content,
             toolUseResult: msg.tool_use_result,
-            uuid: msg.uuid,
+            uuid: asUuid(msg.uuid),
             timestamp: msg.timestamp,
           }),
         }
       }
       // When converting historical events, user-typed messages need to be
       // rendered (they weren't added locally by the REPL). Skip tool_results
-      // here — already handled above.
+      // here â€” already handled above.
       if (opts?.convertUserTextMessages && !isToolResult) {
         if (typeof content === 'string' || Array.isArray(content)) {
           return {
@@ -203,7 +209,7 @@ export function convertSDKMessage(
             message: createUserMessage({
               content,
               toolUseResult: msg.tool_use_result,
-              uuid: msg.uuid,
+              uuid: asUuid(msg.uuid),
               timestamp: msg.timestamp,
             }),
           }

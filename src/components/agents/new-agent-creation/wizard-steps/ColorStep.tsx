@@ -17,7 +17,7 @@ export function ColorStep(): ReactNode {
   // Handle escape key - ColorPicker handles its own escape internally
   useKeybinding('confirm:no', goBack, { context: 'Confirmation' })
 
-  const handleConfirm = (color?: string): void => {
+  const handleConfirm = (color?: AgentColorName): void => {
     updateWizardData({
       selectedColor: color,
       // Prepare final agent for confirmation
@@ -29,7 +29,7 @@ export function ColorStep(): ReactNode {
         ...(wizardData.selectedModel
           ? { model: wizardData.selectedModel }
           : {}),
-        ...(color ? { color: color as AgentColorName } : {}),
+        ...(color ? { color } : {}),
         source: wizardData.location!,
       },
     })

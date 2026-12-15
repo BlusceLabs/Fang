@@ -4,7 +4,10 @@
  */
 import { readFile, readdir, writeFile } from 'fs/promises'
 import { join } from 'path'
-import type { Command } from 'commander'
+import type {
+  Command,
+  CommandUnknownOpts,
+} from '@commander-js/extra-typings'
 import { CACHE_PATHS } from '../../utils/cachePaths.js'
 import { errorMessage } from '../../utils/errors.js'
 import { renderMessagesToPlainText } from '../../utils/exportRenderer.js'
@@ -283,7 +286,10 @@ export async function taskDirHandler(opts: { list?: string }): Promise<void> {
 }
 
 /** Collect command names recursively for shell completion. */
-function collectCommandNames(command: Command, names: string[] = []): string[] {
+function collectCommandNames(
+  command: CommandUnknownOpts,
+  names: string[] = [],
+): string[] {
   for (const sub of command.commands) {
     const name = sub.name()
     names.push(name)

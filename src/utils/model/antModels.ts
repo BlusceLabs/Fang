@@ -33,12 +33,18 @@ export type AntModel = {
   upperMaxTokensLimit?: number
   /** Default reasoning effort. */
   defaultEffortLevel?: EffortLevel
+  /** Default reasoning effort as a numeric budget value. */
+  defaultEffortValue?: EffortLevel | number
+  /** Keep extended thinking on for every request to this model. */
+  alwaysOnThinking?: boolean
 }
 
 /** Top-level ant-model override config. */
 export type AntModelOverrideConfig = {
   /** Model used when the user passes no --model. */
   defaultModel?: string
+  /** Default reasoning effort for {@link defaultModel}. */
+  defaultModelEffortLevel?: EffortLevel
   /** Extra text appended to the system prompt for internal models. */
   defaultSystemPromptSuffix?: string
   models?: AntModel[]

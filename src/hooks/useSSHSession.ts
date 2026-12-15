@@ -22,6 +22,7 @@ import {
 } from '../remote/sdkMessageAdapter.js'
 import type { SSHSession } from '../ssh/createSSHSession.js'
 import type { SSHSessionManager } from '../ssh/SSHSessionManager.js'
+import type { SDKMessage } from '../entrypoints/agentSdkTypes.js'
 import type { Tool } from '../Tool.js'
 import { findToolByName } from '../Tool.js'
 import type { Message as MessageType } from '../types/message.js'
@@ -70,7 +71,10 @@ export function useSSHSession({
     logForDebugging('[useSSHSession] wiring SSH session manager')
 
     const manager = session.createManager({
-      onMessage: sdkMessage => {
+      onMessage: rawMessage => {
+        // The manager delivers parsed JSON; messages on this channel are SDK
+        // message envelopes.
+        const sdkMessage = rawMessage as SDKMessage
         if (isSessionEndMessage(sdkMessage)) {
           setIsLoading(false)
         }
