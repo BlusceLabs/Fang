@@ -1,6 +1,16 @@
+import { lookup } from 'dns/promises'
+import { isIP } from 'net'
 import { createCombinedAbortSignal } from '../../utils/combinedAbortSignal.js'
+import { logForDebugging } from '../../utils/debug.js'
+import { isEnvTruthy } from '../../utils/envUtils.js'
+import { errorMessage } from '../../utils/errors.js'
 import { getWebFetchUserAgent } from '../../utils/http.js'
 import { readBoundedResponseBody } from '../../utils/responseBody.js'
+import {
+  convertDocumentWithMarkItDown,
+  isScraplingAvailable,
+  scraplingFetch,
+} from '../../services/scrapling/index.js'
 
 /**
  * WebFetch fetch layer, ported from upstream's `webfetch` tool.
@@ -27,6 +37,76 @@ export const MAX_MARKDOWN_LENGTH = 100_000
 export type WebFetchFormat = 'text' | 'markdown' | 'html'
 
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308])
+
+/** Escape hatch for local dev servers and internal docs. */
+const ALLOW_PRIVATE_HOSTS_ENV = 'FANG_WEBFETCH_ALLOW_PRIVATE_HOSTS'
+
+function allowsPrivateHosts(): boolean {
+  return isEnvTruthy(process.env[ALLOW_PRIVATE_HOSTS_ENV])
+}
+
+function isPrivateIPv4(address: string): boolean {
+  const parts = address.split('.').map(Number)
+  if (
+    parts.length !== 4 ||
+    parts.some(part => !Number.isInteger(part) || part < 0 || part > 255)
+  ) {
+    return false
+  }
+  const [a, b] = parts as [number, number, number, number]
+  if (a === 0 || a === 10 || a === 127) return true
+  if (a === 169 && b === 254) return true // link-local
+  if (a === 172 && b >= 16 && b <= 31) return true
+  if (a === 192 && b === 168) return true
+  if (a === 100 && b >= 64 && b <= 127) return true // CGNAT
+  if (a === 198 && (b === 18 || b === 19)) return true // benchmarking
+  if (a >= 224) return true // multicast / reserved
+  return false
+}
+
+function isPrivateIPv6(address: string): boolean {
+  const addr = address.toLowerCase().split('%')[0]!
+  if (addr === '::' || addr === '::1') return true
+  // IPv4-mapped/compatible forms carry an IPv4 address at the end.
+  const embedded = /^::(?:ffff:)?(\d+\.\d+\.\d+\.\d+)$/.exec(addr)
+  if (embedded) return isPrivateIPv4(embedded[1]!)
+  if (/^f[cd][0-9a-f]{2}:/.test(addr)) return true // unique local fc00::/7
+  if (/^fe[89ab][0-9a-f]:/.test(addr)) return true // link-local fe80::/10
+  return false
+}
+
+/** True for loopback, private, link-local, CGNAT, multicast or unspecified. */
+export function isNonPublicAddress(address: string): boolean {
+  const family = isIP(address)
+  if (family === 4) return isPrivateIPv4(address)
+  if (family === 6) return isPrivateIPv6(address)
+  return false
+}
+
+/**
+ * SSRF guard: refuse hosts that resolve to a non-public address before any
+ * request is made. Runs per redirect hop. A DNS-rebinding race between this
+ * lookup and the connection is still possible; pinning the connection to the
+ * checked address would be needed to close it fully.
+ */
+async function assertPublicHost(url: string): Promise<void> {
+  if (allowsPrivateHosts()) return
+  const hostname = new URL(url).hostname.replace(/^\[|\]$/g, '')
+  let addresses: string[]
+  try {
+    addresses = (await lookup(hostname, { all: true })).map(
+      entry => entry.address,
+    )
+  } catch {
+    // Let the fetch report resolution failures with its own message.
+    return
+  }
+  if (addresses.some(isNonPublicAddress)) {
+    throw new Error(
+      `Refusing to fetch ${hostname}: it resolves to a non-public address. Set ${ALLOW_PRIVATE_HOSTS_ENV}=1 to allow local or internal hosts.`,
+    )
+  }
+}
 
 export function validateURL(url: string): boolean {
   if (url.length > MAX_URL_LENGTH) {
@@ -56,12 +136,24 @@ export function validateURL(url: string): boolean {
     return false
   }
 
+  // Reject IP literals pointing at the local machine or internal networks.
+  // Hostnames are checked after resolution in assertPublicHost.
+  const literal = parsed.hostname.replace(/^\[|\]$/g, '')
+  if (
+    isIP(literal) !== 0 &&
+    isNonPublicAddress(literal) &&
+    !allowsPrivateHosts()
+  ) {
+    return false
+  }
+
   return true
 }
 
 /**
- * Check if a redirect is safe to follow: same protocol/port and the same host
- * modulo a leading "www.".
+ * Check if a redirect is safe to follow: the same host (modulo a leading
+ * "www.") on the same protocol and port, or a plain http → https upgrade of
+ * that host. Downgrades and cross-host hops are never followed automatically.
  */
 export function isPermittedRedirect(
   originalUrl: string,
@@ -71,14 +163,33 @@ export function isPermittedRedirect(
     const parsedOriginal = new URL(originalUrl)
     const parsedRedirect = new URL(redirectUrl)
 
-    if (parsedRedirect.protocol !== parsedOriginal.protocol) return false
-    if (parsedRedirect.port !== parsedOriginal.port) return false
     if (parsedRedirect.username || parsedRedirect.password) return false
 
     const stripWww = (hostname: string) => hostname.replace(/^www\./, '')
-    return (
-      stripWww(parsedOriginal.hostname) === stripWww(parsedRedirect.hostname)
-    )
+    if (
+      stripWww(parsedOriginal.hostname) !== stripWww(parsedRedirect.hostname)
+    ) {
+      return false
+    }
+
+    if (parsedRedirect.protocol === parsedOriginal.protocol) {
+      return parsedRedirect.port === parsedOriginal.port
+    }
+
+    // Upgrade only: http → https on the same host. Empty ports mean the
+    // protocol defaults (80 → 443), which is exactly the standard upgrade;
+    // an explicit port must match to stay on the same service.
+    if (
+      parsedOriginal.protocol === 'http:' &&
+      parsedRedirect.protocol === 'https:'
+    ) {
+      return (
+        parsedOriginal.port === parsedRedirect.port ||
+        (parsedOriginal.port === '' && parsedRedirect.port === '')
+      )
+    }
+
+    return false
   } catch {
     return false
   }
@@ -130,6 +241,62 @@ export function isTextualContentType(mime: string): boolean {
   ]).has(mime)
 }
 
+/**
+ * MIME types whose bodies are documents to convert rather than text to decode.
+ */
+const DOCUMENT_MIME_TYPES = new Set([
+  'application/pdf',
+  'application/msword',
+  'application/vnd.ms-excel',
+  'application/vnd.ms-powerpoint',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'application/epub+zip',
+])
+
+const DOCUMENT_EXTENSIONS = [
+  '.pdf',
+  '.doc',
+  '.docx',
+  '.xls',
+  '.xlsx',
+  '.ppt',
+  '.pptx',
+  '.epub',
+] as const
+
+/** Last path segment of a URL, used as the document filename hint. */
+function fileNameFromUrl(url: string): string {
+  try {
+    return new URL(url).pathname.split('/').filter(Boolean).pop() ?? ''
+  } catch {
+    return ''
+  }
+}
+
+/** Whether the response should be routed through document conversion. */
+function isDocumentMimeType(mime: string, url: string): boolean {
+  if (DOCUMENT_MIME_TYPES.has(mime)) return true
+  // Servers often send a generic type for downloads; trust the extension then.
+  if (
+    mime &&
+    mime !== 'application/octet-stream' &&
+    mime !== 'binary/octet-stream'
+  ) {
+    return false
+  }
+  const name = fileNameFromUrl(url).toLowerCase()
+  return DOCUMENT_EXTENSIONS.some(extension => name.endsWith(extension))
+}
+
+function capMarkdown(text: string): string {
+  return text.length > MAX_MARKDOWN_LENGTH
+    ? text.slice(0, MAX_MARKDOWN_LENGTH) +
+        '\n\n[Content truncated due to length...]'
+    : text
+}
+
 /** Strip tags and scripts for the `text` output format. */
 export function extractTextFromHTML(html: string): string {
   return html
@@ -172,17 +339,91 @@ async function convertContent(
   return (await getTurndownService()).turndown(content)
 }
 
-async function getWithPermittedRedirects(
+/** HTTP statuses for which the Response constructor forbids a body. */
+function isNullBodyStatus(status: number): boolean {
+  return status === 101 || status === 204 || status === 205 || status === 304
+}
+
+/**
+ * Fetch one hop through Scrapling (browser TLS fingerprint + generated
+ * headers). Redirects are not followed: the caller validates each hop, so the
+ * raw 3xx status and Location header are preserved.
+ */
+async function fetchWithScrapling(
   url: string,
   signal: AbortSignal,
   format: WebFetchFormat,
-  depth = 0,
-): Promise<{ response: Response } | RedirectInfo> {
-  if (depth > MAX_REDIRECTS) {
-    throw new Error(`Too many redirects (exceeded ${MAX_REDIRECTS})`)
+  timeoutMs: number,
+): Promise<Response> {
+  const fetched = await scraplingFetch(url, {
+    signal,
+    timeoutMs,
+    maxBytes: MAX_HTTP_CONTENT_LENGTH,
+    retries: 1,
+    headers: { accept: acceptHeader(format) },
+    stealthyHeaders: true,
+    // Plain HTTP first; retry in a headless browser when the site blocks or
+    // challenges the request.
+    mode: 'auto',
+  })
+
+  // The browser fetcher follows redirects internally. If it ended up on a
+  // host the permission model wouldn't have allowed, discard the content and
+  // surface the redirect so the caller re-checks permissions on the next hop.
+  if (fetched.url !== url && !isPermittedRedirect(url, fetched.url)) {
+    return new Response(null, {
+      status: 302,
+      headers: { location: fetched.url },
+    })
   }
 
-  const response = await fetch(url, {
+  const headers = new Headers()
+  for (const [key, value] of Object.entries(fetched.headers)) {
+    // The body is already decoded by the fetcher; stale framing headers
+    // would make the reader double-decode or truncate it.
+    if (
+      key === 'content-encoding' ||
+      key === 'content-length' ||
+      key === 'transfer-encoding'
+    ) {
+      continue
+    }
+    headers.set(key, value)
+  }
+
+  const body =
+    fetched.body !== undefined
+      ? new Uint8Array(fetched.body)
+      : fetched.html
+  return new Response(isNullBodyStatus(fetched.status) ? null : body, {
+    status: fetched.status,
+    statusText: fetched.statusText,
+    headers,
+  })
+}
+
+/**
+ * Fetch a page with Scrapling when available, falling back to the built-in
+ * fetch. Scrapling is optional: any failure (missing Python install, network
+ * error) falls back so WebFetch keeps working.
+ */
+async function fetchPage(
+  url: string,
+  signal: AbortSignal,
+  format: WebFetchFormat,
+  timeoutMs: number,
+): Promise<Response> {
+  if (await isScraplingAvailable()) {
+    try {
+      return await fetchWithScrapling(url, signal, format, timeoutMs)
+    } catch (error) {
+      if (signal.aborted) throw error
+      logForDebugging(
+        `[WebFetch] Scrapling fetch failed for ${url}: ${errorMessage(error)}. Falling back to fetch().`,
+      )
+    }
+  }
+  return fetch(url, {
     signal,
     redirect: 'manual',
     headers: {
@@ -190,6 +431,22 @@ async function getWithPermittedRedirects(
       'user-agent': getWebFetchUserAgent(),
     },
   })
+}
+
+async function getWithPermittedRedirects(
+  url: string,
+  signal: AbortSignal,
+  format: WebFetchFormat,
+  timeoutMs: number,
+  depth = 0,
+): Promise<{ response: Response } | RedirectInfo> {
+  if (depth > MAX_REDIRECTS) {
+    throw new Error(`Too many redirects (exceeded ${MAX_REDIRECTS})`)
+  }
+
+  await assertPublicHost(url)
+
+  const response = await fetchPage(url, signal, format, timeoutMs)
 
   if (REDIRECT_STATUSES.has(response.status)) {
     const location = response.headers.get('location')
@@ -198,7 +455,13 @@ async function getWithPermittedRedirects(
     }
     const redirectUrl = new URL(location, url).toString()
     if (isPermittedRedirect(url, redirectUrl)) {
-      return getWithPermittedRedirects(redirectUrl, signal, format, depth + 1)
+      return getWithPermittedRedirects(
+        redirectUrl,
+        signal,
+        format,
+        timeoutMs,
+        depth + 1,
+      )
     }
     return {
       type: 'redirect',
@@ -250,7 +513,7 @@ export async function getURLMarkdownContent(
   )
 
   try {
-    const result = await getWithPermittedRedirects(url, signal, format)
+    const result = await getWithPermittedRedirects(url, signal, format, timeoutMs)
     if ('type' in result) {
       return result
     }
@@ -262,22 +525,37 @@ export async function getURLMarkdownContent(
     if (mime.startsWith('image/') && mime !== 'image/svg+xml') {
       throw new Error(`Unsupported fetched image content type: ${mime}`)
     }
-    if (mime && !isTextualContentType(mime)) {
-      throw new Error(`Unsupported fetched file content type: ${mime}`)
-    }
 
     const buffer = await readBoundedResponseBody(
       response,
       MAX_HTTP_CONTENT_LENGTH,
       'Web fetch',
     )
+
+    // Documents (PDF, Office, EPUB) are converted to Markdown instead of
+    // being rejected as non-text.
+    if (isDocumentMimeType(mime, url)) {
+      const { markdown } = await convertDocumentWithMarkItDown(buffer, {
+        filename: fileNameFromUrl(url),
+        timeoutMs,
+        signal,
+      })
+      return {
+        content: capMarkdown(markdown),
+        contentType,
+        bytes: buffer.length,
+        code: response.status,
+        codeText: response.statusText,
+      }
+    }
+
+    if (mime && !isTextualContentType(mime)) {
+      throw new Error(`Unsupported fetched file content type: ${mime}`)
+    }
+
     const raw = buffer.toString('utf8')
     const converted = await convertContent(raw, mime, format)
-    const content =
-      converted.length > MAX_MARKDOWN_LENGTH
-        ? converted.slice(0, MAX_MARKDOWN_LENGTH) +
-          '\n\n[Content truncated due to length...]'
-        : converted
+    const content = capMarkdown(converted)
 
     return {
       content,

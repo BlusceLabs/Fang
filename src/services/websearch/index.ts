@@ -5,8 +5,8 @@
  *  - providers form a registry; the selection is persisted in the global
  *    config (see utils/webSearchSettings.ts)
  *  - an API provider is available when its key variable is set, while the
- *    HTML engines are keyless (Bing, DuckDuckGo, Brave, Mojeek, Marginalia,
- *    Google); SearXNG needs SEARXNG_URL
+ *    HTML engines are keyless (Bing, DuckDuckGo, Brave, Mojeek, Marginalia);
+ *    SearXNG needs SEARXNG_URL and DDGS runs through the Python bridge
  *  - `random` selection fails over between providers, with cooldowns after
  *    rate limits or quota errors and affinity for the provider that worked
  */
@@ -16,6 +16,7 @@ import {
   getWebSearchSelection,
   type WebSearchSelection,
 } from '../../utils/webSearchSettings.js'
+import { ddgsProvider } from './ddgs.js'
 import { HTML_SEARCH_PROVIDERS } from './htmlSearch.js'
 import { API_WEB_SEARCH_PROVIDERS } from './providers.js'
 import type {
@@ -27,6 +28,7 @@ import type {
 export const WEB_SEARCH_PROVIDERS: readonly WebSearchProvider[] = [
   ...API_WEB_SEARCH_PROVIDERS,
   ...HTML_SEARCH_PROVIDERS,
+  ddgsProvider,
 ]
 
 export { API_WEB_SEARCH_PROVIDERS, HTML_SEARCH_PROVIDERS }

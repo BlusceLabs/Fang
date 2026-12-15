@@ -1,5 +1,7 @@
 # dependencies
 node_modules/
+# Python venv used by the optional Scrapling bridge
+.venv/
 
 # env & secrets
 .env

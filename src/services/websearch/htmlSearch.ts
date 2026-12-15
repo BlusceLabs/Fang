@@ -2,19 +2,22 @@
  * Keyless web search backends that read a search engine's HTML page.
  *
  * These providers need no API key, which makes web search work out of the
- * box: Bing is the default, with DuckDuckGo, Brave, Mojeek, Marginalia,
- * SearXNG (any instance) and Google available through
- * FANG_WEBSEARCH_PROVIDER. Engines frequently show captchas to datacenter
- * IPs; when that happens the provider fails with a clear message instead of
- * returning junk.
+ * box: Bing is the default, with DuckDuckGo, Brave, Mojeek, Marginalia and
+ * SearXNG (any instance) available through FANG_WEBSEARCH_PROVIDER. Engines
+ * frequently show captchas to datacenter IPs; when that happens the provider
+ * fails with a clear message instead of returning junk.
  *
- * Chrome and Firefox (Mozilla) are browsers, not search engines: their
- * default engine is Google, which is included here, and SearXNG can
- * aggregate all of them from one instance.
+ * SearXNG aggregates many engines (including Google) from a single instance.
  */
 
 import { createCombinedAbortSignal } from '../../utils/combinedAbortSignal.js'
+import { logForDebugging } from '../../utils/debug.js'
+import { errorMessage } from '../../utils/errors.js'
 import { readBoundedResponseBody } from '../../utils/responseBody.js'
+import {
+  isScraplingAvailable,
+  scraplingFetch,
+} from '../scrapling/index.js'
 import { fetchJson } from './http.js'
 import type { WebSearchProvider, WebSearchResult } from './types.js'
 
@@ -73,6 +76,35 @@ async function fetchSearchHtml(
     timeoutMs: HTML_TIMEOUT_MS,
   })
   try {
+    // Scrapling presents a real browser TLS fingerprint + headers, which is
+    // what keeps search engines from serving captchas. Optional: fall back to
+    // plain fetch when Python/Scrapling is unavailable.
+    if (await isScraplingAvailable()) {
+      try {
+        const response = await scraplingFetch(url, {
+          signal: requestSignal,
+          timeoutMs: HTML_TIMEOUT_MS,
+          maxBytes: MAX_HTML_BYTES,
+          retries: 1,
+          // Engine URLs are ours; redirects (e.g. Marginalia's 302) are safe.
+          followRedirects: true,
+          headers: { accept: 'text/html,application/xhtml+xml' },
+          stealthyHeaders: true,
+          // Engines often challenge datacenter clients; retry those in a
+          // browser before giving up on this provider.
+          mode: 'auto',
+        })
+        if (response.status >= 400) {
+          throw new Error(`${label} returned HTTP ${response.status}`)
+        }
+        return response.html
+      } catch (error) {
+        if (requestSignal.aborted) throw error
+        logForDebugging(
+          `[WebSearch] Scrapling fetch failed for ${label}: ${errorMessage(error)}. Falling back to fetch().`,
+        )
+      }
+    }
     const response = await fetch(url, {
       signal: requestSignal,
       redirect: 'follow',
@@ -211,20 +243,6 @@ export function parseDuckDuckGoResults(html: string): WebSearchResult[] {
   return dedupe(results)
 }
 
-// ── Google (default engine of Chrome and Firefox) ─────────────────────
-
-export function decodeGoogleRedirect(href: string): string {
-  try {
-    const url = new URL(href, 'https://www.google.com')
-    if (url.hostname.endsWith('google.com') && url.pathname === '/url') {
-      return url.searchParams.get('q') ?? href
-    }
-    return href
-  } catch {
-    return href
-  }
-}
-
 // ── Provider factory ──────────────────────────────────────────────────
 
 type HtmlEngine = {
@@ -294,19 +312,6 @@ const marginaliaProvider = createHtmlProvider({
   searchUrl: query =>
     `https://search.marginalia.nu/search?query=${encodeURIComponent(query)}`,
   parse: html => parseGenericResults(html, ['marginalia.nu']),
-})
-
-const googleProvider = createHtmlProvider({
-  id: 'google',
-  name: 'Google',
-  searchUrl: query =>
-    `https://www.google.com/search?q=${encodeURIComponent(query)}&hl=en`,
-  parse: html =>
-    parseGenericResults(
-      html,
-      ['google.com', 'gstatic.com', 'googleusercontent.com'],
-      decodeGoogleRedirect,
-    ),
 })
 
 export const searxngProvider: WebSearchProvider = {
@@ -381,5 +386,4 @@ export const HTML_SEARCH_PROVIDERS: readonly WebSearchProvider[] = [
   mojeekProvider,
   marginaliaProvider,
   searxngProvider,
-  googleProvider,
 ]

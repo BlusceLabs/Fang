@@ -14,6 +14,7 @@ import {
   cleanupShellAliases,
   installLatest,
 } from '../utils/nativeInstaller/index.js'
+import { ensureScraplingInstalled } from '../services/scrapling/setup.js'
 import {
   getInitialSettings,
   updateSettingsForSource,
@@ -30,6 +31,7 @@ type InstallState =
   | { type: 'cleaning-npm' }
   | { type: 'installing'; version: string }
   | { type: 'setting-up' }
+  | { type: 'installing-scrapling'; message?: string }
   | { type: 'set-up'; messages: string[] }
   | { type: 'success'; version: string; setupMessages?: string[] }
   | { type: 'error'; message: string; warnings?: string[] }
@@ -124,6 +126,23 @@ function Install({ onDone, force, target }: InstallProps): React.ReactNode {
           )
         }
 
+        // Provision optional runtime requirements (the Scrapling web fetcher).
+        // Best-effort: a failure here never fails the Fang install.
+        setState({ type: 'installing-scrapling' })
+        const scraplingResult = await ensureScraplingInstalled({
+          force,
+          onProgress: message =>
+            setState({ type: 'installing-scrapling', message }),
+        })
+        const scraplingNotes = scraplingResult.message
+          ? [scraplingResult.message]
+          : []
+        logForDebugging(
+          `Install: Scrapling setup ${scraplingResult.status}${
+            scraplingResult.message ? ` - ${scraplingResult.message}` : ''
+          }`,
+        )
+
         // Now that native installation succeeded, clean up old npm installations
         logForDebugging(
           'Install: Cleaning up npm installations after successful install',
@@ -167,19 +186,20 @@ function Install({ onDone, force, target }: InstallProps): React.ReactNode {
         const allWarnings = [...warnings, ...aliasMessages.map(m => m.message)]
 
         // Check if there were any setup errors or notes
-        if (setupMessages.length > 0) {
+        const setupNotes = [
+          ...setupMessages.map(m => m.message),
+          ...scraplingNotes,
+        ]
+        if (setupNotes.length > 0) {
           setState({
             type: 'set-up',
-            messages: setupMessages.map(m => m.message),
+            messages: setupNotes,
           })
           // Still mark as success but show both setup messages and cleanup warnings
           setTimeout(setState, 2000, {
             type: 'success' as const,
             version: result.latestVersion || 'current',
-            setupMessages: [
-              ...setupMessages.map(m => m.message),
-              ...allWarnings,
-            ],
+            setupMessages: [...setupNotes, ...allWarnings],
           })
         } else {
           // No setup messages, go straight to success (but still show cleanup warnings if any)
@@ -241,6 +261,12 @@ function Install({ onDone, force, target }: InstallProps): React.ReactNode {
 
       {state.type === 'setting-up' && (
         <Text color="claude">Setting up launcher and shell integration...</Text>
+      )}
+
+      {state.type === 'installing-scrapling' && (
+        <Text color="claude">
+          {state.message ?? 'Installing web-fetch dependencies (Scrapling)...'}
+        </Text>
       )}
 
       {state.type === 'set-up' && <SetupNotes messages={state.messages} />}

@@ -44,7 +44,9 @@ import {
   saveGlobalConfig,
 } from './utils/config.js'
 import { updateDeepLinkTerminalPreference } from './utils/deepLink/terminalPreference.js'
+import { logForDebugging } from './utils/debug.js'
 import { isEnvTruthy, isRunningOnHomespace } from './utils/envUtils.js'
+import { errorMessage } from './utils/errors.js'
 import { type FpsMetrics, FpsTracker } from './utils/fpsTracker.js'
 import { updateGithubRepoPathMapping } from './utils/githubRepoPathMapping.js'
 import { applyConfigEnvironmentVariables } from './utils/managedEnv.js'
@@ -180,6 +182,29 @@ export async function showSetupScreens(
       ),
       { onChangeAppState },
     )
+  }
+
+  if (onboardingShown) {
+    // First run on this machine: provision the optional Scrapling web-fetch
+    // backend in the background. Best-effort and never blocks startup; the
+    // web tools fall back to plain fetch until it is ready.
+    void (async () => {
+      const { isScraplingAutoInstallEnabled } = await import(
+        './services/scrapling/paths.js'
+      )
+      if (!isScraplingAutoInstallEnabled()) return
+      const { ensureScraplingInstalled } = await import(
+        './services/scrapling/setup.js'
+      )
+      const result = await ensureScraplingInstalled()
+      logForDebugging(
+        `[scrapling] first-run setup ${result.status}${
+          result.message ? `: ${result.message}` : ''
+        }`,
+      )
+    })().catch(error => {
+      logForDebugging(`[scrapling] first-run setup failed: ${errorMessage(error)}`)
+    })
   }
 
   // Always show the trust dialog in interactive sessions, regardless of permission mode.
