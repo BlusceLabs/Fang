@@ -354,7 +354,7 @@ export const getFangTempDir = memoize(function getFangTempDir(): string {
  * SECURITY: The per-process random nonce is the load-bearing defense here.
  * Every other path component (uid, VERSION, skill name, file keys) is public
  * knowledge, so without it a local attacker can pre-create the tree on a
- * shared /tmp ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â sticky bit prevents deletion, not creation ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â and either
+ * shared /tmp ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â sticky bit prevents deletion, not creation ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â and either
  * symlink an intermediate directory (O_NOFOLLOW only checks the final
  * component) or own a parent dir and swap file contents post-write for prompt
  * injection via the read allowlist. diskOutput.ts gets the same property from
@@ -677,7 +677,7 @@ export function allWorkingDirectories(
 
 // Working directories are session-stable; memoize their resolved forms to
 // avoid repeated existsSync/lstatSync/realpathSync syscalls on every
-// permission check. Keyed by path string ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â getPathsForPermissionCheck is
+// permission check. Keyed by path string ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â getPathsForPermissionCheck is
 // deterministic for existing directories within a session.
 // Exported for test/preload.ts cache clearing (shard-isolation).
 export const getResolvedWorkingDirPaths = memoize(getPathsForPermissionCheck)
@@ -1043,10 +1043,10 @@ export function checkReadPermissionForTool(
   const path = tool.getPath(input)
 
   // Get paths to check (includes both original and resolved symlinks).
-  // Computed once here and threaded through checkWritePermissionForTool ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢
-  // checkPathSafetyForAutoEdit ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ pathInAllowedWorkingPath to avoid redundant
+  // Computed once here and threaded through checkWritePermissionForTool ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢
+  // checkPathSafetyForAutoEdit ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ pathInAllowedWorkingPath to avoid redundant
   // existsSync/lstatSync/realpathSync syscalls on the same path (previously
-  // 6ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â = 30 syscalls per Read permission check).
+  // 6ÃƒÆ’Ã¢â‚¬â€ = 30 syscalls per Read permission check).
   const pathsToCheck = getPathsForPermissionCheck(path)
 
   // 1. Defense-in-depth: Block UNC paths early (before other checks)
@@ -1200,7 +1200,7 @@ export function checkReadPermissionForTool(
  *
  * @param precomputedPathsToCheck - Optional cached result of
  *   `getPathsForPermissionCheck(tool.getPath(input))`. Callers MUST derive this
- *   from the same `tool` and `input` in the same synchronous frame ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â `path` is
+ *   from the same `tool` and `input` in the same synchronous frame ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â `path` is
  *   re-derived internally for error messages and internal-path checks, so a
  *   stale value would silently check deny rules for the wrong path.
  */
@@ -1325,7 +1325,7 @@ export function checkWritePermissionForPath<Input extends AnyObject>(
     // SDK suggestion: if under .fang/skills/{name}/, emit the narrowed
     // session-scoped addRules that step 1.6 will honor on the next call.
     // Everything else (.fang/settings.json, .git/, .vscode/, .idea/) falls
-    // back to generateSuggestions ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â its setMode suggestion doesn't bypass
+    // back to generateSuggestions ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â its setMode suggestion doesn't bypass
     // this check, but preserving it avoids a surprising empty array.
     const skillScope = getFangSkillScope(path)
     const safetySuggestions: PermissionUpdate[] = skillScope
@@ -1458,7 +1458,7 @@ export function generateSuggestions(
   // mode the classifier already auto-approves edits; in bypassPermissions
   // everything is allowed; in acceptEdits it's a no-op. Suggesting it
   // anyway and having the SDK host apply it on "Always allow" silently
-  // downgrades auto ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ acceptEdits, which then prompts for MCP/Bash.
+  // downgrades auto ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ acceptEdits, which then prompts for MCP/Bash.
   const shouldSuggestAcceptEdits =
     toolPermissionContext.mode === 'default' ||
     toolPermissionContext.mode === 'plan'
@@ -1528,12 +1528,12 @@ export function checkEditableInternalPath(
 
   // Template job's own directory. Env key hardcoded (vs importing JOB_ENV_KEY
   // from jobs/state) so tree-shaking eliminates the string from external
-  // builds ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â spawn.test.ts asserts the string matches. Hijack guard: the env
+  // builds ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â spawn.test.ts asserts the string matches. Hijack guard: the env
   // var value must itself resolve under ~/.fang/jobs/. Symlink guard: every
   // resolved form of the target (lexical + symlink chain) must fall under some
   // resolved form of the job dir, so a symlink inside the job dir pointing at
   // e.g. ~/.ssh/authorized_keys does not get a free write. Resolving both
-  // sides handles the macOS /tmp ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ /private/tmp case where the config dir
+  // sides handles the macOS /tmp ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ /private/tmp case where the config dir
   // lives under a symlinked root.
   if (feature('TEMPLATES')) {
     const jobDir = process.env.FANG_JOB_DIR
@@ -1584,8 +1584,8 @@ export function checkEditableInternalPath(
   // This pre-safety-check carve-out exists because the default path is under
   // ~/.fang/, which is in DANGEROUS_DIRECTORIES. The FANG_COWORK_MEMORY_PATH_OVERRIDE
   // override is an arbitrary caller-designated directory with no such conflict,
-  // so it gets NO special permission treatment here ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â writes go through normal
-  // permission flow (step 5 ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ ask). SDK callers who want silent memory should
+  // so it gets NO special permission treatment here ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â writes go through normal
+  // permission flow (step 5 ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ ask). SDK callers who want silent memory should
   // pass an allow rule for the override path.
   if (!hasAutoMemPathOverride() && isAutoMemPath(normalizedPath)) {
     return {
@@ -1598,12 +1598,12 @@ export function checkEditableInternalPath(
     }
   }
 
-  // .fang/launch.json ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â desktop preview config (dev server command + port).
+  // .fang/launch.json ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â desktop preview config (dev server command + port).
   // The desktop's preview_start MCP tool instructs Fang to create/update
   // this file as part of the preview workflow. Without this carve-out the
   // .fang/ DANGEROUS_DIRECTORIES check prompts for it, which in SDK mode
-  // cascades: user clicks "Always allow" ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ setMode:acceptEdits suggestion
-  // applied ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ silent downgrade from auto mode. Matches the project-level
+  // cascades: user clicks "Always allow" ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ setMode:acceptEdits suggestion
+  // applied ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ silent downgrade from auto mode. Matches the project-level
   // .fang/ only (not ~/.fang/) since launch.json is per-project.
   if (
     normalizeCaseForComparison(normalizedPath) ===
@@ -1775,7 +1775,7 @@ export function checkReadableInternalPath(
   }
 
   // Bundled skill reference files extracted on first invocation.
-  // SECURITY: See getBundledSkillsRoot() ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â the per-process nonce in the path
+  // SECURITY: See getBundledSkillsRoot() ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â the per-process nonce in the path
   // is the load-bearing defense; uid/VERSION alone are public knowledge and
   // squattable. We always write-before-read on invocation, so content under
   // this subtree is harness-controlled.

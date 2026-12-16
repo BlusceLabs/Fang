@@ -36,7 +36,7 @@ import {
   getExternalFangMdIncludes,
   getMemoryFiles,
   shouldShowFangMdExternalIncludesWarning,
-} from './utils/claudemd.js'
+} from './utils/fangmd.js'
 import {
   checkHasTrustDialogAccepted,
   getCustomApiKeyStatus,
@@ -251,7 +251,7 @@ export async function showSetupScreens(
         await getMemoryFiles(true),
       )
       const { ClaudeMdExternalIncludesDialog } = await import(
-        './components/ClaudeMdExternalIncludesDialog.js'
+        './components/FangMdExternalIncludesDialog.js'
       )
       await showSetupDialog(root, done => (
         <ClaudeMdExternalIncludesDialog
@@ -418,7 +418,7 @@ export async function showSetupScreens(
     !getGlobalConfig().hasCompletedClaudeInChromeOnboarding
   ) {
     const { ClaudeInChromeOnboarding } = await import(
-      './components/ClaudeInChromeOnboarding.js'
+      './components/FangInChromeOnboarding.js'
     )
     await showSetupDialog(root, done => (
       <ClaudeInChromeOnboarding onDone={done} />

@@ -327,7 +327,7 @@ export async function mcpAddFromDesktopHandler(options: {
     });
     const {
       readFangDesktopMcpServers
-    } = await import('../../utils/claudeDesktop.js');
+    } = await import('../../utils/fangDesktop.js');
     const servers = await readFangDesktopMcpServers();
     if (Object.keys(servers).length === 0) {
       cliOk('No MCP servers found in Claude Desktop configuration or configuration file does not exist.');

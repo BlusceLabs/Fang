@@ -265,7 +265,7 @@ import { LOCAL_COMMAND_STDOUT_TAG } from 'src/constants/xml.js'
 import {
   statusListeners,
   type FangAILimits,
-} from 'src/services/claudeAiLimits.js'
+} from 'src/services/fangAiLimits.js'
 import {
   getDefaultMainLoopModel,
   getMainLoopModel,

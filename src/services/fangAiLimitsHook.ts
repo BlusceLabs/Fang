@@ -3,7 +3,7 @@ import {
   type FangAILimits,
   currentLimits,
   statusListeners,
-} from './claudeAiLimits.js'
+} from './fangAiLimits.js'
 
 export function useFangAiLimits(): FangAILimits {
   const [limits, setLimits] = useState<FangAILimits>({ ...currentLimits })

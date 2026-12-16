@@ -132,7 +132,7 @@ import {
   hasMcpDiscoveryButNoToken,
   wrapFetchWithStepUpDetection,
 } from './auth.js'
-import { markFangAiMcpConnected } from './claudeai.js'
+import { markFangAiMcpConnected } from './fangai.js'
 import { getAllMcpConfigs, isMcpServerDisabled } from './config.js'
 import { getMcpServerHeaders } from './headersHelper.js'
 import { SdkControlClientTransport } from './SdkControlTransport.js'
@@ -229,13 +229,13 @@ function getMcpToolTimeoutMs(): number {
   )
 }
 
-import { isFangInChromeMCPServer } from '../../utils/claudeInChrome/common.js'
+import { isFangInChromeMCPServer } from '../../utils/fangInChrome/common.js'
 
 // Lazy: toolRendering.tsx pulls React/ink; only needed when Fang-in-Chrome MCP server is connected
 /* eslint-disable @typescript-eslint/no-require-imports */
 const fangInChromeToolRendering =
-  (): typeof import('../../utils/claudeInChrome/toolRendering.js') =>
-    require('../../utils/claudeInChrome/toolRendering.js')
+  (): typeof import('../../utils/fangInChrome/toolRendering.js') =>
+    require('../../utils/fangInChrome/toolRendering.js')
 // Lazy: wrapper.tsx Ã¢â€ â€™ hostAdapter.ts Ã¢â€ â€™ executor.ts pulls both native modules
 // (@ant/computer-use-input + @ant/computer-use-swift). Runtime-gated by
 // GrowthBook tengu_malort_pedway (see gates.ts).
@@ -909,10 +909,10 @@ export const connectToServer = memoize(
       ) {
         // Run the Chrome MCP server in-process to avoid spawning a ~325 MB subprocess
         const { createChromeContext } = await import(
-          '../../utils/claudeInChrome/mcpServer.js'
+          '../../utils/fangInChrome/mcpServer.js'
         )
         const { createClaudeForChromeMcpServer: createFangForChromeMcpServer } = await import(
-          '@ant/claude-for-chrome-mcp'
+          '@ant/fang-for-chrome-mcp'
         )
         const { createLinkedTransportPair } = await import(
           './InProcessTransport.js'

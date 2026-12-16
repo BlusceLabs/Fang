@@ -26,6 +26,7 @@ import {
 } from '../../utils/auth.js'
 import { lazySchema } from '../../utils/lazySchema.js'
 import { parsePluginIdentifier } from '../../utils/plugins/pluginIdentifier.js'
+import { parsePluginServerName } from '../../utils/plugins/serverName.js'
 import { getSettingsForSource } from '../../utils/settings/settings.js'
 import { escapeXmlAttr } from '../../utils/xml.js'
 import {
@@ -162,13 +163,11 @@ export function findChannelEntry(
   serverName: string,
   channels: readonly ChannelEntry[],
 ): ChannelEntry | undefined {
-  // split unconditionally — for a bare name like 'slack', parts is ['slack']
-  // and the plugin-kind branch correctly never matches (parts[0] !== 'plugin').
-  const parts = serverName.split(':')
+  // A bare name like 'slack' has no plugin namespace and never matches the
+  // plugin-kind branch.
+  const scoped = parsePluginServerName(serverName)
   return channels.find(c =>
-    c.kind === 'server'
-      ? serverName === c.name
-      : parts[0] === 'plugin' && parts[1] === c.name,
+    c.kind === 'server' ? serverName === c.name : scoped?.pluginName === c.name,
   )
 }
 

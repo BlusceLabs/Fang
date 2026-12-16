@@ -12,6 +12,10 @@ import { getFangConfigHomeDir } from './envUtils.js'
 import { errorMessage, isFsInaccessible } from './errors.js'
 import { isProcessRunning } from './genericProcessUtils.js'
 import { getPlatform } from './platform.js'
+import {
+  persistentRecordPidnsCheckable,
+  pidNamespaceId,
+} from './processIdentity.js'
 import { jsonParse, jsonStringify } from './slowOperations.js'
 import { getAgentId } from './teammate.js'
 
@@ -78,6 +82,7 @@ export async function registerSession(): Promise<boolean> {
       pidFile,
       jsonStringify({
         pid: process.pid,
+        pidns: pidNamespaceId() ?? undefined,
         sessionId: getSessionId(),
         cwd: getOriginalCwd(),
         startedAt: Date.now(),
@@ -191,8 +196,29 @@ export async function countConcurrentSessions(): Promise<number> {
     }
     if (isProcessRunning(pid)) {
       count++
-    } else if (getPlatform() !== 'wsl') {
-      // Stale file from a crashed session â€” sweep it. Skip on WSL: if
+      continue
+    }
+    // A record stamped by a sibling PID namespace is not provably dead:
+    // containers on one volume (or WSL beside Windows) share this dir but not
+    // the pid space, so a live process there reads as absent here. Never
+    // sweep it.
+    let recordedPidns: string | null = null
+    try {
+      const record = jsonParse(await readFile(join(dir, file), 'utf8')) as {
+        pidns?: string
+      }
+      recordedPidns = record.pidns ?? null
+    } catch {
+      // Unreadable record: fall back to the legacy policy below.
+    }
+    if (recordedPidns !== null) {
+      if (!persistentRecordPidnsCheckable(recordedPidns)) continue
+      // Stamped and local: provably ours, sweep even where the dir is shared.
+      void unlink(join(dir, file)).catch(() => {})
+      continue
+    }
+    if (getPlatform() !== 'wsl') {
+      // Stale file from a crashed session — sweep it. Skip on WSL: if
       // ~/.fang/sessions/ is shared with Windows-native Fang (symlink
       // or FANG_CONFIG_DIR), a Windows PID won't be probeable from WSL
       // and we'd falsely delete a live session's file. This is just

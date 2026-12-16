@@ -62,7 +62,7 @@ import {
   isOpus1mMergeEnabled,
 } from '../../utils/model/model.js'
 import { isBilledAsExtraUsage } from '../../utils/extraUsage.js'
-import { ClaudeMdExternalIncludesDialog } from '../ClaudeMdExternalIncludesDialog.js'
+import { ClaudeMdExternalIncludesDialog } from '../FangMdExternalIncludesDialog.js'
 import {
   ChannelDowngradeDialog,
   type ChannelDowngradeChoice,
@@ -75,7 +75,7 @@ import {
   getExternalFangMdIncludes,
   getMemoryFiles,
   hasExternalFangMdIncludes,
-} from 'src/utils/claudemd.js'
+} from 'src/utils/fangmd.js'
 import { KeyboardShortcutHint } from '../design-system/KeyboardShortcutHint.js'
 import { ConfigurableShortcutHint } from '../ConfigurableShortcutHint.js'
 import { Byline } from '../design-system/Byline.js'

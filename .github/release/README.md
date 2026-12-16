@@ -1,5 +1,11 @@
 # Deploy boundary
 
+In this CLI-only checkout, `deploy-dev.yml`, `deploy-release.yml`, and
+`deploy-production.yml` are validation lanes: they run the typecheck and
+repository checks, then upload a checksummed source snapshot as a GitHub Actions
+artifact. They do not publish a release or deploy a hosted service; creating
+installable Fang releases requires the full product release pipeline.
+
 The deploy workflows (`deploy.yml`, `deploy-site.yml`, `deploy-files.yml`,
 `deploy-update.yml`) split every service in two:
 

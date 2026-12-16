@@ -12,10 +12,10 @@
         "@ai-sdk/provider": "^4.0.40",
         "@ai-sdk/provider-utils": "^5.0.92",
         "@alcalzone/ansi-tokenize": "0.4.0",
-        "@ant/claude-for-chrome-mcp": "file:packages/claude-for-chrome-mcp",
         "@ant/computer-use-input": "file:packages/computer-use-input",
         "@ant/computer-use-mcp": "file:packages/computer-use-mcp",
         "@ant/computer-use-swift": "file:packages/computer-use-swift",
+        "@ant/fang-for-chrome-mcp": "file:packages/fang-for-chrome-mcp",
         "@anthropic-ai/claude-agent-sdk": "0.3.346",
         "@anthropic-ai/mcpb": "2.1.2",
         "@anthropic-ai/sandbox-runtime": "0.0.83",
@@ -126,13 +126,13 @@
 
     "@alcalzone/ansi-tokenize": ["@alcalzone/ansi-tokenize@0.4.0", "", { "dependencies": { "ansi-styles": "^7.0.0", "is-fullwidth-code-point": "^5.0.0" } }, "sha512-sx4721JqvDShVTj+WbVEQ6fU3PQC21QDV3eJ1V5XHxAlsggl12Co1R2wTrDFzpq+XqT1Y5YVeaVNoeUeDs7lPg=="],
 
-    "@ant/claude-for-chrome-mcp": ["@ant/claude-for-chrome-mcp@file:packages/claude-for-chrome-mcp", { "dependencies": { "@modelcontextprotocol/sdk": "1.32.2" } }],
-
     "@ant/computer-use-input": ["@ant/computer-use-input@file:packages/computer-use-input", {}],
 
     "@ant/computer-use-mcp": ["@ant/computer-use-mcp@file:packages/computer-use-mcp", { "dependencies": { "@modelcontextprotocol/sdk": "1.32.2" } }],
 
     "@ant/computer-use-swift": ["@ant/computer-use-swift@file:packages/computer-use-swift", {}],
+
+    "@ant/fang-for-chrome-mcp": ["@ant/fang-for-chrome-mcp@file:packages/fang-for-chrome-mcp", { "dependencies": { "@modelcontextprotocol/sdk": "1.32.2" } }],
 
     "@anthropic-ai/claude-agent-sdk": ["@anthropic-ai/claude-agent-sdk@0.3.346", "", { "optionalDependencies": { "@anthropic-ai/claude-agent-sdk-darwin-arm64": "0.3.346", "@anthropic-ai/claude-agent-sdk-darwin-x64": "0.3.346", "@anthropic-ai/claude-agent-sdk-linux-arm64": "0.3.346", "@anthropic-ai/claude-agent-sdk-linux-arm64-musl": "0.3.346", "@anthropic-ai/claude-agent-sdk-linux-x64": "0.3.346", "@anthropic-ai/claude-agent-sdk-linux-x64-musl": "0.3.346", "@anthropic-ai/claude-agent-sdk-win32-arm64": "0.3.346", "@anthropic-ai/claude-agent-sdk-win32-x64": "0.3.346" }, "peerDependencies": { "@anthropic-ai/sdk": ">=0.93.0", "@modelcontextprotocol/sdk": "^1.29.0", "zod": "^4.0.0" } }, "sha512-WLrQu0V0WxareDXVlzk352Cv7Vmuri4GGyUIf1doTs9PfdIuk4zhbN6XzVbrNMJ0KIVIx6te/Fk0QcmPkCx0AQ=="],
 

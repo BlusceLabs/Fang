@@ -156,7 +156,7 @@ import {
 import { getSystemPrompt } from '../constants/prompts.js'
 import { buildEffectiveSystemPrompt } from '../utils/systemPrompt.js'
 import { getSystemContext, getUserContext } from '../context.js'
-import { getMemoryFiles } from '../utils/claudemd.js'
+import { getMemoryFiles } from '../utils/fangmd.js'
 import { startBackgroundHousekeeping } from '../utils/backgroundHousekeeping.js'
 import {
   getTotalCost,
@@ -485,7 +485,7 @@ import { useInstallMessages } from 'src/hooks/notifs/useInstallMessages.js'
 import { useAwaySummary } from 'src/hooks/useAwaySummary.js'
 import { useChromeExtensionNotification } from 'src/hooks/useChromeExtensionNotification.js'
 import { useOfficialMarketplaceNotification } from 'src/hooks/useOfficialMarketplaceNotification.js'
-import { usePromptsFromClaudeInChrome } from 'src/hooks/usePromptsFromClaudeInChrome.js'
+import { usePromptsFromClaudeInChrome } from 'src/hooks/usePromptsFromFangInChrome.js'
 import {
   getTipToShowOnSpinner,
   recordShownTip,
@@ -509,8 +509,8 @@ import { AUTO_MODE_DESCRIPTION } from 'src/components/AutoModeOptInDialog.js'
 import { useLspInitializationNotification } from 'src/hooks/notifs/useLspInitializationNotification.js'
 import { useLspPluginRecommendation } from 'src/hooks/useLspPluginRecommendation.js'
 import { LspRecommendationMenu } from 'src/components/LspRecommendation/LspRecommendationMenu.js'
-import { useClaudeCodeHintRecommendation } from 'src/hooks/useClaudeCodeHintRecommendation.js'
-import { PluginHintMenu } from 'src/components/ClaudeCodeHint/PluginHintMenu.js'
+import { useClaudeCodeHintRecommendation } from 'src/hooks/useFangCodeHintRecommendation.js'
+import { PluginHintMenu } from 'src/components/FangCodeHint/PluginHintMenu.js'
 import {
   DesktopUpsellStartup,
   shouldShowDesktopUpsellStartup,

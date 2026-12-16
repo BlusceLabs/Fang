@@ -79,7 +79,7 @@ import {
 import {
   clearFangAIMcpConfigsCache,
   fetchFangAIMcpConfigsIfEligible,
-} from './claudeai.js'
+} from './fangai.js'
 import { registerElicitationHandler } from './elicitationHandler.js'
 import { getMcpPrefix } from './mcpStringUtils.js'
 import { commandBelongsToServer, excludeStalePluginClients } from './utils.js'

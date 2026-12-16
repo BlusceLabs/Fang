@@ -20,7 +20,7 @@ import {
   getPendingHintSnapshot,
   markShownThisSession,
   subscribeToPendingHint,
-} from '../utils/claudeCodeHints.js'
+} from '../utils/fangCodeHints.js'
 import { logForDebugging } from '../utils/debug.js'
 import {
   disableHintRecommendations,

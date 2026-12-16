@@ -1,0 +1,15 @@
+# Bun package-manager policy, adapted from the Python project's
+# pyproject.toml: the pins and the lockfiles are the only authority.
+#
+# Exact pins: a range lets a fresh transitive release reach users without a
+# code review on our side. Exact pins mean a new version arrives only through
+# an intentional `bun add` plus a bun.lock update.
+[install]
+exact = true
+
+# Release-age quarantine (14 days, in seconds): only install packages published
+# at least this long ago. A compromised release is normally yanked within
+# hours, so the window keeps it out of fresh installs. Packages that must be
+# exempt go in `minimumReleaseAgeExcludes` as exact `name@version` entries
+# (Bun's analog of pnpm's minimumReleaseAgeExclude); none are exempt today.
+minimumReleaseAge = 1209600

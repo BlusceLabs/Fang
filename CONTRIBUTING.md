@@ -33,10 +33,12 @@ Use a conventional-commit style title:
 
 ## Development
 
-Fang is a TypeScript app built and run with [Bun](https://bun.sh).
+Fang is a TypeScript app built and run with [Bun](https://bun.sh). Use
+`bun run setup` from bash (Git Bash on Windows) or `bun run setup:windows`
+from PowerShell.
 
 ```sh
-bun install
+bun run setup       # install dependencies (+ optional native helper)
 bun run typecheck   # required before opening a pull request
 bun run dev         # run the CLI from source
 ```

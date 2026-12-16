@@ -12,9 +12,9 @@ Fang is a terminal-based AI coding agent: a TypeScript app (Ink/React TUI) run w
 ## Layout
 
 - `src/` — application source; CLI entry `src/entrypoints/cli.tsx`, main `src/main.tsx`.
-- `packages/` — local `file:` dependencies (claude-for-chrome-mcp, computer-use-*, color-diff-napi).
+- `packages/` — local `file:` dependencies (fang-for-chrome-mcp, computer-use-*, color-diff-napi).
 - `crates/fang-utils/` — optional Rust helper for text measurement; `src/services/rust/fangUtils.ts`
-  bridges to it and falls back to TypeScript when the binary is absent.
+  bridges to it over Bun FFI and falls back to TypeScript when the native library is absent.
 - `docs/` — MDX docs (built to `docs/dist` by `scripts/build-docs.mjs`).
 - `scripts/` — maintenance scripts (SDK type generation, missing-import scan, checks).
 - `.github/` — CI, issue/PR templates, and inherited release tooling (see below).
@@ -24,8 +24,9 @@ Fang is a terminal-based AI coding agent: a TypeScript app (Ink/React TUI) run w
 - `bun install`
 - `bun run dev` / `bun run start` — run the CLI from source.
 - `bun run typecheck` — the gate; run it before finishing any change.
-- `bun run check` — the offline check scripts (memory, patch, robustness, secrets, session search, self-update,
-  RepoMap, formatter, references, policies, warming); CI runs it, so run it too. `bun run check:repo-map` runs just the RepoMap one.
+- `bun run check` — runs every `scripts/check-*.ts` discovered in the tree (the two network
+  checks are excluded by default; `--all` includes them); CI runs it, so run it too.
+  `bun run check:repo-map` runs just the RepoMap one.
 - `bun run build:rust` / `bun run build:docs` — optional native helper and docs builds.
 - `bun run generate:sdk-types`, `bun run scan:missing-imports` — maintenance tasks.
 

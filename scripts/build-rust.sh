@@ -18,9 +18,9 @@ fi
 
 cd "$CRATE"
 if [[ "$PROFILE" == "release" ]]; then
-  cargo build --release
+  cargo build --locked --release
 else
-  cargo build
+  cargo build --locked
 fi
 
 echo "Built fang-utils ($PROFILE) at crates/fang-utils/target/$PROFILE"

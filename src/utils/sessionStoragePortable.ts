@@ -1,7 +1,7 @@
 /**
  * Portable session storage utilities.
  *
- * Pure Node.js â€” no internal dependencies on logging, experiments, or feature
+ * Pure Node.js — no internal dependencies on logging, experiments, or feature
  * flags. Shared between the CLI (src/utils/sessionStorage.ts) and the VS Code
  * extension (packages/fang-vscode/src/common-host/sessionStorage.ts).
  */
@@ -29,7 +29,7 @@ export function validateUuid(maybeUuid: unknown): UUID | null {
 }
 
 // ---------------------------------------------------------------------------
-// JSON string field extraction â€” no full parse, works on truncated lines
+// JSON string field extraction — no full parse, works on truncated lines
 // ---------------------------------------------------------------------------
 
 /**
@@ -202,7 +202,7 @@ export function extractFirstPromptFromHead(head: string): string {
 }
 
 // ---------------------------------------------------------------------------
-// File I/O â€” read head and tail of a file
+// File I/O — read head and tail of a file
 // ---------------------------------------------------------------------------
 
 /**
@@ -250,7 +250,7 @@ export type LiteSessionFile = {
 
 /**
  * Opens a single session file, stats it, and reads head + tail in one fd.
- * Allocates its own buffer â€” safe for concurrent use with Promise.all.
+ * Allocates its own buffer — safe for concurrent use with Promise.all.
  * Returns null on any error.
  */
 export async function readSessionLite(
@@ -334,7 +334,7 @@ export function getProjectDir(projectDir: string): string {
  * Resolves a directory path to its canonical form using realpath + NFC
  * normalization. Falls back to NFC-only if realpath fails (e.g., the
  * directory doesn't exist yet). Ensures symlinked paths (e.g.,
- * /tmp â†’ /private/tmp on macOS) resolve to the same project directory.
+ * /tmp → /private/tmp on macOS) resolve to the same project directory.
  */
 export async function canonicalizePath(dir: string): Promise<string> {
   try {
@@ -347,7 +347,7 @@ export async function canonicalizePath(dir: string): Promise<string> {
 /**
  * Finds the project directory for a given path, tolerating hash mismatches
  * for long paths (>200 chars). The CLI uses Bun.hash while the SDK under
- * Node.js uses simpleHash â€” for paths that exceed MAX_SANITIZED_LENGTH,
+ * Node.js uses simpleHash — for paths that exceed MAX_SANITIZED_LENGTH,
  * these produce different directory suffixes. This function falls back to
  * prefix-based scanning when the exact match doesn't exist.
  */
@@ -359,7 +359,7 @@ export async function findProjectDir(
     await readdir(exact)
     return exact
   } catch {
-    // Exact match failed â€” for short paths this means no sessions exist.
+    // Exact match failed — for short paths this means no sessions exist.
     // For long paths, try prefix matching to handle hash mismatches.
     const sanitized = sanitizePath(projectPath)
     if (sanitized.length <= MAX_SANITIZED_LENGTH) {
@@ -396,7 +396,7 @@ export async function findProjectDir(
  *
  * `fileSize` is returned so callers (loadSessionBuffer) don't need to re-stat.
  *
- * Shared by getSessionInfoImpl and getSessionMessagesImpl â€” the caller
+ * Shared by getSessionInfoImpl and getSessionMessagesImpl — the caller
  * invokes its own reader (readSessionLite / loadSessionBuffer) on the
  * resolved path.
  */
@@ -419,10 +419,10 @@ export async function resolveSessionFilePath(
         if (s.size > 0)
           return { filePath, projectPath: canonical, fileSize: s.size }
       } catch {
-        // ENOENT/EACCES â€” keep searching
+        // ENOENT/EACCES — keep searching
       }
     }
-    // Worktree fallback â€” sessions may live under a different worktree root
+    // Worktree fallback — sessions may live under a different worktree root
     let worktreePaths: string[]
     try {
       worktreePaths = await getWorktreePathsPortable(canonical)
@@ -438,13 +438,13 @@ export async function resolveSessionFilePath(
         const s = await stat(filePath)
         if (s.size > 0) return { filePath, projectPath: wt, fileSize: s.size }
       } catch {
-        // ENOENT/EACCES â€” keep searching
+        // ENOENT/EACCES — keep searching
       }
     }
     return undefined
   }
 
-  // No dir â€” scan all project directories
+  // No dir — scan all project directories
   const projectsDir = getProjectsDir()
   let dirents: string[]
   try {
@@ -459,7 +459,7 @@ export async function resolveSessionFilePath(
       if (s.size > 0)
         return { filePath, projectPath: undefined, fileSize: s.size }
     } catch {
-      // ENOENT/ENOTDIR â€” not in this project, keep scanning
+      // ENOENT/ENOTDIR — not in this project, keep scanning
     }
   }
   return undefined
@@ -474,7 +474,7 @@ const TRANSCRIPT_READ_CHUNK_SIZE = 1024 * 1024
 
 /**
  * File size below which precompact filtering is skipped.
- * Large sessions (>5 MB) almost always have compact boundaries â€” they got big
+ * Large sessions (>5 MB) almost always have compact boundaries — they got big
  * because of many turns triggering auto-compact.
  */
 export const SKIP_PRECOMPACT_THRESHOLD = 5 * 1024 * 1024
@@ -729,7 +729,7 @@ export async function readTranscriptForLoad(
     out: {
       // Gated callers enter with fileSize > 5MB, so min(fileSize, 8MB) lands
       // in [5, 8]MB; large boundaryless sessions (24-31MB output) take 2
-      // grows. Ungated callers (attribution.ts) pass small files too â€” the
+      // grows. Ungated callers (attribution.ts) pass small files too — the
       // min just right-sizes the initial buf, no grows.
       buf: Buffer.allocUnsafe(Math.min(fileSize, 8 * 1024 * 1024)),
       len: 0,

@@ -10,7 +10,7 @@ import {
 import { Dialog } from '../../components/design-system/Dialog.js'
 import { getFeatureValue_CACHED_MAY_BE_STALE } from '../../services/analytics/growthbook.js'
 import { logEvent } from '../../services/analytics/index.js'
-import { useFangAiLimits } from '../../services/claudeAiLimitsHook.js'
+import { useFangAiLimits } from '../../services/fangAiLimitsHook.js'
 import type { ToolUseContext } from '../../Tool.js'
 import type { LocalJSXCommandOnDone } from '../../types/command.js'
 import {

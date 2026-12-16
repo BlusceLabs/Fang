@@ -3,7 +3,7 @@ import { useEffect } from 'react'
 import { useNotifications } from 'src/context/notifications.js'
 import { getIsRemoteMode } from '../../bootstrap/state.js'
 import { Text } from '../../ink.js'
-import { hasFangAiMcpEverConnected } from '../../services/mcp/claudeai.js'
+import { hasFangAiMcpEverConnected } from '../../services/mcp/fangai.js'
 import type { MCPServerConnection } from '../../services/mcp/types.js'
 
 type Props = {

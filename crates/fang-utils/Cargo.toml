@@ -7,6 +7,7 @@ description = "Native helpers for Fang: ANSI-aware display width, line counting,
 [lib]
 name = "fang_utils"
 path = "src/lib.rs"
+crate-type = ["rlib", "cdylib"]
 
 [[bin]]
 name = "fang-utils"
@@ -15,3 +16,34 @@ path = "src/main.rs"
 [profile.release]
 opt-level = 3
 lto = true
+
+[lints.clippy]
+# Broad groups first, curated down below (the ruff config's select list with
+# its commented-out entries).
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+
+# -- Curated exclusions, each with its reason ---------------------------------
+# The crate is the fang-utils ABI; repeating that in every item name is noise.
+module_name_repetitions = "allow"
+# Not every Option-returning helper deserves #[must_use].
+must_use_candidate = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+# Terminal column counts are tiny; usize casts cannot lose information there.
+cast_possible_truncation = "allow"
+cast_sign_loss = "allow"
+cast_possible_wrap = "allow"
+# Single-character names are the subject matter in width math.
+many_single_char_names = "allow"
+
+# -- Restriction lints opted into --------------------------------------------
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+todo = "warn"
+dbg_macro = "warn"
+disallowed_methods = "deny"
+
+# -- Complexity (ruff's mccabe section) --------------------------------------
+cognitive_complexity = "warn"

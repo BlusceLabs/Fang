@@ -1,5 +1,5 @@
 import React from 'react'
-import stripAnsi from 'strip-ansi'
+import { stripAnsiCodes } from '../../services/rust/fangUtils.js'
 import { Box, Text } from '../../ink.js'
 import { formatFileSize } from '../../utils/format.js'
 import { MessageResponse } from '../MessageResponse.js'
@@ -26,8 +26,8 @@ export function ShellProgressMessage({
   timeoutMs,
   verbose,
 }: Props): React.ReactNode {
-  const strippedFullOutput = stripAnsi(fullOutput.trim())
-  const strippedOutput = stripAnsi(output.trim())
+  const strippedFullOutput = stripAnsiCodes(fullOutput.trim())
+  const strippedOutput = stripAnsiCodes(output.trim())
   const lines = strippedOutput.split('\n').filter(line => line)
   const displayLines = verbose ? strippedFullOutput : lines.slice(-5).join('\n')
 

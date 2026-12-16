@@ -6,7 +6,7 @@ import { dirname, join, parse } from 'path'
 import { getPlatform } from 'src/utils/platform.js'
 import type { PluginError } from '../../types/plugin.js'
 import { getPluginErrorMessage } from '../../types/plugin.js'
-import { isFangInChromeMCPServer } from '../../utils/claudeInChrome/common.js'
+import { isFangInChromeMCPServer } from '../../utils/fangInChrome/common.js'
 import {
   getCurrentProjectConfig,
   getGlobalConfig,
@@ -21,6 +21,7 @@ import { safeParseJSON } from '../../utils/json.js'
 import { logError } from '../../utils/log.js'
 import { getPluginMcpServers } from '../../utils/plugins/mcpPluginIntegration.js'
 import { loadAllPluginsCacheOnly } from '../../utils/plugins/pluginLoader.js'
+import { parsePluginServerName } from '../../utils/plugins/serverName.js'
 import { isSettingSourceEnabled } from '../../utils/settings/constants.js'
 import { getManagedFilePath } from '../../utils/settings/managedPath.js'
 import { isRestrictedToPluginOnly } from '../../utils/settings/pluginOnlyPolicy.js'
@@ -40,7 +41,7 @@ import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   logEvent,
 } from '../analytics/index.js'
-import { fetchFangAIMcpConfigsIfEligible } from './claudeai.js'
+import { fetchFangAIMcpConfigsIfEligible } from './fangai.js'
 import { expandEnvVarsInString } from './envExpansion.js'
 import {
   type ConfigScope,
@@ -1218,13 +1219,13 @@ export async function getFangCodeMcpConfigs(
   // so these don't go to the error log — they're informational, not errors.
   for (const { name, duplicateOf } of suppressed) {
     // name is "plugin:${pluginName}:${serverName}" from addPluginScopeToServers
-    const parts = name.split(':')
-    if (parts[0] !== 'plugin' || parts.length < 3) continue
+    const scoped = parsePluginServerName(name)
+    if (!scoped || !scoped.serverName) continue
     mcpErrors.push({
       type: 'mcp-server-suppressed-duplicate',
       source: name,
-      plugin: parts[1]!,
-      serverName: parts.slice(2).join(':'),
+      plugin: scoped.pluginName,
+      serverName: scoped.serverName,
       duplicateOf,
     })
   }

@@ -1,6 +1,6 @@
-import { BROWSER_TOOLS } from '@ant/claude-for-chrome-mcp'
-import { BASE_CHROME_PROMPT } from '../../utils/claudeInChrome/prompt.js'
-import { shouldAutoEnableFangInChrome } from '../../utils/claudeInChrome/setup.js'
+import { BROWSER_TOOLS } from '@ant/fang-for-chrome-mcp'
+import { BASE_CHROME_PROMPT } from '../../utils/fangInChrome/prompt.js'
+import { shouldAutoEnableFangInChrome } from '../../utils/fangInChrome/setup.js'
 import { registerBundledSkill } from '../bundledSkills.js'
 
 const FANG_IN_CHROME_MCP_TOOLS = BROWSER_TOOLS.map(

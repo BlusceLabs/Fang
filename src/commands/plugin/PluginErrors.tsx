@@ -1,4 +1,5 @@
 import { getPluginErrorMessage, type PluginError } from '../../types/plugin.js';
+import { parsePluginServerName } from '../../utils/plugins/serverName.js';
 export function formatErrorMessage(error: PluginError): string {
   switch (error.type) {
     case 'path-not-found':
@@ -23,7 +24,8 @@ export function formatErrorMessage(error: PluginError): string {
       return `Invalid MCP server config for "${error.serverName}": ${error.validationError}`;
     case 'mcp-server-suppressed-duplicate':
       {
-        const dup = error.duplicateOf.startsWith('plugin:') ? `server provided by plugin "${error.duplicateOf.split(':')[1] ?? '?'}"` : `already-configured "${error.duplicateOf}"`;
+        const scoped = parsePluginServerName(error.duplicateOf);
+        const dup = scoped ? `server provided by plugin "${scoped.pluginName}"` : `already-configured "${error.duplicateOf}"`;
         return `MCP server "${error.serverName}" skipped — same command/URL as ${dup}`;
       }
     case 'hook-load-failed':
@@ -82,9 +84,9 @@ export function getErrorGuidance(error: PluginError): string | null {
         // duplicateOf is "plugin:name:srv" when another plugin won dedup —
         // users can't remove plugin-provided servers from their MCP config,
         // so point them at the winning plugin instead.
-        if (error.duplicateOf.startsWith('plugin:')) {
-          const winningPlugin = error.duplicateOf.split(':')[1] ?? 'the other plugin';
-          return `Disable plugin "${winningPlugin}" if you want this plugin's version instead`;
+        const scoped = parsePluginServerName(error.duplicateOf);
+        if (scoped) {
+          return `Disable plugin "${scoped.pluginName}" if you want this plugin's version instead`;
         }
         return `Remove "${error.duplicateOf}" from your MCP config if you want the plugin's version instead`;
       }

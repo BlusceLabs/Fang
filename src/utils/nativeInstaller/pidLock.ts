@@ -18,6 +18,10 @@ import { getFsImplementation } from '../fsOperations.js'
 import { getProcessCommand } from '../genericProcessUtils.js'
 import { logError } from '../log.js'
 import {
+  persistentRecordPidnsCheckable,
+  pidNamespaceId,
+} from '../processIdentity.js'
+import {
   jsonParse,
   jsonStringify,
   writeFileSync_DEPRECATED,
@@ -53,6 +57,8 @@ export function isPidBasedLockingEnabled(): boolean {
  */
 export type VersionLockContent = {
   pid: number
+  /** PID-namespace inode of the writer, when the platform has one. */
+  pidns?: string
   version: string
   execPath: string
   acquiredAt: number // timestamp when lock was acquired
@@ -168,7 +174,15 @@ export function isLockActive(lockFilePath: string): boolean {
     return false
   }
 
-  const { pid, execPath } = content
+  const { pid, execPath, pidns } = content
+
+  // A holder stamped by a sibling PID namespace (containers sharing a volume,
+  // WSL beside Windows) cannot be probed from here: its live process reads as
+  // absent, and its pid may name an unrelated local process. Persistent
+  // records keep probing unstamped ones so orphan cleanup still works.
+  if (!persistentRecordPidnsCheckable(pidns)) {
+    return true
+  }
 
   // Primary check: is the process running?
   if (!isProcessRunning(pid)) {
@@ -256,6 +270,7 @@ export async function tryAcquireLock(
   // Try to acquire the lock
   const lockContent: VersionLockContent = {
     pid: process.pid,
+    pidns: pidNamespaceId() ?? undefined,
     version: versionName,
     execPath: process.execPath,
     acquiredAt: Date.now(),

@@ -4,7 +4,7 @@ import { isFangAISubscriber } from '../utils/auth.js'
 import {
   isChromeExtensionInstalled,
   shouldEnableFangInChrome,
-} from '../utils/claudeInChrome/setup.js'
+} from '../utils/fangInChrome/setup.js'
 import { isRunningOnHomespace } from '../utils/envUtils.js'
 import { useStartupNotification } from './notifs/useStartupNotification.js'
 

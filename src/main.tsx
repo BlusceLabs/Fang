@@ -187,7 +187,7 @@ import {
 } from './interactiveHelpers.js'
 import { initBuiltinPlugins } from './plugins/bundled/index.js'
 /* eslint-enable @typescript-eslint/no-require-imports */
-import { checkQuotaStatus } from './services/claudeAiLimits.js'
+import { checkQuotaStatus } from './services/fangAiLimits.js'
 import {
   getMcpToolsCommandsAndResources,
   prefetchAllMcpResources,
@@ -211,12 +211,12 @@ import { assertMinVersion } from './utils/autoUpdater.js'
 import {
   FANG_IN_CHROME_SKILL_HINT,
   FANG_IN_CHROME_SKILL_HINT_WITH_WEBBROWSER,
-} from './utils/claudeInChrome/prompt.js'
+} from './utils/fangInChrome/prompt.js'
 import {
   setupFangInChrome,
   shouldAutoEnableFangInChrome,
   shouldEnableFangInChrome,
-} from './utils/claudeInChrome/setup.js'
+} from './utils/fangInChrome/setup.js'
 import { getContextWindowForModel } from './utils/context.js'
 import { loadConversationForResume } from './utils/conversationRecovery.js'
 import { buildDeepLinkBanner } from './utils/deepLink/banner.js'
@@ -302,7 +302,7 @@ import { validateUuid } from './utils/uuid.js'
 import { registerMcpAddCommand } from 'src/commands/mcp/addCommand.js'
 import { registerMcpXaaIdpCommand } from 'src/commands/mcp/xaaIdpCommand.js'
 import { logPermissionContextForAnts } from 'src/services/internalLogging.js'
-import { fetchFangAIMcpConfigsIfEligible } from 'src/services/mcp/claudeai.js'
+import { fetchFangAIMcpConfigsIfEligible } from 'src/services/mcp/fangai.js'
 import { clearServerCache } from 'src/services/mcp/client.js'
 import {
   areMcpConfigsAllowedWithEnterpriseMcpConfig,
@@ -324,7 +324,7 @@ import { logContextMetrics } from 'src/utils/api.js'
 import {
   FANG_IN_CHROME_MCP_SERVER_NAME,
   isFangInChromeMCPServer,
-} from 'src/utils/claudeInChrome/common.js'
+} from 'src/utils/fangInChrome/common.js'
 import { registerCleanup } from 'src/utils/cleanupRegistry.js'
 import { eagerParseCliFlag } from 'src/utils/cliArgs.js'
 import { createEmptyAttributionState } from 'src/utils/commitAttribution.js'

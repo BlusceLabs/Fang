@@ -35,6 +35,13 @@ export type CleanupResult = {
   errors: number
 }
 
+export type MaintenanceResult = CleanupResult & {
+  /** True when a recent pass or another process made this run a no-op. */
+  skipped: boolean
+  /** Steps that ran to completion, in order. */
+  completed: string[]
+}
+
 export function addCleanupResults(
   a: CleanupResult,
   b: CleanupResult,
@@ -300,6 +307,12 @@ async function cleanupSingleDirectory(
 export function cleanupOldPlanFiles(): Promise<CleanupResult> {
   const plansDir = join(getFangConfigHomeDir(), 'plans')
   return cleanupSingleDirectory(plansDir, '.md')
+}
+
+/** Prune rescue transcripts diverted from unwritable session files. */
+export function cleanupOldRescueFiles(): Promise<CleanupResult> {
+  const rescueDir = join(getFangConfigHomeDir(), 'rescue')
+  return cleanupSingleDirectory(rescueDir, '.jsonl')
 }
 
 export async function cleanupOldFileHistoryBackups(): Promise<CleanupResult> {
@@ -572,7 +585,28 @@ export async function cleanupOldVersionsThrottled(): Promise<void> {
   }
 }
 
+/** @deprecated Use runBackgroundMaintenance, which returns the pass result. */
 export async function cleanupOldMessageFilesInBackground(): Promise<void> {
+  await runBackgroundMaintenance()
+}
+
+/**
+ * One throttled, cross-process-locked maintenance pass over the cleanup
+ * steps.
+ *
+ * The marker file is both the throttle (its mtime) and the lock, the same
+ * pattern as the npm-cache and version cleanups. Each step is isolated so a
+ * failure never starves the rest, the marker is stamped only after every
+ * step was attempted, and the lock is released in `finally`. Never raises.
+ */
+export async function runBackgroundMaintenance(): Promise<MaintenanceResult> {
+  const result: MaintenanceResult = {
+    skipped: false,
+    messages: 0,
+    errors: 0,
+    completed: [],
+  }
+
   // If settings have validation errors but the user explicitly set cleanupPeriodDays,
   // skip cleanup entirely rather than falling back to the default (30 days).
   // This prevents accidentally deleting files when the user intended a different retention period.
@@ -581,22 +615,82 @@ export async function cleanupOldMessageFilesInBackground(): Promise<void> {
     logForDebugging(
       'Skipping cleanup: settings have validation errors but cleanupPeriodDays was explicitly set. Fix settings errors to enable cleanup.',
     )
-    return
+    result.skipped = true
+    return result
   }
 
-  await cleanupOldMessageFiles()
-  await cleanupOldSessionFiles()
-  await cleanupOldPlanFiles()
-  await cleanupOldFileHistoryBackups()
-  await cleanupOldSessionEnvDirs()
-  await cleanupOldDebugLogs()
-  await cleanupOldImageCaches()
-  await cleanupOldPastes(getCutoffDate())
-  const removedWorktrees = await cleanupStaleAgentWorktrees(getCutoffDate())
-  if (removedWorktrees > 0) {
-    logEvent('tengu_worktree_cleanup', { removed: removedWorktrees })
+  const markerPath = join(getFangConfigHomeDir(), '.maintenance')
+
+  try {
+    const stat = await fs.stat(markerPath)
+    if (Date.now() - stat.mtimeMs < ONE_DAY_MS) {
+      logForDebugging('maintenance: skipping, ran recently')
+      result.skipped = true
+      return result
+    }
+  } catch {
+    // File doesn't exist, proceed with maintenance
   }
+
+  try {
+    await lockfile.lock(markerPath, { retries: 0, realpath: false })
+  } catch {
+    logForDebugging('maintenance: skipping, lock held')
+    result.skipped = true
+    return result
+  }
+
+  const steps: Array<[string, () => Promise<CleanupResult | number | void>]> = [
+    ['message-files', cleanupOldMessageFiles],
+    ['session-files', cleanupOldSessionFiles],
+    ['plans', cleanupOldPlanFiles],
+    ['file-history', cleanupOldFileHistoryBackups],
+    ['session-env', cleanupOldSessionEnvDirs],
+    ['debug-logs', cleanupOldDebugLogs],
+    ['image-caches', cleanupOldImageCaches],
+    ['pastes', () => cleanupOldPastes(getCutoffDate())],
+    ['rescue-files', cleanupOldRescueFiles],
+    ['worktrees', async () => {
+      const removed = await cleanupStaleAgentWorktrees(getCutoffDate())
+      if (removed > 0) {
+        logEvent('tengu_worktree_cleanup', { removed })
+      }
+      return removed
+    }],
+  ]
   if (process.env.USER_TYPE === 'ant') {
-    await cleanupNpmCacheForAnthropicPackages()
+    steps.push(['npm-cache', cleanupNpmCacheForAnthropicPackages])
   }
+
+  try {
+    for (const [name, run] of steps) {
+      try {
+        const step = toCleanupResult(await run())
+        result.messages += step.messages
+        result.errors += step.errors
+        result.completed.push(name)
+      } catch (error) {
+        // A failing step never starves the ones after it.
+        result.errors++
+        logError(error as Error)
+      }
+    }
+    // Throttle completed passes only; an interrupted pass retries next session.
+    try {
+      await fs.writeFile(markerPath, new Date().toISOString())
+    } catch (error) {
+      logError(error as Error)
+    }
+  } finally {
+    await lockfile.unlock(markerPath, { realpath: false }).catch(() => {})
+  }
+
+  return result
+}
+
+function toCleanupResult(value: CleanupResult | number | void): CleanupResult {
+  if (typeof value === 'number') {
+    return { messages: value, errors: 0 }
+  }
+  return value ?? { messages: 0, errors: 0 }
 }

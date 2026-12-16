@@ -7,47 +7,108 @@
 //!
 //! Zero dependencies so the crate builds offline and fast.
 
-/// Strip ANSI escape sequences (CSI, OSC and single-character escapes)
-/// from `input`, returning the printable text.
+use std::slice;
+
+/// Strip ANSI escape sequences (CSI, OSC, DCS/SOS/PM/APC, charset
+/// designators and two-character escapes) from `input`, returning the
+/// printable text.
+///
+/// Unterminated OSC sequences are kept, matching the `strip-ansi` package the
+/// TypeScript fallback uses.
 pub fn strip_ansi(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
     let mut chars = input.chars().peekable();
     while let Some(c) = chars.next() {
+        // C1 CSI without a leading ESC.
+        if c == '\u{9b}' {
+            skip_csi(&mut chars);
+            continue;
+        }
         if c != '\u{1b}' {
             out.push(c);
             continue;
         }
-        match chars.peek() {
+        match chars.peek().copied() {
             // CSI: ESC [ ... final byte in @..~
             Some('[') => {
                 chars.next();
-                for c2 in chars.by_ref() {
-                    if ('@'..='~').contains(&c2) {
-                        break;
-                    }
-                }
+                skip_csi(&mut chars);
             }
-            // OSC: ESC ] ... terminated by BEL or ST (ESC \)
+            // OSC: ESC ] ... terminated by BEL or ST (ESC \).
             Some(']') => {
                 chars.next();
-                while let Some(c2) = chars.next() {
-                    if c2 == '\u{7}' {
+                consume_osc(&mut chars, &mut out);
+            }
+            // DCS/SOS/PM/APC: ESC {P,X,^,_} ... terminated by ST.
+            Some('P' | 'X' | '^' | '_') => {
+                chars.next();
+                consume_string(&mut chars);
+            }
+            // Charset designators and other escapes with intermediates:
+            // ESC + 0x20..0x2F* + one final byte 0x30..~.
+            Some(next) if ('\u{20}'..='\u{2f}').contains(&next) => {
+                while let Some(&c2) = chars.peek() {
+                    if !('\u{20}'..='\u{2f}').contains(&c2) {
                         break;
                     }
-                    if c2 == '\u{1b}' && chars.peek() == Some(&'\\') {
+                    chars.next();
+                }
+                if let Some(&c2) = chars.peek() {
+                    if ('\u{30}'..='\u{7e}').contains(&c2) {
                         chars.next();
-                        break;
                     }
                 }
             }
-            // Other single-character escapes (e.g. ESC c).
+            // Two-character escapes (e.g. ESC =, ESC >).
+            Some(next) if ('\u{30}'..='\u{7e}').contains(&next) => {
+                chars.next();
+            }
             Some(_) => {
                 chars.next();
             }
-            None => {}
+            // A lone trailing ESC is not an escape; keep it.
+            None => out.push(c),
         }
     }
     out
+}
+
+fn skip_csi(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) {
+    for c in chars.by_ref() {
+        if ('@'..='~').contains(&c) {
+            break;
+        }
+    }
+}
+
+fn consume_string(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) {
+    while let Some(c) = chars.next() {
+        if c == '\u{7}' {
+            return;
+        }
+        if c == '\u{1b}' && chars.peek() == Some(&'\\') {
+            chars.next();
+            return;
+        }
+    }
+}
+
+fn consume_osc(chars: &mut std::iter::Peekable<std::str::Chars<'_>>, out: &mut String) {
+    let mut consumed = String::new();
+    while let Some(c) = chars.next() {
+        if c == '\u{7}' {
+            return;
+        }
+        if c == '\u{1b}' && chars.peek() == Some(&'\\') {
+            chars.next();
+            return;
+        }
+        consumed.push(c);
+    }
+    // Unterminated: keep the text, matching strip-ansi.
+    out.push('\u{1b}');
+    out.push(']');
+    out.push_str(&consumed);
 }
 
 /// Display width of one char in terminal cells: 0 for combining marks,
@@ -105,6 +166,95 @@ pub fn count_lines(input: &str) -> usize {
     input.lines().count()
 }
 
+// ===========================================================================
+// C ABI for the TypeScript bridge (loaded with Bun FFI).
+//
+// Every function takes UTF-8 bytes; the string-returning ones write into a
+// caller-provided buffer and return the byte length the result needs. Callers
+// size the buffer from the input length: strip and truncate never grow.
+// Bump ABI_VERSION when a signature changes so a stale shared library is
+// rejected instead of misread.
+// ===========================================================================
+
+pub const ABI_VERSION: u32 = 1;
+
+unsafe fn input<'a>(ptr: *const u8, len: usize) -> &'a [u8] {
+    if ptr.is_null() || len == 0 {
+        &[]
+    } else {
+        slice::from_raw_parts(ptr, len)
+    }
+}
+
+fn as_str(bytes: &[u8]) -> &str {
+    // The bridge always sends TextEncoder output, which is valid UTF-8.
+    std::str::from_utf8(bytes).unwrap_or_default()
+}
+
+fn write_out(out: *mut u8, cap: usize, text: &str) -> usize {
+    let bytes = text.as_bytes();
+    if !out.is_null() && cap > 0 {
+        let n = bytes.len().min(cap);
+        unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), out, n) };
+    }
+    bytes.len()
+}
+
+/// ABI marker: the bridge refuses a library that does not match.
+#[no_mangle]
+pub extern "C" fn fang_abi_version() -> u32 {
+    ABI_VERSION
+}
+
+/// # Safety
+///
+/// `ptr` must point to `len` readable bytes, or be null with `len == 0`.
+/// The Bun FFI bridge upholds this with live typed arrays.
+#[no_mangle]
+pub unsafe extern "C" fn fang_display_width(ptr: *const u8, len: usize) -> usize {
+    let bytes = unsafe { input(ptr, len) };
+    display_width(as_str(bytes))
+}
+
+/// # Safety
+///
+/// As [`fang_display_width`], plus: `out` must point to `cap` writable bytes,
+/// or be null with `cap == 0`.
+#[no_mangle]
+pub unsafe extern "C" fn fang_strip_ansi(
+    ptr: *const u8,
+    len: usize,
+    out: *mut u8,
+    cap: usize,
+) -> usize {
+    let bytes = unsafe { input(ptr, len) };
+    write_out(out, cap, &strip_ansi(as_str(bytes)))
+}
+
+/// # Safety
+///
+/// As [`fang_strip_ansi`].
+#[no_mangle]
+pub unsafe extern "C" fn fang_truncate_width(
+    ptr: *const u8,
+    len: usize,
+    max_width: usize,
+    out: *mut u8,
+    cap: usize,
+) -> usize {
+    let bytes = unsafe { input(ptr, len) };
+    write_out(out, cap, &truncate_to_width(as_str(bytes), max_width))
+}
+
+/// # Safety
+///
+/// As [`fang_display_width`].
+#[no_mangle]
+pub unsafe extern "C" fn fang_count_lines(ptr: *const u8, len: usize) -> usize {
+    let bytes = unsafe { input(ptr, len) };
+    count_lines(as_str(bytes))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -142,5 +292,31 @@ mod tests {
         assert_eq!(count_lines(""), 0);
         assert_eq!(count_lines("a"), 1);
         assert_eq!(count_lines("a\nb\nc"), 3);
+    }
+
+    #[test]
+    fn strips_dcs_and_apc_strings() {
+        assert_eq!(strip_ansi("\u{1b}P1;2|payload\u{1b}\\after"), "after");
+        assert_eq!(strip_ansi("\u{1b}_Gpayload\u{1b}\\after"), "after");
+    }
+
+    #[test]
+    fn strips_charset_designators() {
+        assert_eq!(strip_ansi("\u{1b}(Btext"), "text");
+    }
+
+    #[test]
+    fn strips_c1_csi() {
+        assert_eq!(strip_ansi("\u{9b}31mred"), "red");
+    }
+
+    #[test]
+    fn keeps_a_lone_trailing_esc() {
+        assert_eq!(strip_ansi("lone\u{1b}"), "lone\u{1b}");
+    }
+
+    #[test]
+    fn keeps_unterminated_osc() {
+        assert_eq!(strip_ansi("\u{1b}]8;;nope"), "\u{1b}]8;;nope");
     }
 }

@@ -5,8 +5,8 @@ import { Text } from 'src/ink.js'
 import {
   getRateLimitWarning,
   getUsingOverageText,
-} from 'src/services/claudeAiLimits.js'
-import { useFangAiLimits } from 'src/services/claudeAiLimitsHook.js'
+} from 'src/services/fangAiLimits.js'
+import { useFangAiLimits } from 'src/services/fangAiLimitsHook.js'
 import { getSubscriptionType } from 'src/utils/auth.js'
 import { hasFangAiBillingAccess } from 'src/utils/billing.js'
 import { getIsRemoteMode } from '../../bootstrap/state.js'

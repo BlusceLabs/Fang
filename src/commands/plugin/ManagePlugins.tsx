@@ -82,6 +82,7 @@ import {
 } from '../../utils/plugins/pluginOptionsStorage.js'
 import { isPluginBlockedByPolicy } from '../../utils/plugins/pluginPolicy.js'
 import { getPluginEditableScopes } from '../../utils/plugins/pluginStartupCheck.js'
+import { parsePluginServerName } from '../../utils/plugins/serverName.js'
 import {
   getSettings_DEPRECATED,
   getSettingsForSource,
@@ -675,15 +676,11 @@ export function ManagePlugins({
       Array<{ displayName: string; client: MCPServerConnection }>
     >()
     for (const client of mcpClients) {
-      if (client.name.startsWith('plugin:')) {
-        const parts = client.name.split(':')
-        if (parts.length >= 3) {
-          const pluginName = parts[1]!
-          const serverName = parts.slice(2).join(':')
-          const existing = pluginMcpMap.get(pluginName) || []
-          existing.push({ displayName: serverName, client })
-          pluginMcpMap.set(pluginName, existing)
-        }
+      const scoped = parsePluginServerName(client.name)
+      if (scoped && scoped.serverName) {
+        const existing = pluginMcpMap.get(scoped.pluginName) || []
+        existing.push({ displayName: scoped.serverName, client })
+        pluginMcpMap.set(scoped.pluginName, existing)
       }
     }
 

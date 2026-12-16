@@ -1,5 +1,5 @@
 import { formatTotalCost } from '../../cost-tracker.js'
-import { currentLimits } from '../../services/claudeAiLimits.js'
+import { currentLimits } from '../../services/fangAiLimits.js'
 import type { LocalCommandCall } from '../../types/command.js'
 import { isFangAISubscriber } from '../../utils/auth.js'
 

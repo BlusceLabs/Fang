@@ -1,7 +1,7 @@
 import { feature } from 'bun:bundle'
-import { shouldAutoEnableFangInChrome } from 'src/utils/claudeInChrome/setup.js'
+import { shouldAutoEnableFangInChrome } from 'src/utils/fangInChrome/setup.js'
 import { registerBatchSkill } from './batch.js'
-import { registerFangInChromeSkill } from './claudeInChrome.js'
+import { registerFangInChromeSkill } from './fangInChrome.js'
 import { registerDebugSkill } from './debug.js'
 import { registerKeybindingsSkill } from './keybindings.js'
 import { registerLoremIpsumSkill } from './loremIpsum.js'
@@ -63,7 +63,7 @@ export function initBundledSkills(): void {
   }
   if (feature('BUILDING_CLAUDE_APPS')) {
     /* eslint-disable @typescript-eslint/no-require-imports */
-    const { registerFangApiSkill } = require('./claudeApi.js')
+    const { registerFangApiSkill } = require('./fangApi.js')
     /* eslint-enable @typescript-eslint/no-require-imports */
     registerFangApiSkill()
   }

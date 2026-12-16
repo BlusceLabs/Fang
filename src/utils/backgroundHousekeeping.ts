@@ -16,8 +16,8 @@ const registerProtocolModule = feature('LODESTONE')
 import { getIsInteractive, getLastInteractionTime } from '../bootstrap/state.js'
 import {
   cleanupNpmCacheForAnthropicPackages,
-  cleanupOldMessageFilesInBackground,
   cleanupOldVersionsThrottled,
+  runBackgroundMaintenance,
 } from './cleanup.js'
 import { cleanupOldVersions } from './nativeInstaller/index.js'
 import { autoUpdateMarketplacesAndPluginsInBackground } from './plugins/pluginAutoupdate.js'
@@ -56,7 +56,7 @@ export function startBackgroundHousekeeping(): void {
 
     if (needsCleanup) {
       needsCleanup = false
-      await cleanupOldMessageFilesInBackground()
+      await runBackgroundMaintenance()
     }
 
     // If the user did something in the last minute, don't make them wait for these slow operations to run.

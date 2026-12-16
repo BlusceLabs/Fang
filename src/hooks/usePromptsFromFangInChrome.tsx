@@ -11,7 +11,7 @@ import type { PermissionMode } from '../types/permissions.js'
 import {
   FANG_IN_CHROME_MCP_SERVER_NAME,
   isTrackedFangInChromeTabId,
-} from '../utils/claudeInChrome/common.js'
+} from '../utils/fangInChrome/common.js'
 import { lazySchema } from '../utils/lazySchema.js'
 import { enqueuePendingNotification } from '../utils/messageQueueManager.js'
 

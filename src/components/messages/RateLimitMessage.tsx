@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { extraUsage } from 'src/commands/extra-usage/index.js'
 import { Box, Text } from 'src/ink.js'
-import { useFangAiLimits } from 'src/services/claudeAiLimitsHook.js'
+import { useFangAiLimits } from 'src/services/fangAiLimitsHook.js'
 import { shouldProcessMockLimits } from 'src/services/rateLimitMocking.js' // Used for /mock-limits command
 import {
   getRateLimitTier,

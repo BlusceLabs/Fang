@@ -10,7 +10,7 @@ import {
 } from '../utils/auth.js'
 import { hasFangAiBillingAccess } from '../utils/billing.js'
 import { formatResetTime } from '../utils/format.js'
-import type { FangAILimits } from './claudeAiLimits.js'
+import type { FangAILimits } from './fangAiLimits.js'
 
 const FEEDBACK_CHANNEL_ANT = '#briarpatch-cc'
 

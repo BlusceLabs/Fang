@@ -1,0 +1,54 @@
+name: deploy-production
+
+on:
+  push:
+    tags:
+      - 'v*'
+      - '!v*-*'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  verify-and-snapshot:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+
+      - name: Setup Bun
+        uses: ./.github/actions/setup-bun
+
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Checks
+        run: bun run check
+
+      - name: Create verified source snapshot
+        env:
+          DEPLOYMENT_STAGE: production
+        shell: bash
+        run: |
+          archive="$RUNNER_TEMP/fang-${DEPLOYMENT_STAGE}-${GITHUB_SHA}.tar.gz"
+          git archive --format=tar.gz --output="$archive" HEAD
+          checksum="$(sha256sum "$archive" | cut -d' ' -f1)"
+          printf 'stage=%s\nref=%s\ncommit=%s\nartifact=source-only, not an installable release\nsha256=%s\n' \
+            "$DEPLOYMENT_STAGE" "$GITHUB_REF" "$GITHUB_SHA" "$checksum" \
+            > "$RUNNER_TEMP/deployment-manifest.txt"
+
+      - name: Upload source snapshot
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fang-production-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/fang-production-${{ github.sha }}.tar.gz
+            ${{ runner.temp }}/deployment-manifest.txt
+          retention-days: 90
+          if-no-files-found: error

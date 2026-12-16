@@ -4,6 +4,9 @@ import '../macroRuntime.js'
 // Free the emergency disk reserve before anything else when the disk is full,
 // so this process can start, explain, and clean up.
 import { ensureReserve, getConfiguredReserveMegabytes, releaseReserveIfFull } from '../utils/diskSpace.js'
+import { existsSync } from 'fs'
+import { join } from 'path'
+import { getFangConfigHomeDir } from '../utils/envUtils.js'
 releaseReserveIfFull()
 ensureReserve(getConfiguredReserveMegabytes())
 // Re-apply model provider choices saved by the login/provider UI.
@@ -88,14 +91,14 @@ async function main(): Promise<void> {
   if (process.argv[2] === '--claude-in-chrome-mcp') {
     profileCheckpoint('cli_claude_in_chrome_mcp_path')
     const { runFangInChromeMcpServer } = await import(
-      '../utils/claudeInChrome/mcpServer.js'
+      '../utils/fangInChrome/mcpServer.js'
     )
     await runFangInChromeMcpServer()
     return
   } else if (process.argv[2] === '--chrome-native-host') {
     profileCheckpoint('cli_chrome_native_host_path')
     const { runChromeNativeHost } = await import(
-      '../utils/claudeInChrome/chromeNativeHost.js'
+      '../utils/fangInChrome/chromeNativeHost.js'
     )
     await runChromeNativeHost()
     return
@@ -301,6 +304,26 @@ async function main(): Promise<void> {
   // option building (not just inside the action handler).
   if (args.includes('--bare')) {
     process.env.FANG_SIMPLE = '1'
+  }
+
+  // A self-update killed mid-write leaves a half-edited module behind; restore
+  // it before the rest of the checkout is imported.
+  const selfUpdateJournal = join(
+    getFangConfigHomeDir(),
+    'self-update',
+    'inflight.json',
+  )
+  if (existsSync(selfUpdateJournal)) {
+    const { recoverInterruptedSelfUpdate } = await import(
+      '../services/selfUpdate/index.js'
+    )
+    const recovery = await recoverInterruptedSelfUpdate()
+    if (recovery.recovered) {
+      // biome-ignore lint/suspicious/noConsole:: intentional console output
+      console.error(
+        `Recovered an interrupted self-update of ${recovery.path ?? 'a source file'}.`,
+      )
+    }
   }
 
   // No special flags detected, load and run the full CLI

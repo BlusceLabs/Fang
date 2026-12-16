@@ -8,7 +8,7 @@ import {
   getLargeMemoryFiles,
   getMemoryFiles,
   MAX_MEMORY_CHARACTER_COUNT,
-} from './claudemd.js'
+} from './fangmd.js'
 import { getDoctorDiagnostic } from './doctorDiagnostic.js'
 import {
   getAWSRegion,

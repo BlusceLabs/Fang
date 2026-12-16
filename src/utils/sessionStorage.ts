@@ -4,7 +4,7 @@ import type { Dirent } from 'fs'
 // Sync fs primitives for readFileTailSync â€” separate from fs/promises
 // imports above. Named (not wildcard) per FANG.md style; no collisions
 // with the async-suffixed names.
-import { closeSync, fstatSync, openSync, readSync } from 'fs'
+import { appendFileSync, closeSync, fstatSync, mkdirSync, openSync, readSync } from 'fs'
 import {
   appendFile as fsAppendFile,
   open as fsOpen,
@@ -206,6 +206,37 @@ export function isEphemeralToolProgress(dataType: unknown): boolean {
 
 export function getProjectsDir(): string {
   return join(getFangConfigHomeDir(), 'projects')
+}
+
+/**
+ * Append transcript lines to a rescue file when the session file cannot be
+ * written (store replaced or made unwritable under a live process). The
+ * rescue keeps the same JSONL text under <config>/rescue/<source name>, so
+ * nothing is lost; the maintenance pass prunes old rescue files.
+ *
+ * Returns the rescue path, or null when there was nothing to write or the
+ * rescue write also failed.
+ */
+export function divertTranscriptJsonl(
+  filePath: string,
+  data: string,
+): string | null {
+  if (!filePath || !data) {
+    return null
+  }
+  const rescueDir = join(getFangConfigHomeDir(), 'rescue')
+  const rescuePath = join(rescueDir, `${basename(filePath, '.jsonl')}.jsonl`)
+  try {
+    mkdirSync(rescueDir, { recursive: true, mode: 0o700 })
+    appendFileSync(rescuePath, data, { mode: 0o600 })
+    return rescuePath
+  } catch (error) {
+    logForDebugging(
+      `Failed to rescue transcript to ${rescuePath}: ${errorMessage(error)}`,
+      { level: 'error' },
+    )
+    return null
+  }
 }
 
 export function getTranscriptPath(): string {
@@ -650,6 +681,9 @@ class Project {
         await mkdir(dirname(filePath), { recursive: true, mode: 0o700 })
         await fsAppendFile(filePath, data, { mode: 0o600 })
       } catch (error) {
+        // Still failing: divert the batch to a rescue file before surfacing
+        // the notice, so a store replaced under a live process loses nothing.
+        const rescuePath = divertTranscriptJsonl(filePath, data)
         // Still failing: classify and surface a plain-language notice.
         const failure = describeStorageFailure(error)
         setLastInitError(errorMessage(error))
@@ -658,7 +692,7 @@ class Project {
             failure.code as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
         })
         logForDebugging(
-          `Failed to write transcript ${filePath}: ${failure.gloss} (${failure.code}) - ${storageFailureDetails(error)}`,
+          `Failed to write transcript ${filePath}: ${failure.gloss} (${failure.code}) - ${storageFailureDetails(error)}${rescuePath ? `; diverted to ${rescuePath}` : ''}`,
           { level: 'error' },
         )
       }

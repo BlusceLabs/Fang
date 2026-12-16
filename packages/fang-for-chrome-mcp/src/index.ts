@@ -1,5 +1,5 @@
 /**
- * Local build of `@ant/claude-for-chrome-mcp`.
+ * Local build of `@ant/fang-for-chrome-mcp`.
  *
  * Exposes the surface the CLI imports: `BROWSER_TOOLS` (tool name list used to
  * build `mcp__claude-in-chrome__*` names), the `ClaudeForChromeContext` /
@@ -126,7 +126,7 @@ export function createClaudeForChromeMcpServer(
   )
   server.setRequestHandler(CallToolRequestSchema, async request => {
     throw new Error(
-      `[claude-for-chrome-mcp] Tool "${request.params.name}" is not available: the local build of @ant/claude-for-chrome-mcp does not include the browser-extension bridge.`,
+      `[fang-for-chrome-mcp] Tool "${request.params.name}" is not available: the local build of @ant/fang-for-chrome-mcp does not include the browser-extension bridge"`,
     )
   })
   return server

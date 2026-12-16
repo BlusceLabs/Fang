@@ -1,0 +1,13 @@
+# Lint policy for the fang-utils crate: the banned-API and complexity sections
+# of the Python project's ruff config, in the Rust toolchain's terms.
+# Levels live in Cargo.toml ([lints]); this file configures the lints that
+# take parameters.
+
+# Banned APIs carry their replacement in the message, like ruff's
+# [lint.flake8-tidy-imports.banned-api] entries.
+disallowed-methods = [
+    { path = "std::process::exit", reason = "Return ExitCode from main instead, so destructors run and callers see a normal exit status." },
+]
+
+# Ruff's [lint.mccabe] max-complexity = 20.
+cognitive-complexity-threshold = 20

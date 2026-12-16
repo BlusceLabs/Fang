@@ -11,8 +11,8 @@ import { openBrowser } from '../../utils/browser.js'
 import {
   FANG_IN_CHROME_MCP_SERVER_NAME,
   openInChrome,
-} from '../../utils/claudeInChrome/common.js'
-import { isChromeExtensionInstalled } from '../../utils/claudeInChrome/setup.js'
+} from '../../utils/fangInChrome/common.js'
+import { isChromeExtensionInstalled } from '../../utils/fangInChrome/setup.js'
 import { getGlobalConfig, saveGlobalConfig } from '../../utils/config.js'
 import { env } from '../../utils/env.js'
 import { isRunningOnHomespace } from '../../utils/envUtils.js'

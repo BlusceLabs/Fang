@@ -4,7 +4,7 @@ import { registerBundledSkill } from '../bundledSkills.js'
 
 // fangApiContent.js bundles 247KB of .md strings. Lazy-load inside
 // getPromptForCommand so they only enter memory when /fang-api is invoked.
-type SkillContent = typeof import('./claudeApiContent.js')
+type SkillContent = typeof import('./fangApiContent.js')
 
 type DetectedLanguage =
   | 'python'
@@ -187,7 +187,7 @@ export function registerFangApiSkill(): void {
     allowedTools: ['Read', 'Grep', 'Glob', 'WebFetch'],
     userInvocable: true,
     async getPromptForCommand(args) {
-      const content = await import('./claudeApiContent.js')
+      const content = await import('./fangApiContent.js')
       const lang = await detectLanguage()
       const prompt = buildPrompt(lang, args, content)
       return [{ type: 'text', text: prompt }]

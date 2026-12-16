@@ -1,0 +1,8 @@
+# Formatting policy for the fang-utils crate, mirroring the Python project's
+# formatter block: 88 columns, 4-space indent, spaces over tabs, automatic
+# line endings, magic trailing commas respected (rustfmt's default).
+max_width = 88
+tab_spaces = 4
+hard_tabs = false
+newline_style = "Auto"
+edition = "2021"
