@@ -1,9 +1,9 @@
 /**
- * Types for the Claude.ai OAuth flow, token storage and referral (guest
+ * Types for the Fang.ai OAuth flow, token storage and referral (guest
  * passes) API.
  */
 
-/** Subscription plan of a Claude.ai account. */
+/** Subscription plan of a Fang.ai account. */
 export type SubscriptionType = 'pro' | 'max' | 'team' | 'enterprise'
 
 /**
@@ -63,8 +63,8 @@ export type OAuthProfileResponse = {
     display_name?: string
     created_at?: string
     /** Entitlements reported by the profile endpoint. */
-    has_claude_max?: boolean
-    has_claude_pro?: boolean
+    has_fang_max?: boolean
+    has_fang_pro?: boolean
   }
   organization: {
     uuid: string

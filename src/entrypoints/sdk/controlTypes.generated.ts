@@ -36,9 +36,9 @@ import {
   SDKControlGenerateSessionTitleRequestSchema,
   SDKControlSideQuestionRequestSchema,
   SDKControlChannelEnableRequestSchema,
-  SDKControlClaudeAuthenticateRequestSchema,
-  SDKControlClaudeOauthCallbackRequestSchema,
-  SDKControlClaudeOauthWaitForCompletionRequestSchema,
+  SDKControlFangAuthenticateRequestSchema,
+  SDKControlFangOauthCallbackRequestSchema,
+  SDKControlFangOauthWaitForCompletionRequestSchema,
   SDKControlMcpAuthenticateRequestSchema,
   SDKControlMcpClearAuthRequestSchema,
   SDKControlMcpOauthCallbackUrlRequestSchema,
@@ -90,9 +90,9 @@ export type SDKControlEndSessionRequest = z.infer<ReturnType<typeof SDKControlEn
 export type SDKControlGenerateSessionTitleRequest = z.infer<ReturnType<typeof SDKControlGenerateSessionTitleRequestSchema>>
 export type SDKControlSideQuestionRequest = z.infer<ReturnType<typeof SDKControlSideQuestionRequestSchema>>
 export type SDKControlChannelEnableRequest = z.infer<ReturnType<typeof SDKControlChannelEnableRequestSchema>>
-export type SDKControlClaudeAuthenticateRequest = z.infer<ReturnType<typeof SDKControlClaudeAuthenticateRequestSchema>>
-export type SDKControlClaudeOauthCallbackRequest = z.infer<ReturnType<typeof SDKControlClaudeOauthCallbackRequestSchema>>
-export type SDKControlClaudeOauthWaitForCompletionRequest = z.infer<ReturnType<typeof SDKControlClaudeOauthWaitForCompletionRequestSchema>>
+export type SDKControlFangAuthenticateRequest = z.infer<ReturnType<typeof SDKControlFangAuthenticateRequestSchema>>
+export type SDKControlFangOauthCallbackRequest = z.infer<ReturnType<typeof SDKControlFangOauthCallbackRequestSchema>>
+export type SDKControlFangOauthWaitForCompletionRequest = z.infer<ReturnType<typeof SDKControlFangOauthWaitForCompletionRequestSchema>>
 export type SDKControlMcpAuthenticateRequest = z.infer<ReturnType<typeof SDKControlMcpAuthenticateRequestSchema>>
 export type SDKControlMcpClearAuthRequest = z.infer<ReturnType<typeof SDKControlMcpClearAuthRequestSchema>>
 export type SDKControlMcpOauthCallbackUrlRequest = z.infer<ReturnType<typeof SDKControlMcpOauthCallbackUrlRequestSchema>>

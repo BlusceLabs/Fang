@@ -5,9 +5,9 @@ import { join } from 'path'
 
 // Memoized: 150+ callers, many on hot paths. Keyed off the config-dir env
 // vars so tests that change them get a fresh value without explicit
-// cache.clear. FANG_CONFIG_DIR is the Fang-native override; CLAUDE_CONFIG_DIR
+// cache.clear. FANG_CONFIG_DIR is the Fang-native override; FANG_CONFIG_DIR
 // is still honored for compatibility.
-export const getClaudeConfigHomeDir = memoize(
+export const getFangConfigHomeDir = memoize(
   (): string => {
     const explicit = process.env.FANG_CONFIG_DIR
     if (explicit) return explicit.normalize('NFC')
@@ -17,7 +17,7 @@ export const getClaudeConfigHomeDir = memoize(
 )
 
 export function getTeamsDir(): string {
-  return join(getClaudeConfigHomeDir(), 'teams')
+  return join(getFangConfigHomeDir(), 'teams')
 }
 
 /**
@@ -109,7 +109,7 @@ export function getDefaultVertexRegion(): string {
 
 /**
  * Check if bash commands should maintain project working directory (reset to original after each command)
- * @returns true if CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR is set to a truthy value
+ * @returns true if FANG_BASH_MAINTAIN_PROJECT_WORKING_DIR is set to a truthy value
  */
 export function shouldMaintainProjectWorkingDir(): boolean {
   return isEnvTruthy(process.env.FANG_BASH_MAINTAIN_PROJECT_WORKING_DIR)
@@ -153,7 +153,7 @@ export function isInProtectedNamespace(): boolean {
 /**
  * Model prefix Ã¢â€ â€™ env var for Vertex region overrides.
  * Order matters: more specific prefixes must come before less specific ones
- * (e.g., 'claude-opus-4-1' before 'claude-opus-4').
+ * (e.g., 'fang-opus-4-1' before 'fang-opus-4').
  */
 const VERTEX_REGION_OVERRIDES: ReadonlyArray<[string, string]> = [
   ['claude-haiku-4-5', 'VERTEX_REGION_CLAUDE_HAIKU_4_5'],

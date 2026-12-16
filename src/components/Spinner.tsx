@@ -529,7 +529,7 @@ function BriefSpinner({
       s.remoteBackgroundTaskCount,
   )
 
-  // Connection trouble overrides the verb â€” `claude assistant` is a pure viewer,
+  // Connection trouble overrides the verb â€” `fang assistant` is a pure viewer,
   // nothing useful is happening while the WS is down.
   const showConnWarning =
     connStatus === 'reconnecting' || connStatus === 'disconnected'

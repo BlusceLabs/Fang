@@ -33,9 +33,9 @@ import { AppStateProvider } from './state/AppState.js'
 import { onChangeAppState } from './state/onChangeAppState.js'
 import { normalizeApiKeyForConfig } from './utils/authPortable.js'
 import {
-  getExternalClaudeMdIncludes,
+  getExternalFangMdIncludes,
   getMemoryFiles,
-  shouldShowClaudeMdExternalIncludesWarning,
+  shouldShowFangMdExternalIncludesWarning,
 } from './utils/claudemd.js'
 import {
   checkHasTrustDialogAccepted,
@@ -209,7 +209,7 @@ export async function showSetupScreens(
 
   // Always show the trust dialog in interactive sessions, regardless of permission mode.
   // The trust dialog is the workspace trust boundary â€” it warns about untrusted repos
-  // and checks CLAUDE.md external includes. bypassPermissions mode
+  // and checks FANG.md external includes. bypassPermissions mode
   // only affects tool execution permissions, not workspace trust.
   // Note: non-interactive sessions (CI/CD with -p) never reach showSetupScreens at all.
   // Skip permission checks in claubbit
@@ -245,9 +245,9 @@ export async function showSetupScreens(
       await handleMcpjsonServerApprovals(root)
     }
 
-    // Check for claude.md includes that need approval
-    if (await shouldShowClaudeMdExternalIncludesWarning()) {
-      const externalIncludes = getExternalClaudeMdIncludes(
+    // Check for fang.md includes that need approval
+    if (await shouldShowFangMdExternalIncludesWarning()) {
+      const externalIncludes = getExternalFangMdIncludes(
         await getMemoryFiles(true),
       )
       const { ClaudeMdExternalIncludesDialog } = await import(
@@ -412,7 +412,7 @@ export async function showSetupScreens(
     }
   }
 
-  // Show Chrome onboarding for first-time Claude in Chrome users
+  // Show Chrome onboarding for first-time Fang in Chrome users
   if (
     claudeInChrome &&
     !getGlobalConfig().hasCompletedClaudeInChromeOnboarding

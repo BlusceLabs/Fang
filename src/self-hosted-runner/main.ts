@@ -1,5 +1,5 @@
 /**
- * `claude self-hosted-runner` - headless runner for the SelfHostedRunner
+ * `fang self-hosted-runner` - headless runner for the SelfHostedRunner
  * WorkerService API.
  *
  * Registers once, then polls for work. The poll request IS the heartbeat, so
@@ -7,7 +7,7 @@
  * knows it is alive.
  *
  * Usage:
- *   claude self-hosted-runner [--api-url <url>] [--token <token>]
+ *   fang self-hosted-runner [--api-url <url>] [--token <token>]
  *     [--name <runner-name>] [--workspace-root <dir>]
  *     [--permission-mode <mode>] [--verbose]
  */
@@ -89,7 +89,7 @@ function sleep(ms: number): Promise<void> {
   })
 }
 
-/** Entrypoint for `claude self-hosted-runner`. */
+/** Entrypoint for `fang self-hosted-runner`. */
 export async function selfHostedRunnerMain(args: string[]): Promise<void> {
   const options = parseArgs(args)
   const debug = (message: string): void => {

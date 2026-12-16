@@ -194,7 +194,7 @@ export async function applySkillImprovement(
   const { join } = await import('path')
   const fs = await import('fs/promises')
 
-  // Skills live at .claude/skills/<name>/SKILL.md relative to CWD
+  // Skills live at .fang/skills/<name>/SKILL.md relative to CWD
   const filePath = join(getCwd(), '.fang', 'skills', skillName, 'SKILL.md')
 
   let currentContent: string

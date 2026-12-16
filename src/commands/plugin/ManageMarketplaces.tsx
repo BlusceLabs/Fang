@@ -124,7 +124,7 @@ export function ManageMarketplaces({
           })
         }
 
-        // Sort: claude-plugin-directory first, then alphabetically
+        // Sort: fang-plugin-directory first, then alphabetically
         states.sort((a, b) => {
           if (a.name === 'claude-plugin-directory') return -1
           if (b.name === 'claude-plugin-directory') return 1
@@ -317,7 +317,7 @@ export function ManageMarketplaces({
         })
       }
 
-      // Sort: claude-plugin-directory first, then alphabetically
+      // Sort: fang-plugin-directory first, then alphabetically
       newStates.sort((a, b) => {
         if (a.name === 'claude-plugin-directory') return -1
         if (b.name === 'claude-plugin-directory') return 1

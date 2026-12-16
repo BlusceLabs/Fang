@@ -6,15 +6,15 @@ import {
   getRateLimitWarning,
   getUsingOverageText,
 } from 'src/services/claudeAiLimits.js'
-import { useClaudeAiLimits } from 'src/services/claudeAiLimitsHook.js'
+import { useFangAiLimits } from 'src/services/claudeAiLimitsHook.js'
 import { getSubscriptionType } from 'src/utils/auth.js'
-import { hasClaudeAiBillingAccess } from 'src/utils/billing.js'
+import { hasFangAiBillingAccess } from 'src/utils/billing.js'
 import { getIsRemoteMode } from '../../bootstrap/state.js'
 
 export function useRateLimitWarningNotification(model: string): void {
   const { addNotification } = useNotifications()
-  const claudeAiLimits = useClaudeAiLimits()
-  // claudeAiLimits reference is stable until statusListeners fire (API
+  const claudeAiLimits = useFangAiLimits()
+  // fangAiLimits reference is stable until statusListeners fire (API
   // response), so these skip the Intl formatting work on most REPL renders.
   const rateLimitWarning = useMemo(
     () => getRateLimitWarning(claudeAiLimits, model),
@@ -26,7 +26,7 @@ export function useRateLimitWarningNotification(model: string): void {
   )
   const shownWarningRef = useRef<string | null>(null)
   const subscriptionType = getSubscriptionType()
-  const hasBillingAccess = hasClaudeAiBillingAccess()
+  const hasBillingAccess = hasFangAiBillingAccess()
   const isTeamOrEnterprise =
     subscriptionType === 'team' || subscriptionType === 'enterprise'
 

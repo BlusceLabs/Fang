@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { getOauthProfileFromApiKey } from 'src/services/oauth/getOauthProfile.js'
-import { isClaudeAISubscriber } from 'src/utils/auth.js'
+import { isFangAISubscriber } from 'src/utils/auth.js'
 import { Text } from '../../ink.js'
 import { logEvent } from '../../services/analytics/index.js'
 import { getGlobalConfig, saveGlobalConfig } from '../../utils/config.js'
@@ -16,7 +16,7 @@ export function useCanSwitchToExistingSubscription(): void {
     if ((getGlobalConfig().subscriptionNoticeCount ?? 0) >= MAX_SHOW_COUNT) {
       return null
     }
-    const subscriptionType = await getExistingClaudeSubscription()
+    const subscriptionType = await getExistingFangSubscription()
     if (subscriptionType === null) return null
 
     saveGlobalConfig(current => ({
@@ -45,9 +45,9 @@ export function useCanSwitchToExistingSubscription(): void {
  * Checks if the user has a subscription but is not currently logged into it.
  * This helps inform users they should run /login to access their subscription.
  */
-async function getExistingClaudeSubscription(): Promise<'Max' | 'Pro' | null> {
+async function getExistingFangSubscription(): Promise<'Max' | 'Pro' | null> {
   // If already using subscription auth, there is nothing to switch to
-  if (isClaudeAISubscriber()) {
+  if (isFangAISubscriber()) {
     return null
   }
   const profile = await getOauthProfileFromApiKey()
@@ -55,11 +55,11 @@ async function getExistingClaudeSubscription(): Promise<'Max' | 'Pro' | null> {
     return null
   }
 
-  if (profile.account.has_claude_max) {
+  if (profile.account.has_fang_max) {
     return 'Max'
   }
 
-  if (profile.account.has_claude_pro) {
+  if (profile.account.has_fang_pro) {
     return 'Pro'
   }
 

@@ -86,7 +86,7 @@ export function WorkflowMultiselectDialog({
         <Text dimColor>
           More workflow examples (issue triage, CI fixes, etc.) at:{' '}
           <Link url="https://github.com/anthropics/claude-code-action/blob/main/examples/">
-            https://github.com/anthropics/claude-code-action/blob/main/examples/
+            https://github.com/anthropics/fang-code-action/blob/main/examples/
           </Link>
         </Text>
       </Box>

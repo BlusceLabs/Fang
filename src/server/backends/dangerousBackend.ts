@@ -1,5 +1,5 @@
 /**
- * Session backend: spawns a local `claude` subprocess speaking stream-json.
+ * Session backend: spawns a local `fang` subprocess speaking stream-json.
  *
  * Named "dangerous" because the child runs with the host's filesystem and
  * shell access (no sandbox) - it is the default backend for trusted local use.

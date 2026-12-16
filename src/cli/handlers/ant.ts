@@ -69,7 +69,7 @@ async function resolveLog(
   return logs.find(log => getSessionIdFromLog(log) === logId) ?? null
 }
 
-/** `claude log [number|sessionId]` - render a stored conversation. */
+/** `fang log [number|sessionId]` - render a stored conversation. */
 export async function logHandler(
   logId: string | number | undefined,
 ): Promise<void> {
@@ -83,7 +83,7 @@ export async function logHandler(
   process.stdout.write(text + '\n')
 }
 
-/** `claude error [number]` - show a recent error log entry. */
+/** `fang error [number]` - show a recent error log entry. */
 export async function errorHandler(number: number | undefined): Promise<void> {
   const errorsDir = CACHE_PATHS.errors()
   let files: string[]
@@ -161,7 +161,7 @@ async function readMessagesFromPath(filePath: string): Promise<Message[]> {
   return []
 }
 
-/** `claude export <source> <outputFile>` - render a conversation to text. */
+/** `fang export <source> <outputFile>` - render a conversation to text. */
 export async function exportHandler(
   source: string,
   outputFile: string,
@@ -191,7 +191,7 @@ export async function exportHandler(
   process.stderr.write(`Exported ${messages.length} messages to ${outputFile}\n`)
 }
 
-/** `claude task create <subject>` */
+/** `fang task create <subject>` */
 export async function taskCreateHandler(
   subject: string,
   opts: { description?: string; list?: string },
@@ -207,7 +207,7 @@ export async function taskCreateHandler(
   process.stdout.write(`Created task #${id} in ${listId}\n`)
 }
 
-/** `claude task list` */
+/** `fang task list` */
 export async function taskListHandler(opts: {
   list?: string
   pending?: boolean
@@ -229,7 +229,7 @@ export async function taskListHandler(opts: {
   process.stdout.write(tasks.map(formatTask).join('\n\n') + '\n')
 }
 
-/** `claude task get <id>` */
+/** `fang task get <id>` */
 export async function taskGetHandler(
   id: string,
   opts: { list?: string },
@@ -243,7 +243,7 @@ export async function taskGetHandler(
   process.stdout.write(formatTask(task) + '\n')
 }
 
-/** `claude task update <id>` */
+/** `fang task update <id>` */
 export async function taskUpdateHandler(
   id: string,
   opts: {
@@ -280,7 +280,7 @@ export async function taskUpdateHandler(
   process.stdout.write(`Updated task #${id}\n`)
 }
 
-/** `claude task dir` */
+/** `fang task dir` */
 export async function taskDirHandler(opts: { list?: string }): Promise<void> {
   process.stdout.write(getTasksDir(taskListId(opts.list)) + '\n')
 }
@@ -299,7 +299,7 @@ function collectCommandNames(
   return names
 }
 
-/** `claude completion <shell>` - emit a completion script. */
+/** `fang completion <shell>` - emit a completion script. */
 export async function completionHandler(
   shell: string,
   opts: { output?: string },

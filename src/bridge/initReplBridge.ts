@@ -100,7 +100,7 @@ export type InitBridgeOptions = {
   perpetual?: boolean
   /**
    * When true, the bridge only forwards events outbound (no SSE inbound
-   * stream). Used by CCR mirror mode Ã¢â‚¬â€ local sessions visible on claude.ai
+   * stream). Used by CCR mirror mode Ã¢â‚¬â€ local sessions visible on fang.ai
    * without enabling inbound control.
    */
   outboundOnly?: boolean
@@ -141,7 +141,7 @@ export async function initReplBridge(
   // since each implementation has its own floor (tengu_bridge_min_version
   // for v1, tengu_bridge_repl_v2_config.min_version for v2).
 
-  // 2. Check OAuth Ã¢â‚¬â€ must be signed in with claude.ai. Runs before the
+  // 2. Check OAuth Ã¢â‚¬â€ must be signed in with fang.ai. Runs before the
   // policy check so console-auth users get the actionable "/login" hint
   // instead of a misleading policy error from a stale/wrong-org cache.
   if (!getBridgeAccessToken()) {
@@ -161,7 +161,7 @@ export async function initReplBridge(
     return null
   }
 
-  // When CLAUDE_BRIDGE_OAUTH_TOKEN is set (ant-only local dev), the bridge
+  // When FANG_BRIDGE_OAUTH_TOKEN is set (ant-only local dev), the bridge
   // uses that token directly via getBridgeAccessToken() Ã¢â‚¬â€ keychain state is
   // irrelevant. Skip 2b/2c to preserve that decoupling: an expired keychain
   // token shouldn't block a bridge connection that doesn't use it.
@@ -246,14 +246,14 @@ export async function initReplBridge(
 
   // 5. Derive session title. Precedence: explicit initialName Ã¢â€ â€™ /rename
   // (session storage) Ã¢â€ â€™ last meaningful user message Ã¢â€ â€™ generated slug.
-  // Cosmetic only (claude.ai session list); the model never sees it.
+  // Cosmetic only (fang.ai session list); the model never sees it.
   // Two flags: `hasExplicitTitle` (initialName or /rename Ã¢â‚¬â€ never auto-
   // overwrite) vs. `hasTitle` (any title, including auto-derived Ã¢â‚¬â€ blocks
   // the count-1 re-derivation but not count-3). The onUserMessage callback
   // (wired to both v1 and v2 below) derives from the 1st prompt and again
   // from the 3rd so mobile/web show a title that reflects more context.
   // The slug fallback (e.g. "remote-control-graceful-unicorn") makes
-  // auto-started sessions distinguishable in the claude.ai list before the
+  // auto-started sessions distinguishable in the fang.ai list before the
   // first prompt.
   let title = `remote-control-${generateShortWordSlug()}`
   let hasTitle = false
@@ -560,7 +560,7 @@ function deriveTitle(raw: string): string | undefined {
   // First sentence is usually the intent; rest is often context/detail.
   // Capture group instead of lookbehind Ã¢â‚¬â€ keeps YARR JIT happy.
   const firstSentence = /^(.*?[.!?])\s/.exec(clean)?.[1] ?? clean
-  // Collapse newlines/tabs Ã¢â‚¬â€ titles are single-line in the claude.ai list.
+  // Collapse newlines/tabs Ã¢â‚¬â€ titles are single-line in the fang.ai list.
   const flat = firstSentence.replace(/\s+/g, ' ').trim()
   if (!flat) return undefined
   return flat.length > TITLE_MAX_LEN

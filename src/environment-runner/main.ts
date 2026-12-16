@@ -1,12 +1,12 @@
 /**
- * `claude environment-runner` - headless BYOC runner.
+ * `fang environment-runner` - headless BYOC runner.
  *
  * Claims work from the environments work queue using an environment id and
  * secret, executes each claimed session locally and reports completion.
  * Polling doubles as the runner's heartbeat.
  *
  * Usage:
- *   claude environment-runner --environment-id <id> --environment-secret <secret>
+ *   fang environment-runner --environment-id <id> --environment-secret <secret>
  *     [--api-url <url>] [--workspace-root <dir>] [--permission-mode <mode>]
  *     [--verbose]
  */
@@ -72,7 +72,7 @@ function sleep(ms: number): Promise<void> {
   })
 }
 
-/** Entrypoint for `claude environment-runner`. */
+/** Entrypoint for `fang environment-runner`. */
 export async function environmentRunnerMain(args: string[]): Promise<void> {
   const options = parseArgs(args)
   const debug = (message: string): void => {

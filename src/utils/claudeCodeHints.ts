@@ -2,7 +2,7 @@
  * Fang hints protocol.
  *
  * CLIs and SDKs running under Fang can emit a self-closing
- * `<claude-code-hint />` tag to stderr (merged into stdout by the shell
+ * `<fang-code-hint />` tag to stderr (merged into stdout by the shell
  * tools). The harness scans tool output for these tags, strips them before
  * the output reaches the model, and surfaces an install prompt to the
  * user — no inference, no proactive execution.
@@ -12,19 +12,19 @@
  * at most one prompt per session, so there's no reason to accumulate.
  * React subscribes via useSyncExternalStore.
  *
- * See docs/claude-code-hints.md for the vendor-facing spec.
+ * See docs/fang-code-hints.md for the vendor-facing spec.
  */
 
 import { logForDebugging } from './debug.js'
 import { createSignal } from './signal.js'
 
-export type ClaudeCodeHintType = 'plugin'
+export type FangCodeHintType = 'plugin'
 
 export type ClaudeCodeHint = {
   /** Spec version declared by the emitter. Unknown versions are dropped. */
   v: number
   /** Hint discriminator. v1 defines only `plugin`. */
-  type: ClaudeCodeHintType
+  type: FangCodeHintType
   /**
    * Hint payload. For `type: 'plugin'`: a `name@marketplace` slug
    * matching the form accepted by `parsePluginIdentifier`.
@@ -69,7 +69,7 @@ const ATTR_RE = /(\w+)=(?:"([^"]*)"|([^\s/>]+))/g
  * @param command - The command that produced the output; its first
  *   whitespace-separated token is recorded as `sourceCommand`.
  */
-export function extractClaudeCodeHints(
+export function extractFangCodeHints(
   output: string,
   command: string,
 ): { hints: ClaudeCodeHint[]; stripped: string } {
@@ -104,7 +104,7 @@ export function extractClaudeCodeHints(
       return ''
     }
 
-    hints.push({ v, type: type as ClaudeCodeHintType, value, sourceCommand })
+    hints.push({ v, type: type as FangCodeHintType, value, sourceCommand })
     return ''
   })
 
@@ -182,7 +182,7 @@ export function hasShownHintThisSession(): boolean {
 }
 
 /** Test-only reset. */
-export function _resetClaudeCodeHintStore(): void {
+export function _resetFangCodeHintStore(): void {
   pendingHint = null
   shownThisSession = false
 }

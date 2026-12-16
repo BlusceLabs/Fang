@@ -7,11 +7,11 @@ import { connect } from 'net'
 import { join } from 'path'
 import { getSessionId } from '../bootstrap/state.js'
 import type { SessionKind } from './concurrentSessions.js'
-import { getClaudeConfigHomeDir } from './envUtils.js'
+import { getFangConfigHomeDir } from './envUtils.js'
 import { isProcessRunning } from './genericProcessUtils.js'
 import { jsonParse } from './slowOperations.js'
 
-/** A live session as recorded in ~/.claude/sessions/<pid>.json. */
+/** A live session as recorded in ~/.fang/sessions/<pid>.json. */
 export type LiveSession = {
   pid: number
   sessionId?: string
@@ -30,7 +30,7 @@ export type LiveSession = {
 }
 
 function getSessionsDir(): string {
-  return join(getClaudeConfigHomeDir(), 'sessions')
+  return join(getFangConfigHomeDir(), 'sessions')
 }
 
 /**

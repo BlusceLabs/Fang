@@ -81,7 +81,7 @@ export function MCPListPanel({
   const [theme] = useTheme()
   const [selectedIndex, setSelectedIndex] = useState(0)
 
-  // Non-claudeai servers grouped by scope
+  // Non-fangai servers grouped by scope
   const serversByScope = React.useMemo(() => {
     const regularServers = servers.filter(
       s => s.client.config.type !== 'claudeai-proxy',
@@ -89,7 +89,7 @@ export function MCPListPanel({
     return groupServersByScope(regularServers)
   }, [servers])
 
-  const claudeAiServers = React.useMemo(
+  const fangAiServers = React.useMemo(
     () =>
       servers
         .filter(s => s.client.config.type === 'claudeai-proxy')
@@ -118,7 +118,7 @@ export function MCPListPanel({
         items.push({ type: 'server', server })
       }
     }
-    for (const server of claudeAiServers) {
+    for (const server of fangAiServers) {
       items.push({ type: 'server', server })
     }
     for (const agentServer of agentServers) {
@@ -129,7 +129,7 @@ export function MCPListPanel({
       items.push({ type: 'server', server })
     }
     return items
-  }, [serversByScope, claudeAiServers, agentServers, dynamicServers])
+  }, [serversByScope, fangAiServers, agentServers, dynamicServers])
 
   const handleCancel = useCallback((): void => {
     onComplete('MCP dialog dismissed', {
@@ -277,13 +277,13 @@ export function MCPListPanel({
             )
           })}
 
-          {/* Claude.ai servers section */}
-          {claudeAiServers.length > 0 && (
+          {/* Fang.ai servers section */}
+          {fangAiServers.length > 0 && (
             <Box flexDirection="column" marginBottom={1}>
               <Box paddingLeft={2}>
                 <Text bold>claude.ai</Text>
               </Box>
-              {claudeAiServers.map(server => renderServerItem(server))}
+              {fangAiServers.map(server => renderServerItem(server))}
             </Box>
           )}
 
@@ -333,7 +333,7 @@ export function MCPListPanel({
             )}
             <Text dimColor>
               <Link url="https://code.claude.com/docs/en/mcp">
-                https://code.claude.com/docs/en/mcp
+                https://code.fang.com/docs/en/mcp
               </Link>{' '}
               for help
             </Text>

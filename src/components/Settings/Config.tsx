@@ -72,9 +72,9 @@ import { Select } from '../CustomSelect/index.js'
 import { OutputStylePicker } from '../OutputStylePicker.js'
 import { LanguagePicker } from '../LanguagePicker.js'
 import {
-  getExternalClaudeMdIncludes,
+  getExternalFangMdIncludes,
   getMemoryFiles,
-  hasExternalClaudeMdIncludes,
+  hasExternalFangMdIncludes,
 } from 'src/utils/claudemd.js'
 import { KeyboardShortcutHint } from '../design-system/KeyboardShortcutHint.js'
 import { ConfigurableShortcutHint } from '../ConfigurableShortcutHint.js'
@@ -302,7 +302,7 @@ export function Config({
 
   const memoryFiles = React.use(getMemoryFiles(true))
   const shouldShowExternalIncludesToggle =
-    hasExternalClaudeMdIncludes(memoryFiles)
+    hasExternalFangMdIncludes(memoryFiles)
 
   const autoUpdaterDisabledReason = getAutoUpdaterDisabledReason()
 
@@ -1147,10 +1147,10 @@ export function Config({
       ? [
           {
             id: 'showExternalIncludesDialog',
-            label: 'External CLAUDE.md includes',
+            label: 'External FANG.md includes',
             value: (() => {
               const projectConfig = getCurrentProjectConfig()
-              if (projectConfig.hasClaudeMdExternalIncludesApproved) {
+              if (projectConfig.hasFangMdExternalIncludesApproved) {
                 return 'true'
               } else {
                 return 'false'
@@ -1918,7 +1918,7 @@ export function Config({
               setShowSubmenu(null)
               setTabsHidden(false)
             }}
-            externalIncludes={getExternalClaudeMdIncludes(memoryFiles)}
+            externalIncludes={getExternalFangMdIncludes(memoryFiles)}
           />
           <Text dimColor>
             <Byline>

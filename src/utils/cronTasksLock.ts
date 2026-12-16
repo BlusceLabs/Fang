@@ -1,6 +1,6 @@
-// Scheduler lease lock for .claude/scheduled_tasks.json.
+// Scheduler lease lock for .fang/scheduled_tasks.json.
 //
-// When multiple Claude sessions run in the same project directory, only one
+// When multiple Fang sessions run in the same project directory, only one
 // should drive the cron scheduler. The first session to acquire this lock
 // becomes the scheduler; others stay passive and periodically probe the lock.
 // If the owner dies (PID no longer running), a passive session takes over.
@@ -74,7 +74,7 @@ async function tryCreateExclusive(
     const code = getErrnoCode(e)
     if (code === 'EEXIST') return false
     if (code === 'ENOENT') {
-      // .claude/ doesn't exist yet — create it and retry once. In steady
+      // .fang/ doesn't exist yet — create it and retry once. In steady
       // state the dir already exists (scheduled_tasks.json lives there),
       // so this path is hit at most once.
       await mkdir(dirname(path), { recursive: true })

@@ -3,14 +3,14 @@
  * Workflow tool: a script exports a function that receives a context with
  * `agent()` (spawn a sub-agent and await its report), `phase()` and `log()`.
  *
- * Files live in `workflows/` config directories (.claude/workflows in the
- * project, ~/.claude/workflows for the user) and are surfaced as slash
+ * Files live in `workflows/` config directories (.fang/workflows in the
+ * project, ~/.fang/workflows for the user) and are surfaced as slash
  * commands by getWorkflowCommands().
  */
 import { existsSync, readdirSync } from 'fs'
 import { basename, extname, join } from 'path'
 import type { Command } from '../../commands.js'
-import { getClaudeConfigHomeDir } from '../../utils/envUtils.js'
+import { getFangConfigHomeDir } from '../../utils/envUtils.js'
 import { WORKFLOW_TOOL_NAME } from './constants.js'
 
 /** Context passed into a workflow script. */
@@ -57,7 +57,7 @@ export function getRegisteredWorkflows(): WorkflowDefinition[] {
 function getWorkflowDirs(cwd: string): string[] {
   return [
     join(cwd, '.claude', 'workflows'),
-    join(getClaudeConfigHomeDir(), 'workflows'),
+    join(getFangConfigHomeDir(), 'workflows'),
   ]
 }
 

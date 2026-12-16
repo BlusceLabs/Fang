@@ -25,7 +25,7 @@ Fang is a terminal-based AI coding agent: a TypeScript app (Ink/React TUI) run w
 - `bun run dev` / `bun run start` — run the CLI from source.
 - `bun run typecheck` — the gate; run it before finishing any change.
 - `bun run check` — the offline check scripts (memory, patch, robustness, secrets, session search, self-update,
-  RepoMap, formatter, references); CI runs it, so run it too. `bun run check:repo-map` runs just the RepoMap one.
+  RepoMap, formatter, references, policies, warming); CI runs it, so run it too. `bun run check:repo-map` runs just the RepoMap one.
 - `bun run build:rust` / `bun run build:docs` — optional native helper and docs builds.
 - `bun run generate:sdk-types`, `bun run scan:missing-imports` — maintenance tasks.
 

@@ -5,6 +5,6 @@
  * import without pulling in auth.ts and its transitive dependency tree.
  */
 
-export function getClaudeCodeUserAgent(): string {
+export function getFangCodeUserAgent(): string {
   return `claude-code/${MACRO.VERSION}`
 }

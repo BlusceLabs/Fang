@@ -459,7 +459,7 @@ function buildMcpUserConfig(
 
 /**
  * Resolve environment variables for plugin MCP servers
- * Handles ${CLAUDE_PLUGIN_ROOT}, ${user_config.X}, and general ${VAR} substitution
+ * Handles ${FANG_PLUGIN_ROOT}, ${user_config.X}, and general ${VAR} substitution
  * Tracks missing environment variables for error reporting
  */
 export function resolvePluginMcpEnvironment(
@@ -507,7 +507,7 @@ export function resolvePluginMcpEnvironment(
         stdioConfig.args = stdioConfig.args.map(arg => resolveValue(arg))
       }
 
-      // Resolve environment variables and add CLAUDE_PLUGIN_ROOT / CLAUDE_PLUGIN_DATA
+      // Resolve environment variables and add FANG_PLUGIN_ROOT / FANG_PLUGIN_DATA
       const resolvedEnv: Record<string, string> = {
         CLAUDE_PLUGIN_ROOT: plugin.path,
         CLAUDE_PLUGIN_DATA: getPluginDataDir(plugin.source),
@@ -547,7 +547,7 @@ export function resolvePluginMcpEnvironment(
       break
     }
 
-    // For other types (sse-ide, ws-ide, sdk, claudeai-proxy), pass through unchanged
+    // For other types (sse-ide, ws-ide, sdk, fangai-proxy), pass through unchanged
     case 'sse-ide':
     case 'ws-ide':
     case 'sdk':

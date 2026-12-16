@@ -89,7 +89,7 @@ export function DesktopHandoff({ onDone }: Props): React.ReactNode {
       setState('flushing')
       await flushSessionStorage()
 
-      // Open the deep link (uses claude-dev:// in dev mode)
+      // Open the deep link (uses fang-dev:// in dev mode)
       setState('opening')
       const result = await openCurrentSessionInDesktop()
 

@@ -4,11 +4,11 @@
  *
  * When FANG_PROVIDER_MANAGED_BY_HOST is truthy in the spawn env, these
  * are stripped from settings-sourced env so the host's routing config isn't
- * overridden by a user's ~/.claude/settings.json â€” e.g. a Bedrock setup for
+ * overridden by a user's ~/.fang/settings.json â€” e.g. a Bedrock setup for
  * terminal CLI that would break a host that only supports first-party auth.
  *
  * @[MODEL LAUNCH]: New models usually don't need changes here â€”
- * VERTEX_REGION_CLAUDE_* is prefix-matched. New providers or new routing
+ * VERTEX_REGION_FANG_* is prefix-matched. New providers or new routing
  * config vars (endpoint, project, region, auth) do.
  */
 const PROVIDER_MANAGED_ENV_VARS = new Set([
@@ -25,7 +25,7 @@ const PROVIDER_MANAGED_ENV_VARS = new Set([
   'ANTHROPIC_FOUNDRY_BASE_URL',
   'ANTHROPIC_FOUNDRY_RESOURCE',
   'ANTHROPIC_VERTEX_PROJECT_ID',
-  // Region routing (per-model VERTEX_REGION_CLAUDE_* handled by prefix below)
+  // Region routing (per-model VERTEX_REGION_FANG_* handled by prefix below)
   'CLOUD_ML_REGION',
   // Auth
   'ANTHROPIC_API_KEY',

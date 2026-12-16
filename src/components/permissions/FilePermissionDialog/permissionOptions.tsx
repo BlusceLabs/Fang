@@ -4,26 +4,26 @@ import { getOriginalCwd } from '../../../bootstrap/state.js';
 import { Text } from '../../../ink.js';
 import { getShortcutDisplay } from '../../../keybindings/shortcutFormat.js';
 import type { ToolPermissionContext } from '../../../Tool.js';
-import { getClaudeConfigHomeDir } from '../../../utils/envUtils.js';
+import { getFangConfigHomeDir } from '../../../utils/envUtils.js';
 import { expandPath, getDirectoryForPath } from '../../../utils/path.js';
 import { normalizeCaseForComparison, pathInAllowedWorkingPath } from '../../../utils/permissions/filesystem.js';
 import type { OptionWithDescription } from '../../CustomSelect/select.js';
 /**
- * Check if a path is within the project's .claude/ folder.
- * This is used to determine whether to show the special ".claude folder" permission option.
+ * Check if a path is within the project's .fang/ folder.
+ * This is used to determine whether to show the special ".fang folder" permission option.
  */
-export function isInClaudeFolder(filePath: string): boolean {
+export function isInFangFolder(filePath: string): boolean {
   const absolutePath = expandPath(filePath);
-  const claudeFolderPath = expandPath(`${getOriginalCwd()}/.claude`);
+  const fangFolderPath = expandPath(`${getOriginalCwd()}/.claude`);
 
-  // Check if the path is within the project's .claude folder
+  // Check if the path is within the project's .fang folder
   const normalizedAbsolutePath = normalizeCaseForComparison(absolutePath);
-  const normalizedClaudeFolderPath = normalizeCaseForComparison(claudeFolderPath);
+  const normalizedFangFolderPath = normalizeCaseForComparison(fangFolderPath);
 
-  // Path must start with the .claude folder path (and be inside it, not just the folder itself)
-  return normalizedAbsolutePath.startsWith(normalizedClaudeFolderPath + sep.toLowerCase()) ||
+  // Path must start with the .fang folder path (and be inside it, not just the folder itself)
+  return normalizedAbsolutePath.startsWith(normalizedFangFolderPath + sep.toLowerCase()) ||
   // Also match case where sep is / on posix systems
-  normalizedAbsolutePath.startsWith(normalizedClaudeFolderPath + '/');
+  normalizedAbsolutePath.startsWith(normalizedFangFolderPath + '/');
 }
 
 /**
@@ -31,12 +31,12 @@ export function isInClaudeFolder(filePath: string): boolean {
  * This is used to determine whether to show the special config-folder
  * permission option for files in the user's home directory.
  */
-export function isInGlobalClaudeFolder(filePath: string): boolean {
+export function isInGlobalFangFolder(filePath: string): boolean {
   const absolutePath = expandPath(filePath);
-  const globalClaudeFolderPath = getClaudeConfigHomeDir();
+  const globalFangFolderPath = getFangConfigHomeDir();
   const normalizedAbsolutePath = normalizeCaseForComparison(absolutePath);
-  const normalizedGlobalClaudeFolderPath = normalizeCaseForComparison(globalClaudeFolderPath);
-  return normalizedAbsolutePath.startsWith(normalizedGlobalClaudeFolderPath + sep.toLowerCase()) || normalizedAbsolutePath.startsWith(normalizedGlobalClaudeFolderPath + '/');
+  const normalizedGlobalFangFolderPath = normalizeCaseForComparison(globalFangFolderPath);
+  return normalizedAbsolutePath.startsWith(normalizedGlobalFangFolderPath + sep.toLowerCase()) || normalizedAbsolutePath.startsWith(normalizedGlobalFangFolderPath + '/');
 }
 export type PermissionOption = {
   type: 'accept-once';
@@ -94,21 +94,21 @@ export function getFilePermissionOptions({
   }
   const inAllowedPath = pathInAllowedWorkingPath(filePath, toolPermissionContext);
 
-  // Check if this is a .claude/ folder path (project or global)
-  const inClaudeFolder = isInClaudeFolder(filePath);
-  const inGlobalClaudeFolder = isInGlobalClaudeFolder(filePath);
+  // Check if this is a .fang/ folder path (project or global)
+  const inFangFolder = isInFangFolder(filePath);
+  const inGlobalFangFolder = isInGlobalFangFolder(filePath);
 
-  // Option 2: For .claude/ folder, show special option instead of generic session option
+  // Option 2: For .fang/ folder, show special option instead of generic session option
   // Note: Session-level options are always shown since they only affect in-memory state,
   // not persisted settings. The allowManagedPermissionRulesOnly setting only restricts
   // persisted permission rules.
-  if ((inClaudeFolder || inGlobalClaudeFolder) && operationType !== 'read') {
+  if ((inFangFolder || inGlobalFangFolder) && operationType !== 'read') {
     options.push({
       label: 'Yes, and allow Fang to edit its own settings for this session',
       value: 'yes-claude-folder',
       option: {
         type: 'accept-session',
-        scope: inGlobalClaudeFolder ? 'global-claude-folder' : 'claude-folder'
+        scope: inGlobalFangFolder ? 'global-claude-folder' : 'claude-folder'
       }
     });
   } else {

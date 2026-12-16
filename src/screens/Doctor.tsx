@@ -11,7 +11,7 @@ import React, {
 import { KeybindingWarnings } from 'src/components/KeybindingWarnings.js'
 import { McpParsingWarnings } from 'src/components/mcp/McpParsingWarnings.js'
 import { getModelMaxOutputTokens } from 'src/utils/context.js'
-import { getClaudeConfigHomeDir } from 'src/utils/envUtils.js'
+import { getFangConfigHomeDir } from 'src/utils/envUtils.js'
 import type { SettingSource } from 'src/utils/settings/constants.js'
 import { getOriginalCwd } from '../bootstrap/state.js'
 import type { CommandResultDisplay } from '../commands.js'
@@ -172,7 +172,7 @@ export function Doctor({ onDone }: Props): React.ReactNode {
     void getDoctorDiagnostic().then(setDiagnostic)
 
     void (async () => {
-      const userAgentsDir = join(getClaudeConfigHomeDir(), 'agents')
+      const userAgentsDir = join(getFangConfigHomeDir(), 'agents')
       const projectAgentsDir = join(getOriginalCwd(), '.fang', 'agents')
 
       const { activeAgents, allAgents, failedFiles } = agentDefinitions
@@ -449,22 +449,22 @@ export function Doctor({ onDone }: Props): React.ReactNode {
 
       {/* Context Usage Warnings */}
       {contextWarnings &&
-        (contextWarnings.claudeMdWarning ||
+        (contextWarnings.fangMdWarning ||
           contextWarnings.agentWarning ||
           contextWarnings.mcpWarning) && (
           <Box flexDirection="column">
             <Text bold>Context Usage Warnings</Text>
 
-            {contextWarnings.claudeMdWarning && (
+            {contextWarnings.fangMdWarning && (
               <>
                 <Text>
                   â””{' '}
                   <Text color="warning">
-                    {figures.warning} {contextWarnings.claudeMdWarning.message}
+                    {figures.warning} {contextWarnings.fangMdWarning.message}
                   </Text>
                 </Text>
                 <Text>{'  '}â”” Files:</Text>
-                {contextWarnings.claudeMdWarning.details.map((detail, i) => (
+                {contextWarnings.fangMdWarning.details.map((detail, i) => (
                   <Text key={i} dimColor>
                     {'    '}â”” {detail}
                   </Text>

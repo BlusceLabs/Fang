@@ -32,8 +32,8 @@ export type McpOAuthClientConfig = {
   clientSecret?: string
 }
 
-/** Claude.ai OAuth credentials kept in secure storage. */
-export type ClaudeAiOAuthData = {
+/** Fang.ai OAuth credentials kept in secure storage. */
+export type FangAiOAuthData = {
   accessToken: string
   refreshToken?: string
   /** Unix timestamp (ms) at which the access token expires. */
@@ -49,7 +49,7 @@ export type SecureStorageData = {
   mcpOAuthClientConfig?: Record<string, McpOAuthClientConfig>
   pluginSecrets?: Record<string, Record<string, string>>
   trustedDeviceToken?: string
-  claudeAiOauth?: ClaudeAiOAuthData
+  fangAiOauth?: FangAiOAuthData
   /** Per-provider API keys saved by `/connect`, keyed by models.dev provider id. */
   fangApiKeys?: Record<string, string>
   /** Cached XAA IdP id_tokens, keyed by normalized IdP issuer. */

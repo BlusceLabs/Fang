@@ -6,14 +6,14 @@
  *     "defaultModel": "<model-id>",
  *     "models": [{ "model": "<model-id>", "alias": "<alias>", "label": "<label>" }]
  *   }
- * Read from $CLAUDE_CODE_ANT_MODELS (inline JSON) or
- * ~/.claude/ant-models.json. External builds never contain the codenames.
+ * Read from $FANG_CODE_ANT_MODELS (inline JSON) or
+ * ~/.fang/ant-models.json. External builds never contain the codenames.
  */
 import { readFileSync } from 'fs'
 import { join } from 'path'
 import type { EffortLevel } from '../../entrypoints/sdk/runtimeTypes.js'
 import { logForDebugging } from '../debug.js'
-import { getClaudeConfigHomeDir } from '../envUtils.js'
+import { getFangConfigHomeDir } from '../envUtils.js'
 
 /** One internal model deployment. */
 export type AntModel = {
@@ -57,7 +57,7 @@ function readRawConfig(): string | undefined {
   const inline = process.env.CLAUDE_CODE_ANT_MODELS
   if (inline) return inline
   try {
-    return readFileSync(join(getClaudeConfigHomeDir(), 'ant-models.json'), 'utf8')
+    return readFileSync(join(getFangConfigHomeDir(), 'ant-models.json'), 'utf8')
   } catch {
     return undefined
   }

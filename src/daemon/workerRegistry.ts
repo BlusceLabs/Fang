@@ -2,7 +2,7 @@
  * Registry of long-running daemon workers.
  *
  * A worker is a single responsibility owned by the daemon supervisor. Each
- * runs in its own child process (`claude --daemon-worker=<kind>`) so a crash
+ * runs in its own child process (`fang --daemon-worker=<kind>`) so a crash
  * or hang never takes the supervisor down with it.
  */
 import { spawn } from 'child_process'
@@ -100,7 +100,7 @@ export function listWorkerKinds(): string[] {
 }
 
 /**
- * Entrypoint for `claude --daemon-worker=<kind>`: run the named worker until
+ * Entrypoint for `fang --daemon-worker=<kind>`: run the named worker until
  * SIGTERM/SIGINT.
  */
 export async function runDaemonWorker(kind: string | undefined): Promise<void> {

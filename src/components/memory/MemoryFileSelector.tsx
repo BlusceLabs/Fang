@@ -16,7 +16,7 @@ import { useAppState } from '../../state/AppState.js'
 import { getAgentMemoryDir } from '../../tools/AgentTool/agentMemory.js'
 import { openPath } from '../../utils/browser.js'
 import { getMemoryFiles, type MemoryFileInfo } from '../../utils/claudemd.js'
-import { getClaudeConfigHomeDir } from '../../utils/envUtils.js'
+import { getFangConfigHomeDir } from '../../utils/envUtils.js'
 import { getDisplayPath } from '../../utils/file.js'
 import { formatRelativeTimeAgo } from '../../utils/format.js'
 import { projectIsInGitRepo } from '../../utils/memory/versions.js'
@@ -52,7 +52,7 @@ export function MemoryFileSelector({
   const existingMemoryFiles = use(getMemoryFiles())
 
   // Create entries for User and Project memory files even if they don't exist
-  const userMemoryPath = join(getClaudeConfigHomeDir(), 'FANG.md')
+  const userMemoryPath = join(getFangConfigHomeDir(), 'FANG.md')
   const projectMemoryPath = join(getOriginalCwd(), 'FANG.md')
 
   // Check if these are already in the existing files
@@ -131,13 +131,13 @@ export function MemoryFileSelector({
     const isGit = projectIsInGitRepo(getOriginalCwd())
 
     if (file.type === 'User' && !file.isNested) {
-      description = 'Saved in ~/.claude/CLAUDE.md'
+      description = 'Saved in ~/.fang/FANG.md'
     } else if (
       file.type === 'Project' &&
       !file.isNested &&
       file.path === projectMemoryPath
     ) {
-      description = `${isGit ? 'Checked in at' : 'Saved in'} ./CLAUDE.md`
+      description = `${isGit ? 'Checked in at' : 'Saved in'} ./FANG.md`
     } else if (file.parent) {
       // For imported files (with @-import)
       description = '@-imported'

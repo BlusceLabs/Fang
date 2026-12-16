@@ -2,7 +2,7 @@ import { mkdir, readdir, readFile, writeFile } from 'fs/promises'
 import { join } from 'path'
 import { getSessionId } from '../bootstrap/state.js'
 import { logForDebugging } from './debug.js'
-import { getClaudeConfigHomeDir } from './envUtils.js'
+import { getFangConfigHomeDir } from './envUtils.js'
 import { errorMessage, getErrnoCode } from './errors.js'
 import { getPlatform } from './platform.js'
 
@@ -14,7 +14,7 @@ let sessionEnvScript: string | null | undefined = undefined
 
 export async function getSessionEnvDirPath(): Promise<string> {
   const sessionEnvDir = join(
-    getClaudeConfigHomeDir(),
+    getFangConfigHomeDir(),
     'session-env',
     getSessionId(),
   )
@@ -69,7 +69,7 @@ export async function getSessionEnvironmentScript(): Promise<string | null> {
 
   const scripts: string[] = []
 
-  // Check for CLAUDE_ENV_FILE passed from parent process (e.g., HFI trajectory runner)
+  // Check for FANG_ENV_FILE passed from parent process (e.g., HFI trajectory runner)
   // This allows venv/conda activation to persist across shell commands
   const envFile = process.env.FANG_ENV_FILE
   if (envFile) {

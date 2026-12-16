@@ -1515,7 +1515,7 @@ const READONLY_COMMAND_REGEXES = new Set([
   // Also allow optional 2>&1 stderr redirection at the end
   /^echo(?:\s+(?:'[^']*'|"[^"$<>\n\r]*"|[^|;&`$(){}><#\\!"'\s]+))*(?:\s+2>&1)?\s*$/,
 
-  // Claude CLI help
+  // Fang CLI help
   /^claude -h$/,
   /^claude --help$/,
 

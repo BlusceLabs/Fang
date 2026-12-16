@@ -11,7 +11,7 @@ import { MCPStdioServerMenu } from '../../components/mcp/MCPStdioServerMenu.js'
 import { MCPToolDetailView } from '../../components/mcp/MCPToolDetailView.js'
 import { MCPToolListView } from '../../components/mcp/MCPToolListView.js'
 import type {
-  ClaudeAIServerInfo,
+  FangAIServerInfo,
   HTTPServerInfo,
   SSEServerInfo,
   StdioServerInfo,
@@ -29,7 +29,7 @@ import { getBuiltinPluginDefinition } from '../../plugins/builtinPlugins.js'
 import { useMcpToggleEnabled } from '../../services/mcp/MCPConnectionManager.js'
 import type {
   MCPServerConnection,
-  McpClaudeAIProxyServerConfig,
+  McpFangAIProxyServerConfig,
   McpHTTPServerConfig,
   McpSSEServerConfig,
   McpStdioServerConfig,
@@ -1085,7 +1085,7 @@ export function ManagePlugins({
           })
         }
 
-        // Sort marketplaces: claude-plugin-directory first, then alphabetically
+        // Sort marketplaces: fang-plugin-directory first, then alphabetically
         marketplaceInfos.sort((a, b) => {
           if (a.name === 'claude-plugin-directory') return -1
           if (b.name === 'claude-plugin-directory') return 1
@@ -1257,7 +1257,7 @@ export function ManagePlugins({
         case 'uninstall': {
           if (isBuiltin) break // guarded above; narrows pluginScope
           if (!isInstallableScope(pluginScope)) break
-          // If the plugin is enabled in .claude/settings.json (shared with the
+          // If the plugin is enabled in .fang/settings.json (shared with the
           // team), divert to a confirmation dialog that offers to disable in
           // settings.local.json instead. Check the settings file directly —
           // `pluginScope` (from installed_plugins.json) can be 'user' even when
@@ -1268,7 +1268,7 @@ export function ManagePlugins({
             setViewState('confirm-project-uninstall')
             return
           }
-          // If the plugin has persistent data (${CLAUDE_PLUGIN_DATA}) AND this
+          // If the plugin has persistent data (${FANG_PLUGIN_DATA}) AND this
           // is the last scope, prompt before deleting it. For multi-scope
           // installs, the op's isLastScope check won't delete regardless of
           // the user's y/n — showing the dialog would mislead ("y" → nothing
@@ -1750,7 +1750,7 @@ export function ManagePlugins({
             // default scope if not installable (e.g. 'managed', though that
             // case is guarded by isActive below). deleteDataDir=false: this
             // is a recovery path for a plugin that failed to load — it may
-            // be reinstallable, so don't nuke ${CLAUDE_PLUGIN_DATA} silently.
+            // be reinstallable, so don't nuke ${FANG_PLUGIN_DATA} silently.
             // The normal uninstall path prompts; this one preserves.
             const result = isInstallableScope(pluginScope)
               ? await uninstallPluginOp(pluginId, pluginScope, false)
@@ -2157,7 +2157,7 @@ export function ManagePlugins({
     )
   }
 
-  // Confirm-project-uninstall: warn about shared .claude/settings.json,
+  // Confirm-project-uninstall: warn about shared .fang/settings.json,
   // offer to disable in settings.local.json instead.
   if (viewState === 'confirm-project-uninstall' && selectedPlugin) {
     return (
@@ -2202,7 +2202,7 @@ export function ManagePlugins({
     )
   }
 
-  // Confirm-data-cleanup: prompt before deleting ${CLAUDE_PLUGIN_DATA} dir
+  // Confirm-data-cleanup: prompt before deleting ${FANG_PLUGIN_DATA} dir
   if (
     typeof viewState === 'object' &&
     viewState.type === 'confirm-data-cleanup' &&
@@ -2543,13 +2543,13 @@ export function ManagePlugins({
         />
       )
     } else if (configType === 'claudeai-proxy') {
-      const server: ClaudeAIServerInfo = {
+      const server: FangAIServerInfo = {
         name: client.name,
         client,
         scope,
         transport: 'claudeai-proxy',
         isAuthenticated: false,
-        config: client.config as McpClaudeAIProxyServerConfig,
+        config: client.config as McpFangAIProxyServerConfig,
       }
       return (
         <MCPRemoteServerMenu
@@ -2579,7 +2579,7 @@ export function ManagePlugins({
       | StdioServerInfo
       | SSEServerInfo
       | HTTPServerInfo
-      | ClaudeAIServerInfo
+      | FangAIServerInfo
     if (configType === 'stdio') {
       server = {
         name: client.name,
@@ -2613,7 +2613,7 @@ export function ManagePlugins({
         scope,
         transport: 'claudeai-proxy',
         isAuthenticated: false,
-        config: client.config as McpClaudeAIProxyServerConfig,
+        config: client.config as McpFangAIProxyServerConfig,
       }
     }
 
@@ -2639,7 +2639,7 @@ export function ManagePlugins({
       | StdioServerInfo
       | SSEServerInfo
       | HTTPServerInfo
-      | ClaudeAIServerInfo
+      | FangAIServerInfo
     if (configType === 'stdio') {
       server = {
         name: client.name,
@@ -2673,7 +2673,7 @@ export function ManagePlugins({
         scope,
         transport: 'claudeai-proxy',
         isAuthenticated: false,
-        config: client.config as McpClaudeAIProxyServerConfig,
+        config: client.config as McpFangAIProxyServerConfig,
       }
     }
 

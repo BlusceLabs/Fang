@@ -6,9 +6,9 @@
  * across all authenticated org members.
  *
  * API contract (anthropic/anthropic#250711 + #283027):
- *   GET  /api/claude_code/team_memory?repo={owner/repo}            â†’ TeamMemoryData (includes entryChecksums)
- *   GET  /api/claude_code/team_memory?repo={owner/repo}&view=hashes â†’ metadata + entryChecksums only (no entry bodies)
- *   PUT  /api/claude_code/team_memory?repo={owner/repo}            â†’ upload entries (upsert semantics)
+ *   GET  /api/fang_code/team_memory?repo={owner/repo}            â†’ TeamMemoryData (includes entryChecksums)
+ *   GET  /api/fang_code/team_memory?repo={owner/repo}&view=hashes â†’ metadata + entryChecksums only (no entry bodies)
+ *   PUT  /api/fang_code/team_memory?repo={owner/repo}            â†’ upload entries (upsert semantics)
  *   404 = no data exists yet
  *
  * Sync semantics:
@@ -29,8 +29,8 @@ import { createHash } from 'crypto'
 import { mkdir, readdir, readFile, stat, writeFile } from 'fs/promises'
 import { join, relative, sep } from 'path'
 import {
-  CLAUDE_AI_INFERENCE_SCOPE,
-  CLAUDE_AI_PROFILE_SCOPE,
+  FANG_AI_INFERENCE_SCOPE,
+  FANG_AI_PROFILE_SCOPE,
   getOauthConfig,
   OAUTH_BETA_HEADER,
 } from '../../constants/oauth.js'
@@ -53,7 +53,7 @@ import {
 } from '../../utils/model/providers.js'
 import { sleep } from '../../utils/sleep.js'
 import { jsonStringify } from '../../utils/slowOperations.js'
-import { getClaudeCodeUserAgent } from '../../utils/userAgent.js'
+import { getFangCodeUserAgent } from '../../utils/userAgent.js'
 import { logEvent } from '../analytics/index.js'
 import type { AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS } from '../analytics/metadata.js'
 import { getRetryDelay } from '../api/withRetry.js'
@@ -155,8 +155,8 @@ function isUsingOAuth(): boolean {
   const tokens = getClaudeAIOAuthTokens()
   return Boolean(
     tokens?.accessToken &&
-      tokens.scopes?.includes(CLAUDE_AI_INFERENCE_SCOPE) &&
-      tokens.scopes.includes(CLAUDE_AI_PROFILE_SCOPE),
+      tokens.scopes?.includes(FANG_AI_INFERENCE_SCOPE) &&
+      tokens.scopes.includes(FANG_AI_PROFILE_SCOPE),
   )
 }
 
@@ -176,7 +176,7 @@ function getAuthHeaders(): {
       headers: {
         Authorization: `Bearer ${oauthTokens.accessToken}`,
         'anthropic-beta': OAUTH_BETA_HEADER,
-        'User-Agent': getClaudeCodeUserAgent(),
+        'User-Agent': getFangCodeUserAgent(),
       },
     }
   }

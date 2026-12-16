@@ -1,4 +1,4 @@
-// Content for the claude-api bundled skill.
+// Content for the fang-api bundled skill.
 // The original .md assets are not part of this snapshot; placeholders keep
 // the skill registered and runnable.
 

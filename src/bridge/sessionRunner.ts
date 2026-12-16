@@ -46,10 +46,10 @@ type SessionSpawnerDeps = {
   execPath: string
   /**
    * Arguments that must precede the CLI flags when spawning. Empty for
-   * compiled binaries (where execPath is the claude binary itself); contains
+   * compiled binaries (where execPath is the fang binary itself); contains
    * the script path (process.argv[1]) for npm installs where execPath is the
    * node runtime. Without this, node sees --sdk-url as a node option and
-   * exits with "bad option: --sdk-url" (see anthropics/claude-code#28334).
+   * exits with "bad option: --sdk-url" (see anthropics/fang-code#28334).
    */
   scriptArgs: string[]
   env: NodeJS.ProcessEnv

@@ -6,6 +6,7 @@ import type { LocalJSXCommandOnDone } from '../../types/command.js';
 import type { Message } from '../../types/message.js';
 import { getCwd } from '../../utils/cwd.js';
 import { renderMessagesToPlainText } from '../../utils/exportRenderer.js';
+import { applyMessageLimit, resolvedMaxExportMessages } from '../../utils/transcriptLimits.js';
 import { writeFileSync_DEPRECATED } from '../../utils/slowOperations.js';
 function formatTimestamp(date: Date): string {
   const year = date.getFullYear();
@@ -48,7 +49,8 @@ export function sanitizeFilename(text: string): string {
 }
 async function exportWithReactRenderer(context: ToolUseContext): Promise<string> {
   const tools = context.options.tools || [];
-  return renderMessagesToPlainText(context.messages, tools);
+  const { messages } = applyMessageLimit(context.messages, resolvedMaxExportMessages());
+  return renderMessagesToPlainText(messages, tools);
 }
 export async function call(onDone: LocalJSXCommandOnDone, context: ToolUseContext, args: string): Promise<React.ReactNode> {
   // Render the conversation content

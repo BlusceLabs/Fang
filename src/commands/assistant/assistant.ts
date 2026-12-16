@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { useEffect } from 'react'
 import { join } from 'path'
-import { getClaudeConfigHomeDir } from '../../utils/envUtils.js'
+import { getFangConfigHomeDir } from '../../utils/envUtils.js'
 
 /**
  * Assistant install wizard (original not part of this snapshot). The default
@@ -9,7 +9,7 @@ import { getClaudeConfigHomeDir } from '../../utils/envUtils.js'
  * reports that installation is unavailable in this build.
  */
 export async function computeDefaultInstallDir(): Promise<string> {
-  return join(getClaudeConfigHomeDir(), 'assistant')
+  return join(getFangConfigHomeDir(), 'assistant')
 }
 
 export function NewInstallWizard({

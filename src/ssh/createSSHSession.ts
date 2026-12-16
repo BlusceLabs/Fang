@@ -1,5 +1,5 @@
 /**
- * Creates an SSH-backed `claude` session: a child ssh process whose stdio
+ * Creates an SSH-backed `fang` session: a child ssh process whose stdio
  * speaks the stream-json protocol, plus a local auth proxy that the remote
  * process reaches through an ssh remote forward.
  */

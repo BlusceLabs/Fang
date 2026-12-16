@@ -585,16 +585,16 @@ export const SDKControlChannelEnableRequestSchema = lazySchema(() =>
     .describe('Enables a channel on an MCP server.'),
 )
 
-export const SDKControlClaudeAuthenticateRequestSchema = lazySchema(() =>
+export const SDKControlFangAuthenticateRequestSchema = lazySchema(() =>
   z
     .object({
       subtype: z.literal('claude_authenticate'),
-      loginWithClaudeAi: z.boolean().optional(),
+      loginWithFangAi: z.boolean().optional(),
     })
     .describe('Starts the Anthropic OAuth flow over the control channel.'),
 )
 
-export const SDKControlClaudeOauthCallbackRequestSchema = lazySchema(() =>
+export const SDKControlFangOauthCallbackRequestSchema = lazySchema(() =>
   z
     .object({
       subtype: z.literal('claude_oauth_callback'),
@@ -604,7 +604,7 @@ export const SDKControlClaudeOauthCallbackRequestSchema = lazySchema(() =>
     .describe('Provides the manual OAuth code for claude_authenticate.'),
 )
 
-export const SDKControlClaudeOauthWaitForCompletionRequestSchema =
+export const SDKControlFangOauthWaitForCompletionRequestSchema =
   lazySchema(() =>
     z
       .object({
@@ -682,9 +682,9 @@ export const SDKControlRequestInnerSchema = lazySchema(() =>
     SDKControlGenerateSessionTitleRequestSchema(),
     SDKControlSideQuestionRequestSchema(),
     SDKControlChannelEnableRequestSchema(),
-    SDKControlClaudeAuthenticateRequestSchema(),
-    SDKControlClaudeOauthCallbackRequestSchema(),
-    SDKControlClaudeOauthWaitForCompletionRequestSchema(),
+    SDKControlFangAuthenticateRequestSchema(),
+    SDKControlFangOauthCallbackRequestSchema(),
+    SDKControlFangOauthWaitForCompletionRequestSchema(),
     SDKControlMcpAuthenticateRequestSchema(),
     SDKControlMcpClearAuthRequestSchema(),
     SDKControlMcpOauthCallbackUrlRequestSchema(),

@@ -31,7 +31,7 @@ const FRICTION_PATTERNS = [
   // Direct corrections about Fang's output
   /\bthat'?s (wrong|incorrect|not (what|right|correct))\b/i,
   /\bnot what I (asked|wanted|meant|said)\b/i,
-  // Referencing prior instructions Claude missed
+  // Referencing prior instructions Fang missed
   /\bI (said|asked|wanted|told you|already said)\b/i,
   // Questioning Fang's actions
   /\bwhy did you\b/i,

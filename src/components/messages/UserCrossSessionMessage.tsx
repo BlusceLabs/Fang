@@ -28,7 +28,7 @@ function parseCrossSessionMessage(text: string): ParsedCrossSession | null {
   return { from: match[1] || 'unknown', body: (match[2] ?? '').trim() }
 }
 
-/** Renders a message received from another live Claude session. */
+/** Renders a message received from another live Fang session. */
 export function UserCrossSessionMessage({
   addMargin,
   param: { text },

@@ -13,6 +13,7 @@
 import { readFile, writeFile } from 'fs/promises'
 import { homedir } from 'os'
 import { join } from 'path'
+import { filterProvidersByPolicy } from '../policies/index.js'
 
 export const MODELS_DEV_URL = 'https://models.dev/api.json'
 
@@ -87,10 +88,10 @@ async function fetchCatalog(): Promise<ModelsDevCatalog> {
 }
 
 /**
- * Load the models.dev catalog (in-memory → network → disk cache). Throws only
- * when all sources are unavailable.
+ * Load the raw models.dev catalog (in-memory → network → disk cache). Throws
+ * only when all sources are unavailable.
  */
-export async function getModelsCatalog(): Promise<ModelsDevCatalog> {
+async function loadModelsCatalog(): Promise<ModelsDevCatalog> {
   if (cache) return cache
   inflight ??= (async () => {
     try {
@@ -105,6 +106,14 @@ export async function getModelsCatalog(): Promise<ModelsDevCatalog> {
     inflight = undefined
   })
   return inflight
+}
+
+/**
+ * The models.dev catalog with providers denied by policy removed, so they
+ * disappear from model selection and resolution even with valid credentials.
+ */
+export async function getModelsCatalog(): Promise<ModelsDevCatalog> {
+  return filterProvidersByPolicy(await loadModelsCatalog())
 }
 
 /** Look up a model by provider and model id. */

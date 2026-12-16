@@ -4,7 +4,7 @@ import { getOauthProfileFromOauthToken } from '../../services/oauth/getOauthProf
 import type { LocalJSXCommandOnDone } from '../../types/command.js'
 import {
   getClaudeAIOAuthTokens,
-  isClaudeAISubscriber,
+  isFangAISubscriber,
 } from '../../utils/auth.js'
 import { openBrowser } from '../../utils/browser.js'
 import { logError } from '../../utils/log.js'
@@ -16,7 +16,7 @@ export async function call(
 ): Promise<React.ReactNode | null> {
   try {
     // Check if user is already on the highest Max plan (20x)
-    if (isClaudeAISubscriber()) {
+    if (isFangAISubscriber()) {
       const tokens = getClaudeAIOAuthTokens()
       let isMax20x = false
 

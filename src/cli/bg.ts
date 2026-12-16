@@ -1,8 +1,8 @@
 ﻿/**
- * Background session management: `claude ps|logs|attach|kill` and
- * `claude --bg <prompt>`.
+ * Background session management: `fang ps|logs|attach|kill` and
+ * `fang --bg <prompt>`.
  *
- * Sessions register themselves in ~/.claude/sessions/<pid>.json (see
+ * Sessions register themselves in ~/.fang/sessions/<pid>.json (see
  * concurrentSessions.ts). Background sessions are ordinary CLI processes
  * spawned detached (inside tmux when available so they can be attached to);
  * their output goes to a log file recorded in the registry entry.
@@ -11,7 +11,7 @@ import { closeSync, mkdirSync, openSync, readFileSync, readdirSync, statSync } f
 import { join } from 'path'
 import { execFileSync, spawn } from 'child_process'
 import { randomUUID } from 'crypto'
-import { getClaudeConfigHomeDir } from '../utils/envUtils.js'
+import { getFangConfigHomeDir } from '../utils/envUtils.js'
 import { isProcessRunning } from '../utils/genericProcessUtils.js'
 import { errorMessage } from '../utils/errors.js'
 import { jsonParse } from '../utils/slowOperations.js'
@@ -34,7 +34,7 @@ type SessionEntry = {
 }
 
 function getSessionsDir(): string {
-  return join(getClaudeConfigHomeDir(), 'sessions')
+  return join(getFangConfigHomeDir(), 'sessions')
 }
 
 /** All live sessions, newest first. */
@@ -92,7 +92,7 @@ function sessionLabel(session: SessionEntry): string {
   return session.name ?? session.sessionId?.slice(0, 8) ?? String(session.pid)
 }
 
-/** `claude ps [--json]` - list live sessions. */
+/** `fang ps [--json]` - list live sessions. */
 export async function psHandler(args: string[]): Promise<void> {
   const sessions = listLiveSessions()
   if (args.includes('--json')) {
@@ -128,7 +128,7 @@ export async function psHandler(args: string[]): Promise<void> {
   }
 }
 
-/** `claude logs <id>` - print the tail of a session's log. */
+/** `fang logs <id>` - print the tail of a session's log. */
 export async function logsHandler(id: string | undefined): Promise<void> {
   const session = resolveSession(id)
   if (!session) {
@@ -164,7 +164,7 @@ function hasTmux(): boolean {
   }
 }
 
-/** `claude attach <id>` - attach to a background session's tmux window. */
+/** `fang attach <id>` - attach to a background session's tmux window. */
 export async function attachHandler(id: string | undefined): Promise<void> {
   const session = resolveSession(id)
   if (!session) {
@@ -190,7 +190,7 @@ export async function attachHandler(id: string | undefined): Promise<void> {
   await new Promise<void>(resolve => tmux.once('exit', () => resolve()))
 }
 
-/** `claude kill <id>` - stop a background session. */
+/** `fang kill <id>` - stop a background session. */
 export async function killHandler(id: string | undefined): Promise<void> {
   const session = resolveSession(id)
   if (!session) {
@@ -217,10 +217,10 @@ export async function killHandler(id: string | undefined): Promise<void> {
 }
 
 /**
- * `claude --bg <prompt> [--name <name>]` - start a background session.
+ * `fang --bg <prompt> [--name <name>]` - start a background session.
  *
  * The child registers itself in the sessions registry. When tmux is
- * available it runs inside a detached tmux session so `claude attach` works;
+ * available it runs inside a detached tmux session so `fang attach` works;
  * otherwise it is a plain detached process.
  */
 export async function handleBgFlag(args: string[]): Promise<void> {
@@ -248,7 +248,7 @@ export async function handleBgFlag(args: string[]): Promise<void> {
 
   const sessionId = randomUUID()
   const sessionName = name ?? `bg-${sessionId.slice(0, 8)}`
-  const logDir = join(getClaudeConfigHomeDir(), 'sessions', 'logs')
+  const logDir = join(getFangConfigHomeDir(), 'sessions', 'logs')
   const logPath = join(logDir, `${sessionName}.log`)
   try {
     mkdirSync(logDir, { recursive: true })

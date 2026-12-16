@@ -3,9 +3,9 @@
  *
  * Companion to lspRecommendation.ts: where LSP recommendations are triggered
  * by file edits, plugin hints are triggered by CLIs/SDKs emitting a
- * `<claude-code-hint />` tag to stderr (detected by the Bash/PowerShell tools).
+ * `<fang-code-hint />` tag to stderr (detected by the Bash/PowerShell tools).
  *
- * State persists in GlobalConfig.claudeCodeHints — a show-once record per
+ * State persists in GlobalConfig.fangCodeHints — a show-once record per
  * plugin and a disabled flag (user picked "don't show again"). Official-
  * marketplace filtering is hardcoded for v1.
  */
@@ -32,7 +32,7 @@ import {
 import { isPluginBlockedByPolicy } from './pluginPolicy.js'
 
 /**
- * Hard cap on `claudeCodeHints.plugin[]` — bounds config growth. Each shown
+ * Hard cap on `fangCodeHints.plugin[]` — bounds config growth. Each shown
  * plugin appends one slug; past this point we stop prompting (and stop
  * appending) rather than let the config grow without limit.
  */

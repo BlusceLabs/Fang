@@ -98,8 +98,8 @@ export function ConsoleOAuthFlow({
   const [pastedCode, setPastedCode] = useState('');
   const [cursorOffset, setCursorOffset] = useState(0);
   const [oauthService] = useState(() => new OAuthService());
-  const [loginWithClaudeAi, setLoginWithClaudeAi] = useState(() => {
-    // Use Claude AI auth for setup-token mode to support user:inference scope
+  const [loginWithFangAi, setLoginWithFangAi] = useState(() => {
+    // Use Fang AI auth for setup-token mode to support user:inference scope
     return mode === 'setup-token' || forceLoginMethod === 'claudeai';
   });
   // After a few seconds we suggest the user to copy/paste url if the
@@ -129,7 +129,7 @@ export function ConsoleOAuthFlow({
   // Handle Enter to continue on success state
   useKeybinding('confirm:yes', () => {
     logEvent('tengu_oauth_success', {
-      loginWithClaudeAi
+      loginWithFangAi
     });
     onDone();
   }, {
@@ -207,7 +207,7 @@ export function ConsoleOAuthFlow({
   const startOAuth = useCallback(async () => {
     try {
       logEvent('tengu_oauth_flow_start', {
-        loginWithClaudeAi
+        loginWithFangAi
       });
       const result = await oauthService.startOAuthFlow(async url_0 => {
         setOAuthStatus({
@@ -216,7 +216,7 @@ export function ConsoleOAuthFlow({
         });
         setTimeout(setShowPastePrompt, 3000, true);
       }, {
-        loginWithClaudeAi,
+        loginWithFangAi,
         inferenceOnly: mode === 'setup-token',
         expiresIn: mode === 'setup-token' ? 365 * 24 * 60 * 60 : undefined,
         // 1 year for setup-token
@@ -278,7 +278,7 @@ export function ConsoleOAuthFlow({
         ssl_error: sslHint !== null
       });
     }
-  }, [oauthService, setShowPastePrompt, loginWithClaudeAi, mode, orgUUID]);
+  }, [oauthService, setShowPastePrompt, loginWithFangAi, mode, orgUUID]);
   const pendingOAuthStartRef = useRef(false);
   useEffect(() => {
     if (oauthStatus.state === 'ready_to_start' && !pendingOAuthStartRef.current) {
@@ -294,16 +294,16 @@ export function ConsoleOAuthFlow({
   useEffect(() => {
     if (mode === 'setup-token' && oauthStatus.state === 'success') {
       // Delay to ensure static content is fully rendered before exiting
-      const timer_0 = setTimeout((loginWithClaudeAi_0, onDone_0) => {
+      const timer_0 = setTimeout((loginWithFangAi_0, onDone_0) => {
         logEvent('tengu_oauth_success', {
-          loginWithClaudeAi: loginWithClaudeAi_0
+          loginWithFangAi: loginWithFangAi_0
         });
         // Don't clear terminal so the token remains visible
         onDone_0();
-      }, 500, loginWithClaudeAi, onDone);
+      }, 500, loginWithFangAi, onDone);
       return () => clearTimeout(timer_0);
     }
-  }, [mode, oauthStatus, loginWithClaudeAi, onDone]);
+  }, [mode, oauthStatus, loginWithFangAi, onDone]);
 
   // Cleanup OAuth service when component unmounts
   useEffect(() => {
@@ -343,7 +343,7 @@ export function ConsoleOAuthFlow({
             </Box>
           </Box>}
       <Box paddingLeft={1} flexDirection="column" gap={1}>
-        <OAuthStatusMessage oauthStatus={oauthStatus} mode={mode} startingMessage={startingMessage} forcedMethodMessage={forcedMethodMessage} showPastePrompt={showPastePrompt} pastedCode={pastedCode} setPastedCode={setPastedCode} cursorOffset={cursorOffset} setCursorOffset={setCursorOffset} textInputColumns={textInputColumns} handleSubmitCode={handleSubmitCode} setOAuthStatus={setOAuthStatus} setLoginWithClaudeAi={setLoginWithClaudeAi} showOtherProviders={showOtherProviders} setShowOtherProviders={setShowOtherProviders} providersCatalog={providersCatalog} showSubscriptionPicker={showSubscriptionPicker} setShowSubscriptionPicker={setShowSubscriptionPicker} showXaiAuth={showXaiAuth} setShowXaiAuth={setShowXaiAuth} onDone={onDone} />
+        <OAuthStatusMessage oauthStatus={oauthStatus} mode={mode} startingMessage={startingMessage} forcedMethodMessage={forcedMethodMessage} showPastePrompt={showPastePrompt} pastedCode={pastedCode} setPastedCode={setPastedCode} cursorOffset={cursorOffset} setCursorOffset={setCursorOffset} textInputColumns={textInputColumns} handleSubmitCode={handleSubmitCode} setOAuthStatus={setOAuthStatus} setLoginWithFangAi={setLoginWithFangAi} showOtherProviders={showOtherProviders} setShowOtherProviders={setShowOtherProviders} providersCatalog={providersCatalog} showSubscriptionPicker={showSubscriptionPicker} setShowSubscriptionPicker={setShowSubscriptionPicker} showXaiAuth={showXaiAuth} setShowXaiAuth={setShowXaiAuth} onDone={onDone} />
       </Box>
     </Box>;
 }
@@ -360,7 +360,7 @@ type OAuthStatusMessageProps = {
   textInputColumns: number;
   handleSubmitCode: (value: string, url: string) => void;
   setOAuthStatus: (status: OAuthStatus) => void;
-  setLoginWithClaudeAi: (value: boolean) => void;
+  setLoginWithFangAi: (value: boolean) => void;
   showOtherProviders: boolean;
   setShowOtherProviders: (value: boolean) => void;
   providersCatalog: Record<string, ModelsDevProvider> | null;
@@ -385,7 +385,7 @@ function OAuthStatusMessage(t0: OAuthStatusMessageProps) {
     textInputColumns,
     handleSubmitCode,
     setOAuthStatus,
-    setLoginWithClaudeAi,
+    setLoginWithFangAi,
     showOtherProviders,
     setShowOtherProviders,
     providersCatalog,
@@ -430,7 +430,7 @@ function OAuthStatusMessage(t0: OAuthStatusMessageProps) {
           });
           onDone();
         }} onCancel={() => setShowOtherProviders(false)} /> : <Box><Spinner /><Text>Loading providers from models.devâ€¦</Text></Box>) : undefined;
-        // Subscription sub-picker: Claude runs the OAuth flow; Grok selects xAI.
+        // Subscription sub-picker: Fang runs the OAuth flow; Grok selects xAI.
         const subscriptionBody = showSubscriptionPicker ? <Box flexDirection="column" gap={1} marginTop={1}>
             <Text bold={true}>Choose a subscription</Text>
             <Select options={[{
@@ -452,7 +452,7 @@ function OAuthStatusMessage(t0: OAuthStatusMessageProps) {
                 state: "ready_to_start"
               });
               logEvent("tengu_oauth_claudeai_selected", {});
-              setLoginWithClaudeAi(true);
+              setLoginWithFangAi(true);
               return;
             }
             // Grok: run the xAI OAuth login.
@@ -512,21 +512,21 @@ function OAuthStatusMessage(t0: OAuthStatusMessageProps) {
         }
         let t5;
         if ($[16] === Symbol.for("react.memo_cache_sentinel")) {
-          t5 = <Text>Â· Amazon Bedrock:{" "}<Link url="https://code.claude.com/docs/en/amazon-bedrock">https://code.claude.com/docs/en/amazon-bedrock</Link></Text>;
+          t5 = <Text>Â· Amazon Bedrock:{" "}<Link url="https://code.claude.com/docs/en/amazon-bedrock">https://code.fang.com/docs/en/amazon-bedrock</Link></Text>;
           $[16] = t5;
         } else {
           t5 = $[16];
         }
         let t6;
         if ($[17] === Symbol.for("react.memo_cache_sentinel")) {
-          t6 = <Text>Â· Microsoft Foundry:{" "}<Link url="https://code.claude.com/docs/en/microsoft-foundry">https://code.claude.com/docs/en/microsoft-foundry</Link></Text>;
+          t6 = <Text>Â· Microsoft Foundry:{" "}<Link url="https://code.claude.com/docs/en/microsoft-foundry">https://code.fang.com/docs/en/microsoft-foundry</Link></Text>;
           $[17] = t6;
         } else {
           t6 = $[17];
         }
         let t7;
         if ($[18] === Symbol.for("react.memo_cache_sentinel")) {
-          t7 = <Box flexDirection="column" marginTop={1}>{t4}{t5}{t6}<Text>Â· Vertex AI:{" "}<Link url="https://code.claude.com/docs/en/google-vertex-ai">https://code.claude.com/docs/en/google-vertex-ai</Link></Text></Box>;
+          t7 = <Box flexDirection="column" marginTop={1}>{t4}{t5}{t6}<Text>Â· Vertex AI:{" "}<Link url="https://code.claude.com/docs/en/google-vertex-ai">https://code.fang.com/docs/en/google-vertex-ai</Link></Text></Box>;
           $[18] = t7;
         } else {
           t7 = $[18];

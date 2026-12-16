@@ -116,7 +116,7 @@ export type Options = {
   allowedTools?: string[]
   /** Tools always denied. */
   disallowedTools?: string[]
-  /** Tool set to expose: explicit names or the claude_code preset. */
+  /** Tool set to expose: explicit names or the fang_code preset. */
   tools?: string[] | { type: 'preset'; preset: 'claude_code' }
   /** MCP servers to connect. */
   mcpServers?: Record<string, unknown>

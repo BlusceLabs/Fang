@@ -1,0 +1,31 @@
+# Warming
+
+Warming keeps provider-side prompt caches alive while you pause between prompts, so your next request is cheaper and faster. It is off by default because warming requests are real model calls that can cost tokens.
+
+```json
+{
+  "warming": true
+}
+```
+
+With `warming: true`, Fang re-sends the latest request context plus a keep-alive prompt every 4 minutes, for up to 30 minutes after your last prompt. Tune it:
+
+```json
+{
+  "warming": {
+    "prompt": "Do not perform any work. Reply with exactly: OK",
+    "interval": "5 minutes",
+    "duration": "1 hour"
+  }
+}
+```
+
+- `interval` - idle time between warming requests (`"4m"`, `"90s"`, or milliseconds). It must be shorter than `duration`.
+- `duration` - how long after your latest prompt warming may continue.
+- `prompt` - the transient message appended for each warming request.
+
+Notes:
+
+- Warming stops early when the provider reports a prompt-cache miss.
+- Only top-level sessions are warmed; subagent requests never start or reset the window.
+- It never runs while a real request is in flight, and it never changes the conversation history.

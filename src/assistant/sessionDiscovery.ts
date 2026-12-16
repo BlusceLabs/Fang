@@ -23,7 +23,7 @@ const UNATTACHABLE_STATUSES = new Set(['archived', 'cancelled', 'rejected'])
 /**
  * List remote sessions that a viewer client can attach to.
  *
- * Uses the Sessions API (the same one `claude --teleport` uses) and drops
+ * Uses the Sessions API (the same one `fang --teleport` uses) and drops
  * sessions that have reached a terminal state.
  */
 export async function discoverAssistantSessions(): Promise<AssistantSession[]> {

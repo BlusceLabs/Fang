@@ -1,5 +1,5 @@
 /**
- * Parses the connect URLs accepted by `claude` for direct-connect mode.
+ * Parses the connect URLs accepted by `fang` for direct-connect mode.
  *
  * Supported forms:
  * - `cc://[token@]host[:port][?token=<token>]`

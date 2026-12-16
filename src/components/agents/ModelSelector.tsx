@@ -16,7 +16,7 @@ export function ModelSelector({
 }: ModelSelectorProps): React.ReactNode {
   const modelOptions = React.useMemo(() => {
     const base = getAgentModelOptions()
-    // If the agent's current model is a full ID (e.g. 'claude-opus-4-5') not
+    // If the agent's current model is a full ID (e.g. 'fang-opus-4-5') not
     // in the alias list, inject it as an option so it can round-trip through
     // confirm without being overwritten.
     if (initialModel && !base.some(o => o.value === initialModel)) {

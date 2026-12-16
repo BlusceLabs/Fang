@@ -4,7 +4,7 @@
  */
 import { mkdir, readFile, unlink, writeFile } from 'fs/promises'
 import { dirname, join } from 'path'
-import { getClaudeConfigHomeDir } from '../utils/envUtils.js'
+import { getFangConfigHomeDir } from '../utils/envUtils.js'
 import { isProcessRunning } from '../utils/genericProcessUtils.js'
 import { logForDebugging } from '../utils/debug.js'
 import { jsonParse, jsonStringify } from '../utils/slowOperations.js'
@@ -21,7 +21,7 @@ export type ServerLockInfo = {
 
 /** Path of the server lock file. */
 export function getServerLockPath(): string {
-  return join(getClaudeConfigHomeDir(), 'server.lock')
+  return join(getFangConfigHomeDir(), 'server.lock')
 }
 
 /** Write the lock file for this process. */

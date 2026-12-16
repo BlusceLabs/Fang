@@ -94,7 +94,7 @@ import { count, uniq } from './utils/array.js'
 import { installAsciicastRecorder } from './utils/asciicast.js'
 import {
   getSubscriptionType,
-  isClaudeAISubscriber,
+  isFangAISubscriber,
   prefetchAwsCredentialsAndBedRockInfoIfSafe,
   prefetchGcpCredentialsIfSafe,
   validateForceLoginOrg,
@@ -160,7 +160,7 @@ import {
 import { initializeAnalyticsGates } from 'src/services/analytics/sink.js'
 import {
   getOriginalCwd,
-  setAdditionalDirectoriesForClaudeMd,
+  setAdditionalDirectoriesForFangMd,
   setIsRemoteMode,
   setMainLoopModelOverride,
   setMainThreadAgentType,
@@ -209,13 +209,13 @@ import type { LogOption } from './types/logs.js'
 import type { Message as MessageType } from './types/message.js'
 import { assertMinVersion } from './utils/autoUpdater.js'
 import {
-  CLAUDE_IN_CHROME_SKILL_HINT,
-  CLAUDE_IN_CHROME_SKILL_HINT_WITH_WEBBROWSER,
+  FANG_IN_CHROME_SKILL_HINT,
+  FANG_IN_CHROME_SKILL_HINT_WITH_WEBBROWSER,
 } from './utils/claudeInChrome/prompt.js'
 import {
-  setupClaudeInChrome,
-  shouldAutoEnableClaudeInChrome,
-  shouldEnableClaudeInChrome,
+  setupFangInChrome,
+  shouldAutoEnableFangInChrome,
+  shouldEnableFangInChrome,
 } from './utils/claudeInChrome/setup.js'
 import { getContextWindowForModel } from './utils/context.js'
 import { loadConversationForResume } from './utils/conversationRecovery.js'
@@ -302,14 +302,14 @@ import { validateUuid } from './utils/uuid.js'
 import { registerMcpAddCommand } from 'src/commands/mcp/addCommand.js'
 import { registerMcpXaaIdpCommand } from 'src/commands/mcp/xaaIdpCommand.js'
 import { logPermissionContextForAnts } from 'src/services/internalLogging.js'
-import { fetchClaudeAIMcpConfigsIfEligible } from 'src/services/mcp/claudeai.js'
+import { fetchFangAIMcpConfigsIfEligible } from 'src/services/mcp/claudeai.js'
 import { clearServerCache } from 'src/services/mcp/client.js'
 import {
   areMcpConfigsAllowedWithEnterpriseMcpConfig,
-  dedupClaudeAiMcpServers,
+  dedupFangAiMcpServers,
   doesEnterpriseMcpConfigExist,
   filterMcpServersByPolicy,
-  getClaudeCodeMcpConfigs,
+  getFangCodeMcpConfigs,
   getMcpServerSignature,
   parseMcpConfig,
   parseMcpConfigFromFilePath,
@@ -322,8 +322,8 @@ import { isXaaEnabled } from 'src/services/mcp/xaaIdpLogin.js'
 import { getRelevantTips } from 'src/services/tips/tipRegistry.js'
 import { logContextMetrics } from 'src/utils/api.js'
 import {
-  CLAUDE_IN_CHROME_MCP_SERVER_NAME,
-  isClaudeInChromeMCPServer,
+  FANG_IN_CHROME_MCP_SERVER_NAME,
+  isFangInChromeMCPServer,
 } from 'src/utils/claudeInChrome/common.js'
 import { registerCleanup } from 'src/utils/cleanupRegistry.js'
 import { eagerParseCliFlag } from 'src/utils/cliArgs.js'
@@ -832,7 +832,7 @@ function initializeEntrypoint(isNonInteractive: boolean): void {
   process.env.FANG_ENTRYPOINT = isNonInteractive ? 'sdk-cli' : 'cli'
 }
 
-// Set by early argv processing when `claude open <url>` is detected (interactive mode only)
+// Set by early argv processing when `fang open <url>` is detected (interactive mode only)
 type PendingConnect = {
   url: string | undefined
   authToken: string | undefined
@@ -842,7 +842,7 @@ const _pendingConnect: PendingConnect | undefined = feature('DIRECT_CONNECT')
   ? { url: undefined, authToken: undefined, dangerouslySkipPermissions: false }
   : undefined
 
-// Set by early argv processing when `claude assistant [sessionId]` is detected
+// Set by early argv processing when `fang assistant [sessionId]` is detected
 type PendingAssistantChat = { sessionId?: string; discover: boolean }
 const _pendingAssistantChat: PendingAssistantChat | undefined = feature(
   'KAIROS',
@@ -850,7 +850,7 @@ const _pendingAssistantChat: PendingAssistantChat | undefined = feature(
   ? { sessionId: undefined, discover: false }
   : undefined
 
-// `claude ssh <host> [dir]` â€” parsed from argv early (same pattern as
+// `fang ssh <host> [dir]` â€” parsed from argv early (same pattern as
 // DIRECT_CONNECT above) so the main command path can pick it up and hand
 // the REPL an SSH-backed session instead of a local one.
 type PendingSSH = {
@@ -978,10 +978,10 @@ export async function main() {
     }
   }
 
-  // `claude assistant [sessionId]` â€” stash and strip so the main
+  // `fang assistant [sessionId]` â€” stash and strip so the main
   // command handles it, giving the full interactive TUI. Position-0 only
   // (matching the ssh pattern below) â€” indexOf would false-positive on
-  // `claude -p "explain assistant"`. Root-flag-before-subcommand
+  // `fang -p "explain assistant"`. Root-flag-before-subcommand
   // (e.g. `--debug assistant`) falls through to the stub, which
   // prints usage.
   if (feature('KAIROS') && _pendingAssistantChat) {
@@ -997,11 +997,11 @@ export async function main() {
         rawArgs.splice(0, 1) // drop 'assistant'
         process.argv = [process.argv[0]!, process.argv[1]!, ...rawArgs]
       }
-      // else: `claude assistant --help` â†’ fall through to stub
+      // else: `fang assistant --help` â†’ fall through to stub
     }
   }
 
-  // `claude ssh <host> [dir]` â€” strip from argv so the main command handler
+  // `fang ssh <host> [dir]` â€” strip from argv so the main command handler
   // runs (full interactive TUI), stash the host/dir for the REPL branch at
   // ~line 3720 to pick up. Headless (-p) mode not supported in v1: SSH
   // sessions need the local REPL to drive them (interrupt, permissions).
@@ -1010,7 +1010,7 @@ export async function main() {
     // SSH-specific flags can appear before the host positional (e.g.
     // `ssh --permission-mode auto host /tmp` â€” standard POSIX flags-before-
     // positionals). Pull them all out BEFORE checking whether a host was
-    // given, so `claude ssh --permission-mode auto host` and `claude ssh host
+    // given, so `fang ssh --permission-mode auto host` and `fang ssh host
     // --permission-mode auto` are equivalent. The host check below only needs
     // to guard against `-h`/`--help` (which commander should handle).
     if (rawCliArgs[0] === 'ssh') {
@@ -1046,7 +1046,7 @@ export async function main() {
       }
       // Forward session-resume + model flags to the remote CLI's initial spawn.
       // --continue/-c and --resume <uuid> operate on the REMOTE session history
-      // (which persists under the remote's ~/.claude/projects/<cwd>/).
+      // (which persists under the remote's ~/.fang/projects/<cwd>/).
       // --model controls which model the remote uses.
       const extractFlag = (
         flag: string,
@@ -1172,7 +1172,7 @@ export async function main() {
     setQuestionPreviewFormat('markdown')
   }
 
-  // Tag sessions created via `claude remote-control` so the backend can identify them
+  // Tag sessions created via `fang remote-control` so the backend can identify them
   if (process.env.FANG_ENVIRONMENT_KIND === 'bridge') {
     setSessionSource('remote-control')
   }
@@ -1694,7 +1694,7 @@ async function run(): Promise<CommanderCommand> {
       'Comma-separated list of setting sources to load (user, project, local).',
     )
     // gh-33508: <paths...> (variadic) consumed everything until the next
-    // --flag. `claude --plugin-dir /path mcp add --transport http` swallowed
+    // --flag. `fang --plugin-dir /path mcp add --transport http` swallowed
     // `mcp` and `add` as paths, then choked on --transport as an unknown
     // top-level option. Single-value + collect accumulator means each
     // --plugin-dir takes exactly one arg; repeat the flag for multiple dirs.
@@ -1715,7 +1715,7 @@ async function run(): Promise<CommanderCommand> {
       profileCheckpoint('action_handler_start')
 
       // --bare = one-switch minimal mode. Sets SIMPLE so all the existing
-      // gates fire (CLAUDE.md, skills, hooks inside executeHooks, agent
+      // gates fire (FANG.md, skills, hooks inside executeHooks, agent
       // dir-walk). Must be set before setup() / any of the gated work runs.
       if ((options as { bare?: boolean }).bare) {
         process.env.FANG_SIMPLE = '1'
@@ -1741,7 +1741,7 @@ async function run(): Promise<CommanderCommand> {
         logEvent('tengu_single_word_prompt', { length: prompt.length })
       }
 
-      // Assistant mode: when .claude/settings.json has assistant: true AND
+      // Assistant mode: when .fang/settings.json has assistant: true AND
       // the tengu_kairos GrowthBook gate is on, force brief on. Permission
       // mode is left to the user â€” settings defaultMode or --permission-mode
       // apply as normal. REPL-typed messages already default to 'next'
@@ -1751,10 +1751,10 @@ async function run(): Promise<CommanderCommand> {
       // kairosEnabled is computed once here and reused at the
       // getAssistantSystemPromptAddendum() call site further down.
       //
-      // Trust gate: .claude/settings.json is attacker-controllable in an
+      // Trust gate: .fang/settings.json is attacker-controllable in an
       // untrusted clone. We run ~1000 lines before showSetupScreens() shows
       // the trust dialog, and by then we've already appended
-      // .claude/agents/assistant.md to the system prompt. Refuse to activate
+      // .fang/agents/assistant.md to the system prompt. Refuse to activate
       // until the directory has been explicitly trusted.
       let kairosEnabled = false
       let assistantTeamContext:
@@ -2295,8 +2295,8 @@ async function run(): Promise<CommanderCommand> {
             .map(([name]) => name)
 
           let reservedNameError: string | null = null
-          if (nonSdkConfigNames.some(isClaudeInChromeMCPServer)) {
-            reservedNameError = `Invalid MCP configuration: "${CLAUDE_IN_CHROME_MCP_SERVER_NAME}" is a reserved MCP name.`
+          if (nonSdkConfigNames.some(isFangInChromeMCPServer)) {
+            reservedNameError = `Invalid MCP configuration: "${FANG_IN_CHROME_MCP_SERVER_NAME}" is a reserved MCP name.`
           } else if (feature('CHICAGO_MCP')) {
             const { isComputerUseMCPServer, COMPUTER_USE_MCP_SERVER_NAME } =
               await import('src/utils/computerUse/common.js')
@@ -2326,7 +2326,7 @@ async function run(): Promise<CommanderCommand> {
           // Enforce managed policy (allowedMcpServers / deniedMcpServers) on
           // --mcp-config servers. Without this, the CLI flag bypasses the
           // enterprise allowlist that user/project/local configs go through in
-          // getClaudeCodeMcpConfigs â€” callers spread dynamicMcpConfig back on
+          // getFangCodeMcpConfigs â€” callers spread dynamicMcpConfig back on
           // top of filtered results. Filter here at the source so all
           // downstream consumers see the policy-filtered set.
           const { allowed, blocked } = filterMcpServersByPolicy(scopedConfigs)
@@ -2339,17 +2339,17 @@ async function run(): Promise<CommanderCommand> {
         }
       }
 
-      // Extract Claude in Chrome option and enforce claude.ai subscriber check (unless user is ant)
+      // Extract Fang in Chrome option and enforce fang.ai subscriber check (unless user is ant)
       const chromeOpts = options as { chrome?: boolean }
       // Store the explicit CLI flag so teammates can inherit it
       setChromeFlagOverride(chromeOpts.chrome)
-      const enableClaudeInChrome =
-        shouldEnableClaudeInChrome(chromeOpts.chrome) &&
-        (process.env.USER_TYPE === 'ant' || isClaudeAISubscriber())
-      const autoEnableClaudeInChrome =
-        !enableClaudeInChrome && shouldAutoEnableClaudeInChrome()
+      const enableFangInChrome =
+        shouldEnableFangInChrome(chromeOpts.chrome) &&
+        (process.env.USER_TYPE === 'ant' || isFangAISubscriber())
+      const autoEnableFangInChrome =
+        !enableFangInChrome && shouldAutoEnableFangInChrome()
 
-      if (enableClaudeInChrome) {
+      if (enableFangInChrome) {
         const platform = getPlatform()
         try {
           logEvent('tengu_claude_in_chrome_setup', {
@@ -2361,7 +2361,7 @@ async function run(): Promise<CommanderCommand> {
             mcpConfig: chromeMcpConfig,
             allowedTools: chromeMcpTools,
             systemPrompt: chromeSystemPrompt,
-          } = setupClaudeInChrome()
+          } = setupFangInChrome()
           dynamicMcpConfig = { ...dynamicMcpConfig, ...chromeMcpConfig }
           allowedTools.push(...chromeMcpTools)
           if (chromeSystemPrompt) {
@@ -2380,17 +2380,17 @@ async function run(): Promise<CommanderCommand> {
           console.error(`Error: Failed to run with Claude in Chrome.`)
           process.exit(1)
         }
-      } else if (autoEnableClaudeInChrome) {
+      } else if (autoEnableFangInChrome) {
         try {
-          const { mcpConfig: chromeMcpConfig } = setupClaudeInChrome()
+          const { mcpConfig: chromeMcpConfig } = setupFangInChrome()
           dynamicMcpConfig = { ...dynamicMcpConfig, ...chromeMcpConfig }
 
           const hint =
             feature('WEB_BROWSER_TOOL') &&
             typeof Bun !== 'undefined' &&
             'WebView' in Bun
-              ? CLAUDE_IN_CHROME_SKILL_HINT_WITH_WEBBROWSER
-              : CLAUDE_IN_CHROME_SKILL_HINT
+              ? FANG_IN_CHROME_SKILL_HINT_WITH_WEBBROWSER
+              : FANG_IN_CHROME_SKILL_HINT
           appendSystemPrompt = appendSystemPrompt
             ? `${appendSystemPrompt}\n\n${hint}`
             : hint
@@ -2464,8 +2464,8 @@ async function run(): Promise<CommanderCommand> {
         }
       }
 
-      // Store additional directories for CLAUDE.md loading (controlled by env var)
-      setAdditionalDirectoriesForClaudeMd(addDir)
+      // Store additional directories for FANG.md loading (controlled by env var)
+      setAdditionalDirectoriesForFangMd(addDir)
 
       // Channel server allowlist from --channels flag â€” servers whose
       // inbound push notifications should register this session. The option
@@ -2601,10 +2601,21 @@ async function run(): Promise<CommanderCommand> {
       // This await replaces blocking existsSync/statSync calls that were already in
       // the startup path. Wall-clock time is unchanged; we just yield to the event
       // loop during the fs I/O instead of blocking it. See #19661.
+      // FANG_TOOLSET_DISTRIBUTION samples a toolset distribution (batch runs);
+      // an explicit --tools list always wins.
+      let effectiveBaseTools = baseTools
+      if (baseTools.length === 0 && process.env.FANG_TOOLSET_DISTRIBUTION) {
+        const { sampleToolNamesFromDistribution } = await import(
+          './services/toolsets/distributions.js'
+        )
+        effectiveBaseTools = sampleToolNamesFromDistribution(
+          process.env.FANG_TOOLSET_DISTRIBUTION,
+        )
+      }
       const initResult = await initializeToolPermissionContext({
         allowedToolsCli: allowedTools,
         disallowedToolsCli: disallowedTools,
-        baseToolsCli: baseTools,
+        baseToolsCli: effectiveBaseTools,
         permissionMode,
         allowDangerouslySkipPermissions,
         addDirs: addDir,
@@ -2643,21 +2654,21 @@ async function run(): Promise<CommanderCommand> {
 
       void assertMinVersion()
 
-      // claude.ai config fetch: -p mode only (interactive uses useManageMCPConnections
+      // fang.ai config fetch: -p mode only (interactive uses useManageMCPConnections
       // two-phase loading). Kicked off here to overlap with setup(); awaited
       // before runHeadless so single-turn -p sees connectors. Skipped under
       // enterprise/strict MCP to preserve policy boundaries.
-      const claudeaiConfigPromise: Promise<
+      const fangaiConfigPromise: Promise<
         Record<string, ScopedMcpServerConfig>
       > =
         isNonInteractiveSession &&
         !strictMcpConfig &&
         !doesEnterpriseMcpConfigExist() &&
-        // --bare / SIMPLE: skip claude.ai proxy servers (datadog, Gmail,
+        // --bare / SIMPLE: skip fang.ai proxy servers (datadog, Gmail,
         // Slack, BigQuery, PubMed â€” 6-14s each to connect). Scripted calls
         // that need MCP pass --mcp-config explicitly.
         !isBareMode()
-          ? fetchClaudeAIMcpConfigsIfEligible().then(configs => {
+          ? fetchFangAIMcpConfigsIfEligible().then(configs => {
               const { allowed, blocked } = filterMcpServersByPolicy(configs)
               if (blocked.length > 0) {
                 process.stderr.write(
@@ -2669,7 +2680,7 @@ async function run(): Promise<CommanderCommand> {
           : Promise.resolve({})
 
       // Kick off MCP config loading early (safe - just reads files, no execution).
-      // Both interactive and -p use getClaudeCodeMcpConfigs (local file reads only).
+      // Both interactive and -p use getFangCodeMcpConfigs (local file reads only).
       // The local promise is awaited later (before prefetchAllMcpResources) to
       // overlap config I/O with setup(), commands loading, and trust dialog.
       logForDebugging('[STARTUP] Loading MCP configs...')
@@ -2683,7 +2694,7 @@ async function run(): Promise<CommanderCommand> {
           ? Promise.resolve({
               servers: {} as Record<string, ScopedMcpServerConfig>,
             })
-          : getClaudeCodeMcpConfigs(dynamicMcpConfig)
+          : getFangCodeMcpConfigs(dynamicMcpConfig)
       ).then(result => {
         mcpConfigResolvedMs = Date.now() - mcpConfigStart
         return result
@@ -2873,7 +2884,7 @@ async function run(): Promise<CommanderCommand> {
 
       if (getIsNonInteractiveSession()) {
         // Apply full merged settings env now (including project-scoped
-        // .claude/settings.json PATH/GIT_DIR/GIT_WORK_TREE) so gitExe() and
+        // .fang/settings.json PATH/GIT_DIR/GIT_WORK_TREE) so gitExe() and
         // the git spawn below see it. Trust is implicit in -p mode; the
         // docstring at managedEnv.ts:96-97 says this applies "potentially
         // dangerous environment variables such as LD_PRELOAD, PATH" from all
@@ -2898,7 +2909,7 @@ async function run(): Promise<CommanderCommand> {
         // (same gate as prefetchSystemContextIfSafe).
         void getSystemContext()
         // Kick getUserContext now too â€” its first await (fs.readFile in
-        // getMemoryFiles) yields naturally, so the CLAUDE.md directory walk
+        // getMemoryFiles) yields naturally, so the FANG.md directory walk
         // runs during the ~280ms overlap window before the context
         // Promise.all join in print.ts. The void getUserContext() in
         // startDeferredPrefetches becomes a memoize cache-hit.
@@ -3260,7 +3271,7 @@ async function run(): Promise<CommanderCommand> {
           permissionMode,
           allowDangerouslySkipPermissions,
           commands,
-          enableClaudeInChrome,
+          enableFangInChrome,
           devChannels,
         )
         logForDebugging(
@@ -3324,7 +3335,7 @@ async function run(): Promise<CommanderCommand> {
           void refreshPolicyLimits()
           // Clear user data cache BEFORE GrowthBook refresh so it picks up fresh credentials
           resetUserCache()
-          // Refresh GrowthBook after login to get updated feature flags (e.g., for claude.ai MCPs)
+          // Refresh GrowthBook after login to get updated feature flags (e.g., for fang.ai MCPs)
           refreshGrowthBookAfterAuthChange()
           // Clear any stale trusted device token then enroll for Remote Control.
           // Both self-gate on tengu_sessions_elevated_auth_enforcement internally
@@ -3466,9 +3477,9 @@ async function run(): Promise<CommanderCommand> {
       const localMcpPromise = isNonInteractiveSession
         ? Promise.resolve({ clients: [], tools: [], commands: [] })
         : prefetchAllMcpResources(regularMcpConfigs)
-      const claudeaiMcpPromise = isNonInteractiveSession
+      const fangaiMcpPromise = isNonInteractiveSession
         ? Promise.resolve({ clients: [], tools: [], commands: [] })
-        : claudeaiConfigPromise.then(configs =>
+        : fangaiConfigPromise.then(configs =>
             Object.keys(configs).length > 0
               ? prefetchAllMcpResources(configs)
               : { clients: [], tools: [], commands: [] },
@@ -3479,7 +3490,7 @@ async function run(): Promise<CommanderCommand> {
       // already uniqBy's the final tool pool, but dedup here keeps appState clean.
       const mcpPromise = Promise.all([
         localMcpPromise,
-        claudeaiMcpPromise,
+        fangaiMcpPromise,
       ]).then(([local, claudeai]) => ({
         clients: [...local.clients, ...claudeai.clients],
         tools: uniqBy([...local.tools, ...claudeai.tools], 'name'),
@@ -3600,9 +3611,9 @@ async function run(): Promise<CommanderCommand> {
 
       logManagedSettings()
 
-      // Register PID file for concurrent-session detection (~/.claude/sessions/)
+      // Register PID file for concurrent-session detection (~/.fang/sessions/)
       // and fire multi-clauding telemetry. Lives here (not init.ts) so only the
-      // REPL path registers â€” not subcommands like `claude doctor`. Chained:
+      // REPL path registers â€” not subcommands like `fang doctor`. Chained:
       // count must run after register's write completes or it misses our own file.
       void registerSession().then(registered => {
         if (!registered) return
@@ -3820,32 +3831,32 @@ async function run(): Promise<CommanderCommand> {
         // message and turn-1 tool list both need configured MCP tools present.
         // Zero-server case is free via the early return in connectMcpBatch.
         // Connectors parallelize inside getMcpToolsCommandsAndResources
-        // (processBatched with Promise.all). claude.ai is awaited too â€” its
+        // (processBatched with Promise.all). fang.ai is awaited too â€” its
         // fetch was kicked off early (line ~2558) so only residual time blocks
-        // here. --bare skips claude.ai entirely for perf-sensitive scripts.
+        // here. --bare skips fang.ai entirely for perf-sensitive scripts.
         profileCheckpoint('before_connectMcp')
         await connectMcpBatch(regularMcpConfigs, 'regular')
         profileCheckpoint('after_connectMcp')
-        // Dedup: suppress plugin MCP servers that duplicate a claude.ai
-        // connector (connector wins), then connect claude.ai servers.
+        // Dedup: suppress plugin MCP servers that duplicate a fang.ai
+        // connector (connector wins), then connect fang.ai servers.
         // Bounded wait â€” #23725 made this blocking so single-turn -p sees
         // connectors, but with 40+ slow connectors tengu_startup_perf p99
         // climbed to 76s. If fetch+connect doesn't finish in time, proceed;
         // the promise keeps running and updates headlessStore in the
         // background so turn 2+ still sees connectors.
-        const CLAUDE_AI_MCP_TIMEOUT_MS = 5_000
-        const claudeaiConnect = claudeaiConfigPromise.then(claudeaiConfigs => {
-          if (Object.keys(claudeaiConfigs).length > 0) {
-            const claudeaiSigs = new Set<string>()
-            for (const config of Object.values(claudeaiConfigs)) {
+        const FANG_AI_MCP_TIMEOUT_MS = 5_000
+        const fangaiConnect = fangaiConfigPromise.then(fangaiConfigs => {
+          if (Object.keys(fangaiConfigs).length > 0) {
+            const fangaiSigs = new Set<string>()
+            for (const config of Object.values(fangaiConfigs)) {
               const sig = getMcpServerSignature(config)
-              if (sig) claudeaiSigs.add(sig)
+              if (sig) fangaiSigs.add(sig)
             }
             const suppressed = new Set<string>()
             for (const [name, config] of Object.entries(regularMcpConfigs)) {
               if (!name.startsWith('plugin:')) continue
               const sig = getMcpServerSignature(config)
-              if (sig && claudeaiSigs.has(sig)) suppressed.add(name)
+              if (sig && fangaiSigs.has(sig)) suppressed.add(name)
             }
             if (suppressed.size > 0) {
               logForDebugging(
@@ -3877,37 +3888,37 @@ async function run(): Promise<CommanderCommand> {
               })
             }
           }
-          // Suppress claude.ai connectors that duplicate an enabled
+          // Suppress fang.ai connectors that duplicate an enabled
           // manual server (URL-signature match). Plugin dedup above only
           // handles `plugin:*` keys; this catches manual `.mcp.json` entries.
           // plugin:* must be excluded here â€” step 1 already suppressed
-          // those (claude.ai wins); leaving them in suppresses the
+          // those (fang.ai wins); leaving them in suppresses the
           // connector too, and neither survives (gh-39974).
           const nonPluginConfigs = pickBy(
             regularMcpConfigs,
             (_, n) => !n.startsWith('plugin:'),
           )
-          const { servers: dedupedClaudeAi } = dedupClaudeAiMcpServers(
-            claudeaiConfigs,
+          const { servers: dedupedFangAi } = dedupFangAiMcpServers(
+            fangaiConfigs,
             nonPluginConfigs,
           )
-          return connectMcpBatch(dedupedClaudeAi, 'claudeai')
+          return connectMcpBatch(dedupedFangAi, 'claudeai')
         })
-        let claudeaiTimer: ReturnType<typeof setTimeout> | undefined
-        const claudeaiTimedOut = await Promise.race([
-          claudeaiConnect.then(() => false),
+        let fangaiTimer: ReturnType<typeof setTimeout> | undefined
+        const fangaiTimedOut = await Promise.race([
+          fangaiConnect.then(() => false),
           new Promise<boolean>(resolve => {
-            claudeaiTimer = setTimeout(
+            fangaiTimer = setTimeout(
               r => r(true),
-              CLAUDE_AI_MCP_TIMEOUT_MS,
+              FANG_AI_MCP_TIMEOUT_MS,
               resolve,
             )
           }),
         ])
-        if (claudeaiTimer) clearTimeout(claudeaiTimer)
-        if (claudeaiTimedOut) {
+        if (fangaiTimer) clearTimeout(fangaiTimer)
+        if (fangaiTimedOut) {
           logForDebugging(
-            `[MCP] claude.ai connectors not ready after ${CLAUDE_AI_MCP_TIMEOUT_MS}ms â€” proceeding; background connection continues`,
+            `[MCP] claude.ai connectors not ready after ${FANG_AI_MCP_TIMEOUT_MS}ms â€” proceeding; background connection continues`,
           )
         }
         profileCheckpoint('after_connectMcp_claudeai')
@@ -4317,7 +4328,7 @@ async function run(): Promise<CommanderCommand> {
           process.exit(1)
         }
       } else if (feature('DIRECT_CONNECT') && _pendingConnect?.url) {
-        // `claude connect <url>` â€” full interactive TUI connected to a remote server
+        // `fang connect <url>` â€” full interactive TUI connected to a remote server
         let directConnectConfig
         try {
           const session = await createDirectConnectSession({
@@ -4365,7 +4376,7 @@ async function run(): Promise<CommanderCommand> {
         )
         return
       } else if (feature('SSH_REMOTE') && _pendingSSH?.host) {
-        // `claude ssh <host> [dir]` â€” probe remote, deploy binary if needed,
+        // `fang ssh <host> [dir]` â€” probe remote, deploy binary if needed,
         // spawn ssh with unix-socket -R forward to a local auth proxy, hand
         // the REPL an SSHSession. Tools run remotely, UI renders locally.
         // `--local` skips probe/deploy/ssh and spawns the current binary
@@ -4453,7 +4464,7 @@ async function run(): Promise<CommanderCommand> {
         _pendingAssistantChat &&
         (_pendingAssistantChat.sessionId || _pendingAssistantChat.discover)
       ) {
-        // `claude assistant [sessionId]` â€” REPL as a pure viewer client
+        // `fang assistant [sessionId]` â€” REPL as a pure viewer client
         // of a remote assistant session. The agentic loop runs remotely; this
         // process streams live events and POSTs messages. History is lazy-
         // loaded by useAssistantHistory on scroll-up (no blocking fetch here).
@@ -5152,7 +5163,7 @@ async function run(): Promise<CommanderCommand> {
         // knows the session originated externally. Linux xdg-open and
         // browsers with "always allow" set dispatch the link with no OS-level
         // confirmation, so this is the only signal the user gets that the
-        // prompt â€” and the working directory / CLAUDE.md it implies â€” came
+        // prompt â€” and the working directory / FANG.md it implies â€” came
         // from an external source rather than something they typed.
         let deepLinkBanner: ReturnType<typeof createSystemMessage> | null = null
         if (feature('LODESTONE')) {
@@ -5425,7 +5436,7 @@ async function run(): Promise<CommanderCommand> {
     return program
   }
 
-  // claude mcp
+  // fang mcp
 
   const mcp = program
     .command('mcp')
@@ -5534,7 +5545,7 @@ async function run(): Promise<CommanderCommand> {
       await mcpResetChoicesHandler()
     })
 
-  // claude server
+  // fang server
   if (feature('DIRECT_CONNECT')) {
     program
       .command('server')
@@ -5637,11 +5648,11 @@ async function run(): Promise<CommanderCommand> {
       )
   }
 
-  // `claude ssh <host> [dir]` â€” registered here only so --help shows it.
+  // `fang ssh <host> [dir]` â€” registered here only so --help shows it.
   // The actual interactive flow is handled by early argv rewriting in main()
   // (parallels the DIRECT_CONNECT/cc:// pattern above). If commander reaches
   // this action it means the argv rewrite didn't fire (e.g. user ran
-  // `claude ssh` with no host) â€” just print usage.
+  // `fang ssh` with no host) â€” just print usage.
   if (feature('SSH_REMOTE')) {
     program
       .command('ssh <host> [dir]')
@@ -5676,7 +5687,7 @@ async function run(): Promise<CommanderCommand> {
       })
   }
 
-  // claude connect â€” subcommand only handles -p (headless) mode.
+  // fang connect â€” subcommand only handles -p (headless) mode.
   // Interactive mode (without -p) is handled by early argv rewriting in main()
   // which redirects to the main command with full TUI support.
   if (feature('DIRECT_CONNECT')) {
@@ -5743,7 +5754,7 @@ async function run(): Promise<CommanderCommand> {
       )
   }
 
-  // claude auth
+  // fang auth
 
   const auth = program
     .command('auth')
@@ -6099,11 +6110,11 @@ async function run(): Promise<CommanderCommand> {
     }
   }
 
-  // Remote Control command â€” connect local environment to claude.ai/code.
+  // Remote Control command â€” connect local environment to fang.ai/code.
   // The actual command is intercepted by the fast-path in cli.tsx before
   // Commander.js runs, so this registration exists only for help output.
   // Always hidden: isBridgeEnabled() at this point (before enableConfigs)
-  // would throw inside isClaudeAISubscriber â†’ getGlobalConfig and return
+  // would throw inside isFangAISubscriber â†’ getGlobalConfig and return
   // false via the try/catch â€” but not before paying ~65ms of side effects
   // (25ms settings Zod parse + 40ms sync `security` keychain subprocess).
   // The dynamic visibility never worked; the command was always hidden.
@@ -6157,7 +6168,7 @@ async function run(): Promise<CommanderCommand> {
       await doctorHandler(root)
     })
 
-  // claude update
+  // fang update
   //
   // For SemVer-compliant versioning with build metadata (X.X.X+SHA):
   // - We perform exact string comparison (including SHA) to detect any change
@@ -6172,7 +6183,7 @@ async function run(): Promise<CommanderCommand> {
       await update()
     })
 
-  // claude up â€” run the project's FANG.md "# claude up" setup instructions.
+  // fang up â€” run the project's FANG.md "# fang up" setup instructions.
   if (process.env.USER_TYPE === 'ant') {
     program
       .command('up')
@@ -6185,7 +6196,7 @@ async function run(): Promise<CommanderCommand> {
       })
   }
 
-  // claude rollback (ant-only)
+  // fang rollback (ant-only)
   // Rolls back to previous releases
   if (process.env.USER_TYPE === 'ant') {
     program
@@ -6210,7 +6221,7 @@ async function run(): Promise<CommanderCommand> {
       )
   }
 
-  // claude install
+  // fang install
   program
     .command('install [target]')
     .description(
@@ -6231,7 +6242,7 @@ async function run(): Promise<CommanderCommand> {
       if (maybeSessionId) return maybeSessionId
       return Number(value)
     }
-    // claude log
+    // fang log
     program
       .command('log')
       .description('[ANT-ONLY] Manage conversation logs.')
@@ -6245,7 +6256,7 @@ async function run(): Promise<CommanderCommand> {
         await logHandler(logId)
       })
 
-    // claude error
+    // fang error
     program
       .command('error')
       .description(
@@ -6261,7 +6272,7 @@ async function run(): Promise<CommanderCommand> {
         await errorHandler(number)
       })
 
-    // claude export
+    // fang export
     program
       .command('export')
       .description('[ANT-ONLY] Export a conversation to a text file.')
@@ -6370,7 +6381,7 @@ Examples:
         })
     }
 
-    // claude completion <shell>
+    // fang completion <shell>
     program
       .command('completion <shell>', { hidden: true })
       .description('Generate shell completion script (bash, zsh, or fish)')

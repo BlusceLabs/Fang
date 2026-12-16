@@ -47,6 +47,7 @@ import {
 import memoize from 'lodash-es/memoize.js'
 import { basename, dirname, join, relative, resolve, sep } from 'path'
 import { getInlinePlugins } from '../../bootstrap/state.js'
+import { isPluginDenied } from '../../services/policies/index.js'
 import {
   BUILTIN_MARKETPLACE_NAME,
   getBuiltinPlugins,
@@ -163,7 +164,7 @@ export function getVersionedCachePathIn(
 
 /**
  * Get versioned cache path for a plugin under the primary plugins directory.
- * Format: ~/.claude/plugins/cache/{marketplace}/{plugin}/{version}/
+ * Format: ~/.fang/plugins/cache/{marketplace}/{plugin}/{version}/
  *
  * @param pluginId - Plugin identifier in format "name@marketplace"
  * @param version - Version string (semver, git SHA, etc.)
@@ -239,7 +240,7 @@ export async function probeSeedCacheAnyVersion(
 
 /**
  * Get legacy (non-versioned) cache path for a plugin.
- * Format: ~/.claude/plugins/cache/{plugin-name}/
+ * Format: ~/.fang/plugins/cache/{plugin-name}/
  *
  * Used for backward compatibility with existing installations.
  *
@@ -1140,7 +1141,7 @@ export async function cachePlugin(
  *
  * @param manifestPath - Full path to the plugin.json file
  * @param pluginName - Name to use in default manifest (e.g., "my-plugin")
- * @param source - Source description for default manifest (e.g., "git:repo" or ".claude-plugin/name")
+ * @param source - Source description for default manifest (e.g., "git:repo" or ".fang-plugin/name")
  * @returns A valid PluginManifest object (either loaded or default)
  * @throws Error if manifest exists but is invalid (corrupt JSON or schema validation failure)
  */
@@ -1339,7 +1340,7 @@ async function validatePluginPaths(
  * are reported as errors but don't prevent plugin loading.
  *
  * @param pluginPath - Absolute path to the plugin directory
- * @param source - Source identifier (e.g., "git:repo", ".claude-plugin/my-plugin")
+ * @param source - Source identifier (e.g., "git:repo", ".fang-plugin/my-plugin")
  * @param enabled - Initial enabled state (may be overridden by settings)
  * @param fallbackName - Name to use if manifest doesn't specify one
  * @param strict - When true, adds errors for duplicate hook files (default: true)
@@ -1365,7 +1366,7 @@ export async function createPluginFromPath(
     name: manifest.name, // Use name from manifest (or fallback)
     manifest, // Store full manifest for later use
     path: pluginPath, // Absolute path to plugin directory
-    source, // Source identifier (e.g., "git:repo" or ".claude-plugin/name")
+    source, // Source identifier (e.g., "git:repo" or ".fang-plugin/name")
     repository: source, // For backward compatibility with Plugin Repository
     enabled, // Current enabled state
   }
@@ -3057,8 +3058,20 @@ export function mergePluginSources(sources: {
   // Session first, then non-overridden marketplace, then builtin.
   // Downstream first-match consumers see session plugins before
   // installed ones for any that slipped past the name filter.
+  // Policy denies remove a plugin however it was configured.
   return {
-    plugins: [...sessionPlugins, ...marketplacePlugins, ...sources.builtin],
+    plugins: [
+      ...sessionPlugins,
+      ...marketplacePlugins,
+      ...sources.builtin,
+    ].filter(plugin => {
+      if (!isPluginDenied(plugin.name)) return true
+      logForDebugging(
+        `Plugin "${plugin.name}" is blocked by configuration policy (plugin.use)`,
+        { level: 'warn' },
+      )
+      return false
+    }),
     errors,
   }
 }
@@ -3122,7 +3135,7 @@ export const loadAllPlugins = memoize(async (): Promise<PluginLoadResult> => {
  *
  * FANG_SYNC_PLUGIN_INSTALL=1 delegates to the full loader â€” that
  * mode explicitly opts into blocking install before first query, and
- * main.tsx's getClaudeCodeMcpConfigs()/getInitialSettings().agent run
+ * main.tsx's getFangCodeMcpConfigs()/getInitialSettings().agent run
  * BEFORE runHeadless() can warm this cache. First-run CCR/headless has
  * no installed_plugins.json, so cache-only would miss plugin MCP servers
  * and plugin settings (the agent key). The interactive startup win is
@@ -3218,7 +3231,7 @@ async function assemblePluginLoadResult(
  *
  * Use cases:
  * - After installing/uninstalling plugins
- * - After modifying .claude-plugin/ directory (for export)
+ * - After modifying .fang-plugin/ directory (for export)
  * - After changing enabledPlugins settings
  * - When debugging plugin loading issues
  */

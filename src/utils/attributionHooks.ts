@@ -1,8 +1,8 @@
 /**
  * Commit attribution hooks (ant-only, gated by COMMIT_ATTRIBUTION).
  *
- * Tracks which file changes and shell commands are authored by Claude during
- * a session so commit trailers can report Claude's share of the change.
+ * Tracks which file changes and shell commands are authored by Fang during
+ * a session so commit trailers can report Fang's share of the change.
  * File contents are cached between PreToolUse and PostToolUse so edits can be
  * diffed; bash commands are tracked so out-of-band file changes aren't lost.
  */

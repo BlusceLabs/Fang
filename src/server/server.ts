@@ -10,7 +10,7 @@
  * - GET  /health
  *
  * WebSocket /sessions/:id/ws relays newline-delimited stream-json between the
- * client and the session's `claude` subprocess.
+ * client and the session's `fang` subprocess.
  */
 import type { ChildProcess } from 'child_process'
 import { unlinkSync } from 'fs'

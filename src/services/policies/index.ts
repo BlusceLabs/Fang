@@ -11,11 +11,21 @@
  * - `tool.use` - resources are `tool:<ToolName>` and
  *   `tool:<ToolName>:<argument>` for the tool's primary string inputs.
  * - `mcp.use` - the MCP server name.
+ * - `provider.use` - the provider id from the models.dev catalog.
+ * - `skill.use` - the skill (command) name.
+ * - `plugin.use` - the plugin name.
+ * - `websearch.use` - the web search provider id.
  */
 
 import { getInitialSettings } from '../../utils/settings/settings.js'
 
-export type PolicyAction = 'tool.use' | 'mcp.use'
+export type PolicyAction =
+  | 'tool.use'
+  | 'mcp.use'
+  | 'provider.use'
+  | 'skill.use'
+  | 'plugin.use'
+  | 'websearch.use'
 export type PolicyEffect = 'allow' | 'deny'
 
 export type PolicyStatement = {
@@ -30,7 +40,14 @@ export type ValidPolicyStatement = {
   effect: PolicyEffect
 }
 
-const POLICY_ACTIONS: ReadonlySet<string> = new Set(['tool.use', 'mcp.use'])
+const POLICY_ACTIONS: ReadonlySet<string> = new Set([
+  'tool.use',
+  'mcp.use',
+  'provider.use',
+  'skill.use',
+  'plugin.use',
+  'websearch.use',
+])
 const POLICY_EFFECTS: ReadonlySet<string> = new Set(['allow', 'deny'])
 
 /**
@@ -177,4 +194,48 @@ export function isMcpServerDenied(
   policies: readonly ValidPolicyStatement[] = getPolicies(),
 ): boolean {
   return isPolicyDenied(policies, 'mcp.use', serverName)
+}
+
+/** True when a policy removes a provider from the catalog and model selection. */
+export function isProviderDenied(
+  providerId: string,
+  policies: readonly ValidPolicyStatement[] = getPolicies(),
+): boolean {
+  return isPolicyDenied(policies, 'provider.use', providerId)
+}
+
+/** True when a policy removes a skill from the Skill tool listing. */
+export function isSkillDenied(
+  skillName: string,
+  policies: readonly ValidPolicyStatement[] = getPolicies(),
+): boolean {
+  return isPolicyDenied(policies, 'skill.use', skillName)
+}
+
+/** True when a policy prevents a plugin from loading. */
+export function isPluginDenied(
+  pluginName: string,
+  policies: readonly ValidPolicyStatement[] = getPolicies(),
+): boolean {
+  return isPolicyDenied(policies, 'plugin.use', pluginName)
+}
+
+/** True when a policy removes a web search provider. */
+export function isWebSearchProviderDenied(
+  providerId: string,
+  policies: readonly ValidPolicyStatement[] = getPolicies(),
+): boolean {
+  return isPolicyDenied(policies, 'websearch.use', providerId)
+}
+
+/** Drop providers denied by policy; keeps the input order. */
+export function filterProvidersByPolicy<T>(
+  providers: Record<string, T>,
+  policies: readonly ValidPolicyStatement[] = getPolicies(),
+): Record<string, T> {
+  const allowed: Record<string, T> = {}
+  for (const [id, provider] of Object.entries(providers)) {
+    if (!isPolicyDenied(policies, 'provider.use', id)) allowed[id] = provider
+  }
+  return allowed
 }

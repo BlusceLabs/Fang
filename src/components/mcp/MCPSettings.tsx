@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo } from 'react'
 import type { CommandResultDisplay } from '../../commands.js'
-import { ClaudeAuthProvider } from '../../services/mcp/auth.js'
+import { FangAuthProvider } from '../../services/mcp/auth.js'
 import type {
-  McpClaudeAIProxyServerConfig,
+  McpFangAIProxyServerConfig,
   McpHTTPServerConfig,
   McpSSEServerConfig,
   McpStdioServerConfig,
@@ -59,11 +59,11 @@ export function MCPSettings({ onComplete }: Props): React.ReactNode {
           const scope = client.config.scope
           const isSSE = client.config.type === 'sse'
           const isHTTP = client.config.type === 'http'
-          const isClaudeAIProxy = client.config.type === 'claudeai-proxy'
+          const isFangAIProxy = client.config.type === 'claudeai-proxy'
           let isAuthenticated: boolean | undefined = undefined
 
           if (isSSE || isHTTP) {
-            const authProvider = new ClaudeAuthProvider(
+            const authProvider = new FangAuthProvider(
               client.name,
               client.config as McpSSEServerConfig | McpHTTPServerConfig,
             )
@@ -88,12 +88,12 @@ export function MCPSettings({ onComplete }: Props): React.ReactNode {
             scope,
           }
 
-          if (isClaudeAIProxy) {
+          if (isFangAIProxy) {
             return {
               ...baseInfo,
               transport: 'claudeai-proxy' as const,
               isAuthenticated: false,
-              config: client.config as McpClaudeAIProxyServerConfig,
+              config: client.config as McpFangAIProxyServerConfig,
             }
           } else if (isSSE) {
             return {

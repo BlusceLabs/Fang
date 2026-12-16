@@ -51,7 +51,7 @@ type Props = {
   onSubmit: () => void
   onTabPrev?: () => void
   onTabNext?: () => void
-  onRespondToClaude: () => void
+  onRespondToFang: () => void
   onFinishPlanInterview: () => void
   onImagePaste?: (
     base64Image: string,
@@ -80,7 +80,7 @@ export function QuestionView({
   onSubmit,
   onTabPrev,
   onTabNext,
-  onRespondToClaude,
+  onRespondToFang,
   onFinishPlanInterview,
   onImagePaste,
   pastedContents,
@@ -137,7 +137,7 @@ export function QuestionView({
       if (e.key === 'return') {
         e.preventDefault()
         if (footerIndex === 0) {
-          onRespondToClaude()
+          onRespondToFang()
         } else {
           onFinishPlanInterview()
         }
@@ -154,7 +154,7 @@ export function QuestionView({
       footerIndex,
       isInPlanMode,
       handleUpFromFooter,
-      onRespondToClaude,
+      onRespondToFang,
       onFinishPlanInterview,
       onCancel,
     ],
@@ -230,7 +230,7 @@ export function QuestionView({
         onCancel={onCancel}
         onTabPrev={onTabPrev}
         onTabNext={onTabNext}
-        onRespondToClaude={onRespondToClaude}
+        onRespondToFang={onRespondToFang}
         onFinishPlanInterview={onFinishPlanInterview}
       />
     )

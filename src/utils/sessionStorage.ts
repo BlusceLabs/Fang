@@ -2,7 +2,7 @@ import { feature } from 'bun:bundle'
 import type { UUID } from 'crypto'
 import type { Dirent } from 'fs'
 // Sync fs primitives for readFileTailSync â€” separate from fs/promises
-// imports above. Named (not wildcard) per CLAUDE.md style; no collisions
+// imports above. Named (not wildcard) per FANG.md style; no collisions
 // with the async-suffixed names.
 import { closeSync, fstatSync, openSync, readSync } from 'fs'
 import {
@@ -69,8 +69,17 @@ import { updateSessionName } from './concurrentSessions.js'
 import { getCwd } from './cwd.js'
 import { logForDebugging } from './debug.js'
 import { logForDiagnosticsNoPII } from './diagLogs.js'
-import { getClaudeConfigHomeDir, isEnvTruthy } from './envUtils.js'
-import { isFsInaccessible } from './errors.js'
+import { getFangConfigHomeDir, isEnvTruthy } from './envUtils.js'
+import { errorMessage, isFsInaccessible } from './errors.js'
+import {
+  describeStorageFailure,
+  setLastInitError,
+  storageFailureDetails,
+} from './storageFailureNotice.js'
+import {
+  applyMessageLimit,
+  resolvedMaxResumeMessages,
+} from './transcriptLimits.js'
 import type { FileHistorySnapshot } from './fileHistory.js'
 import { formatFileSize } from './format.js'
 import { getFsImplementation } from './fsOperations.js'
@@ -196,7 +205,7 @@ export function isEphemeralToolProgress(dataType: unknown): boolean {
 }
 
 export function getProjectsDir(): string {
-  return join(getClaudeConfigHomeDir(), 'projects')
+  return join(getFangConfigHomeDir(), 'projects')
 }
 
 export function getTranscriptPath(): string {
@@ -476,7 +485,7 @@ export function resetProjectFlushStateForTesting(): void {
 
 /**
  * Reset the entire Project singleton for testing.
- * This ensures tests with different CLAUDE_CONFIG_DIR values
+ * This ensures tests with different FANG_CONFIG_DIR values
  * don't share stale sessionFile paths.
  */
 export function resetProjectForTesting(): void {
@@ -635,10 +644,24 @@ class Project {
     try {
       await fsAppendFile(filePath, data, { mode: 0o600 })
     } catch {
-      // Directory may not exist â€” some NFS-like filesystems return
+      // Directory may not exist - some NFS-like filesystems return
       // unexpected error codes, so don't discriminate on code.
-      await mkdir(dirname(filePath), { recursive: true, mode: 0o700 })
-      await fsAppendFile(filePath, data, { mode: 0o600 })
+      try {
+        await mkdir(dirname(filePath), { recursive: true, mode: 0o700 })
+        await fsAppendFile(filePath, data, { mode: 0o600 })
+      } catch (error) {
+        // Still failing: classify and surface a plain-language notice.
+        const failure = describeStorageFailure(error)
+        setLastInitError(errorMessage(error))
+        logEvent('tengu_session_persistence_failed', {
+          cause:
+            failure.code as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+        })
+        logForDebugging(
+          `Failed to write transcript ${filePath}: ${failure.gloss} (${failure.code}) - ${storageFailureDetails(error)}`,
+          { level: 'error' },
+        )
+      }
     }
   }
 
@@ -2097,7 +2120,7 @@ export function buildConversationChain(
  * Post-pass for buildConversationChain: recover sibling assistant blocks and
  * tool_results that the single-parent walk orphaned.
  *
- * Streaming (claude.ts:~2024) emits one AssistantMessage per content_block_stop
+ * Streaming (fang.ts:~2024) emits one AssistantMessage per content_block_stop
  * â€” N parallel tool_uses â†’ N messages, distinct uuid, same message.id. Each
  * tool_result's sourceToolAssistantUUID points to its own one-block assistant,
  * so insertMessageChain's override (line ~894) writes each TR's parentUuid to a
@@ -2379,6 +2402,15 @@ export async function loadTranscriptFromFile(
       'Transcript must be an array of messages or an object with a messages array',
     )
   }
+
+  // Bound what resume loads into memory (sessions.maxResumeMessages).
+  const limited = applyMessageLimit(messages, resolvedMaxResumeMessages())
+  if (limited.truncated > 0) {
+    logForDebugging(
+      `Transcript ${filePath} has ${limited.truncated} messages over the resume limit; keeping the most recent ${limited.messages.length}`,
+    )
+  }
+  messages = limited.messages
 
   return convertToLogOption(
     messages,
@@ -2673,7 +2705,7 @@ export function saveAiGeneratedTitle(sessionId: UUID, aiTitle: string): void {
 }
 
 /**
- * Append a periodic task summary for `claude ps`. Unlike ai-title this is
+ * Append a periodic task summary for `fang ps`. Unlike ai-title this is
  * not re-appended by reAppendSessionMetadata â€” it's a rolling snapshot of
  * what the agent is doing *now*, so staleness is fine; ps reads the most
  * recent one from the tail.

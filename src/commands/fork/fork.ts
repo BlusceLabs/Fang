@@ -14,7 +14,7 @@ import { getSessionId } from '../../bootstrap/state.js'
 import type { LocalJSXCommandContext } from '../../commands.js'
 import type { LocalCommandResult } from '../../types/command.js'
 import { getCwd } from '../../utils/cwd.js'
-import { getClaudeConfigHomeDir } from '../../utils/envUtils.js'
+import { getFangConfigHomeDir } from '../../utils/envUtils.js'
 
 /** Entrypoint for `/fork <directive>`. */
 export async function call(
@@ -39,7 +39,7 @@ export async function call(
 
   const forkSessionId = randomUUID()
   const name = `fork-${forkSessionId.slice(0, 8)}`
-  const logDir = join(getClaudeConfigHomeDir(), 'sessions', 'logs')
+  const logDir = join(getFangConfigHomeDir(), 'sessions', 'logs')
   const logPath = join(logDir, `${name}.log`)
   try {
     mkdirSync(logDir, { recursive: true })
@@ -66,9 +66,9 @@ export async function call(
       stdio: ['ignore', logFd, logFd],
       env: {
         ...process.env,
-        CLAUDE_CODE_SESSION_KIND: 'bg',
-        CLAUDE_CODE_SESSION_NAME: name,
-        CLAUDE_CODE_SESSION_LOG: logPath,
+        FANG_CODE_SESSION_KIND: 'bg',
+        FANG_CODE_SESSION_NAME: name,
+        FANG_CODE_SESSION_LOG: logPath,
       },
     },
   )

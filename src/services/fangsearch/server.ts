@@ -9,7 +9,7 @@
 
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'fs'
 import { dirname, join } from 'path'
-import { getClaudeConfigHomeDir } from '../../utils/envUtils.js'
+import { getFangConfigHomeDir } from '../../utils/envUtils.js'
 import { isProcessRunning } from '../../utils/genericProcessUtils.js'
 import { FangSearchEngine } from './engine.js'
 import { handleFangSearchRequest } from './httpApi.js'
@@ -23,11 +23,11 @@ export type FangSearchLockInfo = {
 }
 
 export function getFangSearchDataDir(): string {
-  return join(getClaudeConfigHomeDir(), 'fangsearch')
+  return join(getFangConfigHomeDir(), 'fangsearch')
 }
 
 export function getFangSearchLockPath(): string {
-  return join(getClaudeConfigHomeDir(), 'fangsearch.lock')
+  return join(getFangConfigHomeDir(), 'fangsearch.lock')
 }
 
 /** Return the running local server's lock info, cleaning stale locks. */

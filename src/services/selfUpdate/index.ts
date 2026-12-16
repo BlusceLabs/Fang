@@ -17,7 +17,7 @@ import { appendFile, mkdir, readFile, writeFile } from 'fs/promises'
 import { existsSync } from 'fs'
 import { basename, isAbsolute, join, normalize, relative, resolve, sep } from 'path'
 import { execa } from 'execa'
-import { getClaudeConfigHomeDir } from '../../utils/envUtils.js'
+import { getFangConfigHomeDir } from '../../utils/envUtils.js'
 import { isEnvTruthy } from '../../utils/envUtils.js'
 import { isInBundledMode } from '../../utils/bundledMode.js'
 import { getCwd } from '../../utils/cwd.js'
@@ -117,11 +117,11 @@ function resolveTarget(requested: string): ResolvedTarget | string {
 }
 
 function auditLogPath(): string {
-  return join(getClaudeConfigHomeDir(), 'self-update', 'history.jsonl')
+  return join(getFangConfigHomeDir(), 'self-update', 'history.jsonl')
 }
 
 function backupDir(): string {
-  return join(getClaudeConfigHomeDir(), 'self-update', 'backups')
+  return join(getFangConfigHomeDir(), 'self-update', 'backups')
 }
 
 async function recordAudit(entry: {
@@ -132,7 +132,7 @@ async function recordAudit(entry: {
   detail?: string
 }): Promise<void> {
   try {
-    await mkdir(join(getClaudeConfigHomeDir(), 'self-update'), {
+    await mkdir(join(getFangConfigHomeDir(), 'self-update'), {
       recursive: true,
     })
     await appendFile(

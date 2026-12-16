@@ -1,5 +1,5 @@
 /**
- * Installs a git `prepare-commit-msg` hook that appends Claude attribution
+ * Installs a git `prepare-commit-msg` hook that appends Fang attribution
  * trailers to commits made in a worktree.
  *
  * The hook reads trailer lines from `<git-dir>/fang-attribution-trailers`

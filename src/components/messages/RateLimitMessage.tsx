@@ -1,14 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { extraUsage } from 'src/commands/extra-usage/index.js'
 import { Box, Text } from 'src/ink.js'
-import { useClaudeAiLimits } from 'src/services/claudeAiLimitsHook.js'
+import { useFangAiLimits } from 'src/services/claudeAiLimitsHook.js'
 import { shouldProcessMockLimits } from 'src/services/rateLimitMocking.js' // Used for /mock-limits command
 import {
   getRateLimitTier,
   getSubscriptionType,
-  isClaudeAISubscriber,
+  isFangAISubscriber,
 } from 'src/utils/auth.js'
-import { hasClaudeAiBillingAccess } from 'src/utils/billing.js'
+import { hasFangAiBillingAccess } from 'src/utils/billing.js'
 import { MessageResponse } from '../MessageResponse.js'
 
 type UpsellParams = {
@@ -73,7 +73,7 @@ export function RateLimitMessage({
     subscriptionType === 'team' || subscriptionType === 'enterprise'
   const isMax20x = rateLimitTier === 'default_claude_max_20x'
   // Always show upsell when using /mock-limits command, otherwise show for subscribers
-  const shouldShowUpsell = shouldProcessMockLimits() || isClaudeAISubscriber()
+  const shouldShowUpsell = shouldProcessMockLimits() || isFangAISubscriber()
 
   const canSeeRateLimitOptionsUpsell = shouldShowUpsell && !isMax20x
 
@@ -83,7 +83,7 @@ export function RateLimitMessage({
   // Check actual rate limit status - only auto-open if user is currently rate limited
   // AND we've verified this with the API (resetsAt is only set after API response).
   // This prevents false alerts when resuming sessions with old rate limit messages.
-  const claudeAiLimits = useClaudeAiLimits()
+  const claudeAiLimits = useFangAiLimits()
   const isCurrentlyRateLimited =
     claudeAiLimits.status === 'rejected' &&
     claudeAiLimits.resetsAt !== undefined &&
@@ -109,7 +109,7 @@ export function RateLimitMessage({
       isExtraUsageCommandEnabled: extraUsage.isEnabled(),
       shouldAutoOpenRateLimitOptionsMenu: !!shouldAutoOpenRateLimitOptionsMenu,
       isTeamOrEnterprise,
-      hasBillingAccess: hasClaudeAiBillingAccess(),
+      hasBillingAccess: hasFangAiBillingAccess(),
     })
     if (!message) return null
     return <Text dimColor>{message}</Text>

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import {
   checkIsGitClean,
-  checkNeedsClaudeAiLogin,
+  checkNeedsFangAiLogin,
 } from 'src/utils/background/remote/preconditions.js'
 import { gracefulShutdownSync } from 'src/utils/gracefulShutdown.js'
 import { Box, Text } from '../ink.js'
@@ -68,20 +68,20 @@ export function TeleportError({
     void checkErrors()
   }, [checkErrors])
 
-  const handleLoginWithClaudeAI = useCallback(() => {
+  const handleLoginWithFangAI = useCallback(() => {
     setIsLoggingIn(true)
   }, [setIsLoggingIn])
 
   const handleLoginDialogSelect = useCallback(
     (value: string) => {
       if (value === 'login') {
-        handleLoginWithClaudeAI()
+        handleLoginWithFangAI()
       } else {
         // User selected exit
         onCancel()
       }
     },
-    [handleLoginWithClaudeAI, onCancel],
+    [handleLoginWithFangAI, onCancel],
   )
 
   const handleStashComplete = useCallback(() => {
@@ -144,7 +144,7 @@ export async function getTeleportErrors(): Promise<
   const errors = new Set<TeleportLocalErrorType>()
 
   const [needsLogin, isGitClean] = await Promise.all([
-    checkNeedsClaudeAiLogin(),
+    checkNeedsFangAiLogin(),
     checkIsGitClean(),
   ])
 

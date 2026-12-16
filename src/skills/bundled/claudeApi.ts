@@ -2,8 +2,8 @@ import { readdir } from 'fs/promises'
 import { getCwd } from '../../utils/cwd.js'
 import { registerBundledSkill } from '../bundledSkills.js'
 
-// claudeApiContent.js bundles 247KB of .md strings. Lazy-load inside
-// getPromptForCommand so they only enter memory when /claude-api is invoked.
+// fangApiContent.js bundles 247KB of .md strings. Lazy-load inside
+// getPromptForCommand so they only enter memory when /fang-api is invoked.
 type SkillContent = typeof import('./claudeApiContent.js')
 
 type DetectedLanguage =
@@ -177,7 +177,7 @@ function buildPrompt(
   return parts.join('\n\n')
 }
 
-export function registerClaudeApiSkill(): void {
+export function registerFangApiSkill(): void {
   registerBundledSkill({
     name: 'claude-api',
     description:

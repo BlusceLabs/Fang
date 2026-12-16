@@ -16,6 +16,7 @@ import {
   getWebSearchSelection,
   type WebSearchSelection,
 } from '../../utils/webSearchSettings.js'
+import { isWebSearchProviderDenied } from '../policies/index.js'
 import { ddgsProvider } from './ddgs.js'
 import { HTML_SEARCH_PROVIDERS } from './htmlSearch.js'
 import { API_WEB_SEARCH_PROVIDERS } from './providers.js'
@@ -181,10 +182,11 @@ export function availableWebSearchProviders(
 ): WebSearchProvider[] {
   const available = WEB_SEARCH_PROVIDERS.filter(
     provider =>
-      (provider.env ? Boolean(env[provider.env]?.trim()) : false) ||
-      provider.keylessByDefault === true ||
-      (provider.keyless === true &&
-        isEnvTruthy(env.FANG_WEBSEARCH_ALLOW_KEYLESS)),
+      !isWebSearchProviderDenied(provider.id) &&
+      ((provider.env ? Boolean(env[provider.env]?.trim()) : false) ||
+        provider.keylessByDefault === true ||
+        (provider.keyless === true &&
+          isEnvTruthy(env.FANG_WEBSEARCH_ALLOW_KEYLESS))),
   )
 
   // Open-source wins by default: the self-hosted SearXNG aggregate first,

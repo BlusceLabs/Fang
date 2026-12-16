@@ -11,10 +11,10 @@ export type PeerMessageResult = {
 }
 
 /**
- * Send a text message to another live Claude session.
+ * Send a text message to another live Fang session.
  * Never throws - delivery failures are returned in the result.
  */
-export async function postInterClaudeMessage(
+export async function postInterFangMessage(
   sessionId: string,
   message: string,
 ): Promise<PeerMessageResult> {

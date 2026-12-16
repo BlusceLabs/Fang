@@ -116,7 +116,7 @@ export function McpParsingWarnings(): React.ReactNode {
         <Text dimColor>
           For help configuring MCP servers, see:{' '}
           <Link url="https://code.claude.com/docs/en/mcp">
-            https://code.claude.com/docs/en/mcp
+            https://code.fang.com/docs/en/mcp
           </Link>
         </Text>
       </Box>

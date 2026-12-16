@@ -277,7 +277,7 @@ function AskUserQuestionPermissionRequestBody({
     isInPlanMode,
   ])
 
-  const handleRespondToClaude = useCallback(async () => {
+  const handleRespondToFang = useCallback(async () => {
     const questionsWithAnswers = questions
       .map((q: Question) => {
         const answer = answers[q.question]
@@ -542,7 +542,7 @@ Questions asked and answers provided:\n${questionsWithAnswers}`
           onSubmit={nextQuestion}
           onTabPrev={handleTabPrev}
           onTabNext={handleTabNext}
-          onRespondToClaude={handleRespondToClaude}
+          onRespondToFang={handleRespondToFang}
           onFinishPlanInterview={handleFinishPlanInterview}
           onImagePaste={(base64, mediaType, filename, dims, path) =>
             onImagePaste(

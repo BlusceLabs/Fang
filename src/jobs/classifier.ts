@@ -1,8 +1,8 @@
 /**
  * Template-job state classifier.
  *
- * When the CLI runs as a dispatched template job (CLAUDE_JOB_DIR is set), the
- * job's state.json is refreshed after every turn so `claude list` can show
+ * When the CLI runs as a dispatched template job (FANG_JOB_DIR is set), the
+ * job's state.json is refreshed after every turn so `fang list` can show
  * what the job is doing without parsing the transcript.
  */
 import { mkdir, readFile, writeFile } from 'fs/promises'

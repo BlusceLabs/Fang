@@ -10,7 +10,7 @@ import {
 import { Dialog } from '../../components/design-system/Dialog.js'
 import { getFeatureValue_CACHED_MAY_BE_STALE } from '../../services/analytics/growthbook.js'
 import { logEvent } from '../../services/analytics/index.js'
-import { useClaudeAiLimits } from '../../services/claudeAiLimitsHook.js'
+import { useFangAiLimits } from '../../services/claudeAiLimitsHook.js'
 import type { ToolUseContext } from '../../Tool.js'
 import type { LocalJSXCommandOnDone } from '../../types/command.js'
 import {
@@ -18,7 +18,7 @@ import {
   getRateLimitTier,
   getSubscriptionType,
 } from '../../utils/auth.js'
-import { hasClaudeAiBillingAccess } from '../../utils/billing.js'
+import { hasFangAiBillingAccess } from '../../utils/billing.js'
 import { call as extraUsageCall } from '../extra-usage/extra-usage.js'
 import { extraUsage } from '../extra-usage/index.js'
 import upgrade from '../upgrade/index.js'
@@ -43,7 +43,7 @@ function RateLimitOptionsMenu({
   context,
 }: RateLimitOptionsMenuProps): React.ReactNode {
   const [subCommandJSX, setSubCommandJSX] = useState<React.ReactNode>(null)
-  const claudeAiLimits = useClaudeAiLimits()
+  const claudeAiLimits = useFangAiLimits()
   const subscriptionType = getSubscriptionType()
   const rateLimitTier = getRateLimitTier()
   const hasExtraUsageEnabled =
@@ -64,7 +64,7 @@ function RateLimitOptionsMenu({
       []
 
     if (extraUsage.isEnabled()) {
-      const hasBillingAccess = hasClaudeAiBillingAccess()
+      const hasBillingAccess = hasFangAiBillingAccess()
       const needsToRequestFromAdmin = isTeamOrEnterprise && !hasBillingAccess
       // Org spend cap depleted - non-admins can't request more since there's nothing to allocate
       // - out_of_credits: wallet empty

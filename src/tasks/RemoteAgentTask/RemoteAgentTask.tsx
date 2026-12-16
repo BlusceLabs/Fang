@@ -312,7 +312,7 @@ The remote Ultraplan session did not produce a plan (${reason}). Inspect the ses
  *
  * Two producers, two event shapes:
  * - bughunter mode: run_hunt.sh is a SessionStart hook; its echo lands as
- *   {type:'system', subtype:'hook_progress', stdout:'...'}. Claude never
+ *   {type:'system', subtype:'hook_progress', stdout:'...'}. Fang never
  *   takes a turn so there are zero assistant messages.
  * - prompt mode: a real assistant turn wraps the review in the tag.
  *
@@ -418,7 +418,7 @@ function extractReviewTagFromLog(log: SDKMessage[]): string | null {
  * Enqueue a remote-review completion notification. Injects the review text
  * directly into the message queue so the local model receives it on the next
  * turn — no file indirection, no mode change. Session is kept alive so the
- * claude.ai URL stays a durable record the user can revisit; TTL handles cleanup.
+ * fang.ai URL stays a durable record the user can revisit; TTL handles cleanup.
  */
 function enqueueRemoteReviewNotification(
   taskId: string,
@@ -697,7 +697,7 @@ function startRemoteSessionPolling(
       const task = appState.tasks?.[taskId] as RemoteAgentTaskState | undefined
       if (!task || task.status !== 'running') {
         // Task was killed externally (TaskStopTool) or already terminal.
-        // Session left alive so the claude.ai URL stays valid — the run_hunt.sh
+        // Session left alive so the fang.ai URL stays valid — the run_hunt.sh
         // post_stage() calls land as assistant events there, and the user may
         // want to revisit them after closing the terminal. TTL reaps it.
         return
@@ -846,7 +846,7 @@ function startRemoteSessionPolling(
         consecutiveIdlePolls = 0
       }
       const stableIdle = consecutiveIdlePolls >= STABLE_IDLE_POLLS
-      // stableIdle is a prompt-mode completion signal (Claude stops writing
+      // stableIdle is a prompt-mode completion signal (Fang stops writing
       // → session idles → done). In bughunter mode the session is "idle" the
       // entire time the SessionStart hook runs; the previous guard checked
       // hasAssistantEvents as a prompt-mode proxy, but post_stage() now
@@ -938,7 +938,7 @@ function startRemoteSessionPolling(
         // message queue. No mode change, no file indirection — the local model
         // just sees the review appear as a task-notification on its next turn.
         // Session kept alive — run_hunt.sh's post_stage() has already written
-        // the formatted findings as an assistant event, so the claude.ai URL
+        // the formatted findings as an assistant event, so the fang.ai URL
         // stays a durable record the user can revisit. TTL handles cleanup.
         if (task.isRemoteReview) {
           // cachedReviewContent hit the tag in the delta scan. Full-log scan
@@ -1041,7 +1041,7 @@ function startRemoteSessionPolling(
 }
 
 /**
- * RemoteAgentTask - Handles remote Claude.ai session execution.
+ * RemoteAgentTask - Handles remote Fang.ai session execution.
  *
  * Replaces the BackgroundRemoteSession implementation from:
  * - src/utils/background/remote/remoteSession.ts

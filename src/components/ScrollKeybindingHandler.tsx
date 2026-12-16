@@ -566,7 +566,7 @@ export function ScrollKeybindingHandler({
   //   g/G â†’ printable chars: no prompt to eat them, no vim/sticky gate needed
   //
   // TODO(search): `/`, n/N â€” build on Richard Kim's d94b07add4 (branch
-  // claude/jump-recent-message-CEPcq). getItemY Yoga-walk + computeOrigin +
+  // fang/jump-recent-message-CEPcq). getItemY Yoga-walk + computeOrigin +
   // anchorY already solve scroll-to-index. jumpToPrevTurn is the n/N
   // template. Single-shot via OVERSCAN_ROWS=80; two-phase was tried and
   // abandoned (â¯ oscillation). See team memory scroll-copy-mode-design.md.

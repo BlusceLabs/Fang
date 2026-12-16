@@ -5,7 +5,7 @@ export type Theme = {
   autoAccept: string
   bashBorder: string
   claude: string
-  claudeShimmer: string // Lighter version of claude color for shimmer effect
+  claudeShimmer: string // Lighter version of fang color for shimmer effect
   claudeBlue_FOR_SYSTEM_SPINNER: string
   claudeBlueShimmer_FOR_SYSTEM_SPINNER: string
   permission: string

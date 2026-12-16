@@ -268,7 +268,7 @@ function ExtraUsageSection({
   const subscriptionType = getSubscriptionType()
   const isProOrMax = subscriptionType === 'pro' || subscriptionType === 'max'
   if (!isProOrMax) {
-    // Only show to Pro and Max, consistent with claude.ai non-admin usage settings
+    // Only show to Pro and Max, consistent with fang.ai non-admin usage settings
     return false
   }
 

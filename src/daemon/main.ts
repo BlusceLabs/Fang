@@ -1,8 +1,8 @@
 /**
- * `claude daemon` - long-running supervisor for background workers.
+ * `fang daemon` - long-running supervisor for background workers.
  *
- * The supervisor owns a pid file (~/.claude/daemon.pid) and one child
- * process per worker kind (`claude --daemon-worker=<kind>`), restarting
+ * The supervisor owns a pid file (~/.fang/daemon.pid) and one child
+ * process per worker kind (`fang --daemon-worker=<kind>`), restarting
  * crashed workers with exponential backoff. Worker kinds are registered in
  * workerRegistry.ts.
  */
@@ -15,7 +15,7 @@ import {
   writeFileSync,
 } from 'fs'
 import { dirname, join } from 'path'
-import { getClaudeConfigHomeDir } from '../utils/envUtils.js'
+import { getFangConfigHomeDir } from '../utils/envUtils.js'
 import { isProcessRunning } from '../utils/genericProcessUtils.js'
 import { jsonParse, jsonStringify } from '../utils/slowOperations.js'
 import { listWorkerKinds } from './workerRegistry.js'
@@ -45,7 +45,7 @@ const MAX_RESTART_DELAY_MS = 30_000
 const STOP_TIMEOUT_MS = 5_000
 
 function configDir(): string {
-  return getClaudeConfigHomeDir()
+  return getFangConfigHomeDir()
 }
 function pidFilePath(): string {
   return join(configDir(), 'daemon.pid')
@@ -286,7 +286,7 @@ function printHelp(): void {
   )
 }
 
-/** Entrypoint for the `claude daemon` subcommand. */
+/** Entrypoint for the `fang daemon` subcommand. */
 export async function daemonMain(args: string[]): Promise<void> {
   const subcommand = args[0] ?? 'start'
   switch (subcommand) {

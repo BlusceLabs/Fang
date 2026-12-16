@@ -4,7 +4,7 @@
  * Assistant mode turns the session into a persistent assistant: a custom
  * system prompt, brief view, scheduled check-in skills and an in-process
  * team leader that agents can join. It is activated by the `--assistant`
- * flag (daemon/Agent SDK mode), by `.claude/settings.json`'s `assistant: true`
+ * flag (daemon/Agent SDK mode), by `.fang/settings.json`'s `assistant: true`
  * or at runtime by the assistant chat viewer.
  */
 import { readFileSync } from 'fs'
@@ -12,7 +12,7 @@ import { join } from 'path'
 import { getKairosActive } from '../bootstrap/state.js'
 import type { AppState } from '../state/AppState.js'
 import { logForDebugging } from '../utils/debug.js'
-import { getClaudeConfigHomeDir } from '../utils/envUtils.js'
+import { getFangConfigHomeDir } from '../utils/envUtils.js'
 import { getSettings_DEPRECATED } from '../utils/settings/settings.js'
 import { getTeamFilePath, readTeamFile } from '../utils/swarm/teamHelpers.js'
 import { setLeaderTeamName } from '../utils/tasks.js'
@@ -94,7 +94,7 @@ export async function initializeAssistantTeam(): Promise<
 export function getAssistantSystemPromptAddendum(): string {
   const candidates = [
     join(process.cwd(), '.fang', 'agents', 'assistant.md'),
-    join(getClaudeConfigHomeDir(), 'assistant', 'assistant.md'),
+    join(getFangConfigHomeDir(), 'assistant', 'assistant.md'),
   ]
   for (const candidate of candidates) {
     try {

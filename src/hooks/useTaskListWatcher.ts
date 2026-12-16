@@ -28,7 +28,7 @@ type Props = {
  * Hook that watches a task list directory and automatically picks up
  * open, unowned tasks to work on.
  *
- * This enables "tasks mode" where Claude watches for externally-created
+ * This enables "tasks mode" where Fang watches for externally-created
  * tasks and processes them one at a time.
  */
 export function useTaskListWatcher({

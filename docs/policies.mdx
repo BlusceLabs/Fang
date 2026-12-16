@@ -1,0 +1,29 @@
+# Policies
+
+Policies are a binary deny layer above permissions: they never prompt, and only ever tighten what permission rules, approvals or bypass mode would allow.
+
+```json
+{
+  "policies": [
+    { "action": "tool.use", "resource": "tool:Bash:rm -rf *", "effect": "deny" },
+    { "action": "mcp.use", "resource": "untrusted-server", "effect": "deny" }
+  ]
+}
+```
+
+- Resources are matched as whole values with `*` (any run of characters) and `?` (one character).
+- The last matching statement wins; no match means allowed.
+- An `allow` only lifts an earlier `deny` from the list - it never grants anything permissions would not already allow.
+
+Supported actions:
+
+| Action | Resource |
+| --- | --- |
+| `tool.use` | `tool:<ToolName>` or `tool:<ToolName>:<argument>` - the argument is the command for shell tools, or a file path, URL, query, pattern, skill or agent name |
+| `mcp.use` | MCP server name |
+| `provider.use` | Provider id from the models.dev catalog - the provider disappears from model selection even with valid credentials |
+| `skill.use` | Skill name - removed from the Skill tool listing |
+| `plugin.use` | Plugin name - the plugin is not loaded |
+| `websearch.use` | Web search provider id (e.g. `exa`, `tavily`, `searxng`, `bing`) |
+
+Invalid statements are dropped with a warning in the debug log; the rest of the list still applies.

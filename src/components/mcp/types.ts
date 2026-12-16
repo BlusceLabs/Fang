@@ -4,7 +4,7 @@
 import type {
   ConfigScope,
   MCPServerConnection,
-  McpClaudeAIProxyServerConfig,
+  McpFangAIProxyServerConfig,
   McpHTTPServerConfig,
   McpSSEServerConfig,
   McpStdioServerConfig,
@@ -36,11 +36,11 @@ export type HTTPServerInfo = BaseServerInfo & {
   config: McpHTTPServerConfig
 }
 
-/** A Claude.ai proxy MCP server shown in the settings UI. */
-export type ClaudeAIServerInfo = BaseServerInfo & {
+/** A Fang.ai proxy MCP server shown in the settings UI. */
+export type FangAIServerInfo = BaseServerInfo & {
   transport: 'claudeai-proxy'
   isAuthenticated: boolean
-  config: McpClaudeAIProxyServerConfig
+  config: McpFangAIProxyServerConfig
 }
 
 /** Any MCP server entry shown in the settings UI. */
@@ -48,7 +48,7 @@ export type ServerInfo =
   | StdioServerInfo
   | SSEServerInfo
   | HTTPServerInfo
-  | ClaudeAIServerInfo
+  | FangAIServerInfo
 
 /** An MCP server declared inline by an agent definition. */
 export type AgentMcpServerInfo = {

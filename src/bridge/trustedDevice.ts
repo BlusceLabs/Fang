@@ -106,7 +106,7 @@ export async function enrollTrustedDevice(): Promise<void> {
       )
       return
     }
-    // If CLAUDE_TRUSTED_DEVICE_TOKEN is set (e.g. by an enterprise wrapper),
+    // If FANG_TRUSTED_DEVICE_TOKEN is set (e.g. by an enterprise wrapper),
     // skip enrollment â€” the env var takes precedence in readStoredToken() so
     // any enrolled token would be shadowed and never used.
     if (process.env.FANG_TRUSTED_DEVICE_TOKEN) {

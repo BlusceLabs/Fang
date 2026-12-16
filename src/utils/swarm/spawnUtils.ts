@@ -104,7 +104,7 @@ const TEAMMATE_ENV_VARS = [
   // Config directory override
   'CLAUDE_CONFIG_DIR',
   // CCR marker â€” teammates need this for CCR-aware code paths. Auth finds
-  // its own way via /home/claude/.claude/remote/.oauth_token regardless;
+  // its own way via /home/fang/.fang/remote/.oauth_token regardless;
   // the FD env var wouldn't help (pipe FDs don't cross tmux).
   'FANG_REMOTE',
   // Auto-memory gate (memdir/paths.ts) checks REMOTE && !MEMORY_DIR to
@@ -129,7 +129,7 @@ const TEAMMATE_ENV_VARS = [
 
 /**
  * Builds the `env KEY=VALUE ...` string for teammate spawn commands.
- * Always includes CLAUDECODE=1 and FANG_EXPERIMENTAL_AGENT_TEAMS=1,
+ * Always includes FANGCODE=1 and FANG_EXPERIMENTAL_AGENT_TEAMS=1,
  * plus any provider/config env vars that are set in the current process.
  */
 export function buildInheritedEnvVars(): string {

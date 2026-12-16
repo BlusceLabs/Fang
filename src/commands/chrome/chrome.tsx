@@ -6,10 +6,10 @@ import {
 import { Dialog } from '../../components/design-system/Dialog.js'
 import { Box, Text } from '../../ink.js'
 import { useAppState } from '../../state/AppState.js'
-import { isClaudeAISubscriber } from '../../utils/auth.js'
+import { isFangAISubscriber } from '../../utils/auth.js'
 import { openBrowser } from '../../utils/browser.js'
 import {
-  CLAUDE_IN_CHROME_MCP_SERVER_NAME,
+  FANG_IN_CHROME_MCP_SERVER_NAME,
   openInChrome,
 } from '../../utils/claudeInChrome/common.js'
 import { isChromeExtensionInstalled } from '../../utils/claudeInChrome/setup.js'
@@ -31,15 +31,15 @@ type Props = {
   onDone: (result?: string) => void
   isExtensionInstalled: boolean
   configEnabled: boolean | undefined
-  isClaudeAISubscriber: boolean
+  isFangAISubscriber: boolean
   isWSL: boolean
 }
 
-function ClaudeInChromeMenu({
+function FangInChromeMenu({
   onDone,
   isExtensionInstalled: installed,
   configEnabled,
-  isClaudeAISubscriber,
+  isFangAISubscriber,
   isWSL,
 }: Props): React.ReactNode {
   const mcpClients = useAppState(s => s.mcp.clients)
@@ -53,7 +53,7 @@ function ClaudeInChromeMenu({
   const isHomespace = process.env.USER_TYPE === 'ant' && isRunningOnHomespace()
 
   const chromeClient = mcpClients.find(
-    c => c.name === CLAUDE_IN_CHROME_MCP_SERVER_NAME,
+    c => c.name === FANG_IN_CHROME_MCP_SERVER_NAME,
   )
   const isConnected = chromeClient?.type === 'connected'
 
@@ -136,7 +136,7 @@ function ClaudeInChromeMenu({
   )
 
   const isDisabled =
-    isWSL || (process.env.USER_TYPE !== 'ant' && !isClaudeAISubscriber)
+    isWSL || (process.env.USER_TYPE !== 'ant' && !isFangAISubscriber)
 
   return (
     <Dialog
@@ -159,7 +159,7 @@ function ClaudeInChromeMenu({
         )}
 
 
-        {process.env.USER_TYPE !== 'ant' && !isClaudeAISubscriber && (
+        {process.env.USER_TYPE !== 'ant' && !isFangAISubscriber && (
           <Text color="error">
             Claude in Chrome requires a claude.ai subscription.
           </Text>
@@ -214,7 +214,7 @@ function ClaudeInChromeMenu({
             </Text>
           </>
         )}
-        <Text dimColor>Learn more: https://code.claude.com/docs/en/chrome</Text>
+        <Text dimColor>Learn more: https://code.fang.com/docs/en/chrome</Text>
       </Box>
     </Dialog>
   )
@@ -225,15 +225,15 @@ export const call = async function (
 ): Promise<React.ReactNode> {
   const isExtensionInstalled = await isChromeExtensionInstalled()
   const config = getGlobalConfig()
-  const isSubscriber = isClaudeAISubscriber()
+  const isSubscriber = isFangAISubscriber()
   const isWSL = env.isWslEnvironment()
 
   return (
-    <ClaudeInChromeMenu
+    <FangInChromeMenu
       onDone={onDone}
       isExtensionInstalled={isExtensionInstalled}
       configEnabled={config.claudeInChromeDefaultEnabled}
-      isClaudeAISubscriber={isSubscriber}
+      isFangAISubscriber={isSubscriber}
       isWSL={isWSL}
     />
   )

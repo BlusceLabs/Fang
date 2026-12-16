@@ -3,10 +3,10 @@ import { getOauthConfig } from '../../constants/oauth.js'
 import {
   getClaudeAIOAuthTokens,
   hasProfileScope,
-  isClaudeAISubscriber,
+  isFangAISubscriber,
 } from '../../utils/auth.js'
 import { getAuthHeaders } from '../../utils/http.js'
-import { getClaudeCodeUserAgent } from '../../utils/userAgent.js'
+import { getFangCodeUserAgent } from '../../utils/userAgent.js'
 import { isOAuthTokenExpired } from '../oauth/client.js'
 
 export type RateLimit = {
@@ -31,7 +31,7 @@ export type Utilization = {
 }
 
 export async function fetchUtilization(): Promise<Utilization | null> {
-  if (!isClaudeAISubscriber() || !hasProfileScope()) {
+  if (!isFangAISubscriber() || !hasProfileScope()) {
     return {}
   }
 
@@ -48,7 +48,7 @@ export async function fetchUtilization(): Promise<Utilization | null> {
 
   const headers = {
     'Content-Type': 'application/json',
-    'User-Agent': getClaudeCodeUserAgent(),
+    'User-Agent': getFangCodeUserAgent(),
     ...authResult.headers,
   }
 

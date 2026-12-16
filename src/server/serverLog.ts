@@ -1,10 +1,10 @@
 /**
  * Logger for the session server. Everything goes to
- * ~/.claude/server.log so a detached server leaves a trail.
+ * ~/.fang/server.log so a detached server leaves a trail.
  */
 import { appendFileSync, mkdirSync } from 'fs'
 import { dirname, join } from 'path'
-import { getClaudeConfigHomeDir } from '../utils/envUtils.js'
+import { getFangConfigHomeDir } from '../utils/envUtils.js'
 
 export type ServerLogger = {
   info(message: string, meta?: unknown): void
@@ -27,7 +27,7 @@ function formatMeta(meta: unknown): string {
 
 /** Create a logger writing to the server log file. */
 export function createServerLogger(): ServerLogger {
-  const logPath = join(getClaudeConfigHomeDir(), 'server.log')
+  const logPath = join(getFangConfigHomeDir(), 'server.log')
 
   const write = (level: string, message: string, meta?: unknown): void => {
     const line = `${new Date().toISOString()} [${level}] ${message}${formatMeta(meta)}\n`

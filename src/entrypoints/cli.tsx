@@ -1,6 +1,11 @@
 import { feature } from 'bun:bundle'
 // Populate the build-time MACRO globals when running from source.
 import '../macroRuntime.js'
+// Free the emergency disk reserve before anything else when the disk is full,
+// so this process can start, explain, and clean up.
+import { ensureReserve, getConfiguredReserveMegabytes, releaseReserveIfFull } from '../utils/diskSpace.js'
+releaseReserveIfFull()
+ensureReserve(getConfiguredReserveMegabytes())
 // Re-apply model provider choices saved by the login/provider UI.
 import { applyFangEnvOverrides } from '../utils/fangEnv.js'
 applyFangEnvOverrides()
@@ -82,10 +87,10 @@ async function main(): Promise<void> {
 
   if (process.argv[2] === '--claude-in-chrome-mcp') {
     profileCheckpoint('cli_claude_in_chrome_mcp_path')
-    const { runClaudeInChromeMcpServer } = await import(
+    const { runFangInChromeMcpServer } = await import(
       '../utils/claudeInChrome/mcpServer.js'
     )
-    await runClaudeInChromeMcpServer()
+    await runFangInChromeMcpServer()
     return
   } else if (process.argv[2] === '--chrome-native-host') {
     profileCheckpoint('cli_chrome_native_host_path')
@@ -117,7 +122,7 @@ async function main(): Promise<void> {
     return
   }
 
-  // Fast-path for `claude remote-control` (also accepts legacy `claude remote` / `claude sync` / `claude bridge`):
+  // Fast-path for `fang remote-control` (also accepts legacy `fang remote` / `fang sync` / `fang bridge`):
   // serve local machine as bridge environment.
   // feature() must stay inline for build-time dead code elimination;
   // isBridgeEnabled() checks the runtime GrowthBook gate.
@@ -172,7 +177,7 @@ async function main(): Promise<void> {
     return
   }
 
-  // Fast-path for `claude daemon [subcommand]`: long-running supervisor.
+  // Fast-path for `fang daemon [subcommand]`: long-running supervisor.
   if (feature('DAEMON') && args[0] === 'daemon') {
     profileCheckpoint('cli_daemon_path')
     const { enableConfigs } = await import('../utils/config.js')
@@ -184,8 +189,8 @@ async function main(): Promise<void> {
     return
   }
 
-  // Fast-path for `claude ps|logs|attach|kill` and `--bg`/`--background`.
-  // Session management against the ~/.claude/sessions/ registry. Flag
+  // Fast-path for `fang ps|logs|attach|kill` and `--bg`/`--background`.
+  // Session management against the ~/.fang/sessions/ registry. Flag
   // literals are inlined so bg.js only loads when actually dispatching.
   if (
     feature('BG_SESSIONS') &&
@@ -233,7 +238,7 @@ async function main(): Promise<void> {
     process.exit(0)
   }
 
-  // Fast-path for `claude environment-runner`: headless BYOC runner.
+  // Fast-path for `fang environment-runner`: headless BYOC runner.
   // feature() must stay inline for build-time dead code elimination.
   if (feature('BYOC_ENVIRONMENT_RUNNER') && args[0] === 'environment-runner') {
     profileCheckpoint('cli_environment_runner_path')
@@ -244,7 +249,7 @@ async function main(): Promise<void> {
     return
   }
 
-  // Fast-path for `claude self-hosted-runner`: headless self-hosted-runner
+  // Fast-path for `fang self-hosted-runner`: headless self-hosted-runner
   // targeting the SelfHostedRunnerWorkerService API (register + poll; poll IS
   // heartbeat). feature() must stay inline for build-time dead code elimination.
   if (feature('SELF_HOSTED_RUNNER') && args[0] === 'self-hosted-runner') {

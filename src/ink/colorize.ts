@@ -7,7 +7,7 @@ import type { Color, TextStyles } from './styles.js'
  * COLORTERM=truecolor. chalk's supports-color doesn't recognize
  * TERM_PROGRAM=vscode (it only knows iTerm.app/Apple_Terminal), so it falls
  * through to the -256color regex â†’ level 2. At level 2, chalk.rgb()
- * downgrades to the nearest 6Ã—6Ã—6 cube color: rgb(215,119,87) (Claude
+ * downgrades to the nearest 6Ã—6Ã—6 cube color: rgb(215,119,87) (Fang
  * orange) â†’ idx 174 rgb(215,135,135) â€” washed-out salmon.
  *
  * Gated on level === 2 (not < 3) to respect NO_COLOR / FORCE_COLOR=0 â€”

@@ -524,7 +524,7 @@ export function getEditsForPatch(patch: StructuredPatchHunk[]): FileEdit[] {
 }
 
 /**
- * Contains replacements to de-sanitize strings from Claude
+ * Contains replacements to de-sanitize strings from Fang
  * Since Fang can't see any of these strings (sanitized in the API)
  * It'll output the sanitized versions in the edit response
  */

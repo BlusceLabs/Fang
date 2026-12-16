@@ -1,6 +1,6 @@
 import {
-  type ClaudeForChromeContext,
-  createClaudeForChromeMcpServer,
+  type ClaudeForChromeContext as FangForChromeContext,
+  createClaudeForChromeMcpServer as createFangForChromeMcpServer,
   type Logger,
   type PermissionMode,
 } from '@ant/claude-for-chrome-mcp'
@@ -79,12 +79,12 @@ function isLocalBridge(): boolean {
 }
 
 /**
- * Build the ClaudeForChromeContext used by both the subprocess MCP server
+ * Build the FangForChromeContext used by both the subprocess MCP server
  * and the in-process path in the MCP client.
  */
 export function createChromeContext(
   env?: Record<string, string>,
-): ClaudeForChromeContext {
+): FangForChromeContext {
   const logger = new DebugLogger()
   const chromeBridgeUrl = getChromeBridgeUrl()
   logger.info(`Bridge URL: ${chromeBridgeUrl ?? 'none (using native socket)'}`)
@@ -161,9 +161,9 @@ export function createChromeContext(
     // users never see the tools advertised. Three independent gates.
     //
     // Types inlined: AnthropicMessagesRequest/Response live in
-    // @ant/claude-for-chrome-mcp@0.4.0 which isn't published yet. CI installs
+    // @ant/fang-for-chrome-mcp@0.4.0 which isn't published yet. CI installs
     // 0.3.0. The callAnthropicMessages field is also 0.4.0-only, but spreading
-    // an extra property into ClaudeForChromeContext is fine against either
+    // an extra property into FangForChromeContext is fine against either
     // version â€” 0.3.0 sees an unknown field (allowed in spread), 0.4.0 sees a
     // structurally-matching one. Once 0.4.0 is published, this can switch to
     // the package's exported types and the dep can be bumped.
@@ -245,12 +245,12 @@ export function createChromeContext(
   }
 }
 
-export async function runClaudeInChromeMcpServer(): Promise<void> {
+export async function runFangInChromeMcpServer(): Promise<void> {
   enableConfigs()
   initializeAnalyticsSink()
   const context = createChromeContext()
 
-  const server = createClaudeForChromeMcpServer(context)
+  const server = createFangForChromeMcpServer(context)
   const transport = new StdioServerTransport()
 
   // Exit when parent process dies (stdin pipe closes).

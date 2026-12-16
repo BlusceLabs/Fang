@@ -144,7 +144,7 @@ export function useUnseenDivider(messageCount: number): {
     // â€¢ click-to-select at bottom: useDragToScroll.check() calls
     //   scrollTo(current) to break sticky so streaming content doesn't shift
     //   under the selection, then onScroll(false, â€¦) â€” but scrollTop is still
-    //   at max (Sarah Deaton, #claude-code-feedback 2026-03-15)
+    //   at max (Sarah Deaton, #fang-code-feedback 2026-03-15)
     // pendingDelta: scrollBy accumulates without updating scrollTop. Without
     // it, wheeling up from max would see scrollTop==max and suppress the pill.
     const max = Math.max(
@@ -215,7 +215,7 @@ export function useUnseenDivider(messageCount: number): {
 
 /**
  * Counts assistant turns in messages[dividerIndex..end). A "turn" is what
- * users think of as "a new message from Claude" â€” not raw assistant entries
+ * users think of as "a new message from Fang" â€” not raw assistant entries
  * (one turn yields multiple entries: tool_use blocks + text blocks). We count
  * non-assistantâ†’assistant transitions, but only for entries that actually
  * carry text â€” tool-use-only entries are skipped (like progress messages)
@@ -537,7 +537,7 @@ function NewMessagesPill({
 }
 
 // Context breadcrumb: when scrolled up into history, pin the current
-// conversation turn's prompt above the viewport so you know what Claude was
+// conversation turn's prompt above the viewport so you know what Fang was
 // responding to. Normal-flow sibling BEFORE the ScrollBox (mirrors the pill
 // below it) â€” shrinks the ScrollBox by exactly 1 row via flex, stays outside
 // the DECSTBM scroll region. Click jumps back to the prompt.

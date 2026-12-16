@@ -10,7 +10,7 @@ import { safeParseJSON } from './json.js'
 import { logError } from './log.js'
 import { getPlatform, SUPPORTED_PLATFORMS } from './platform.js'
 
-export async function getClaudeDesktopConfigPath(): Promise<string> {
+export async function getFangDesktopConfigPath(): Promise<string> {
   const platform = getPlatform()
 
   if (!SUPPORTED_PLATFORMS.includes(platform)) {
@@ -56,7 +56,7 @@ export async function getClaudeDesktopConfigPath(): Promise<string> {
     try {
       const userDirs = await readdir(usersDir, { withFileTypes: true })
 
-      // Look for Claude Desktop config in each user directory
+      // Look for Fang Desktop config in each user directory
       for (const user of userDirs) {
         if (
           user.name === 'Public' ||
@@ -95,7 +95,7 @@ export async function getClaudeDesktopConfigPath(): Promise<string> {
   )
 }
 
-export async function readClaudeDesktopMcpServers(): Promise<
+export async function readFangDesktopMcpServers(): Promise<
   Record<string, McpServerConfig>
 > {
   if (!SUPPORTED_PLATFORMS.includes(getPlatform())) {
@@ -104,7 +104,7 @@ export async function readClaudeDesktopMcpServers(): Promise<
     )
   }
   try {
-    const configPath = await getClaudeDesktopConfigPath()
+    const configPath = await getFangDesktopConfigPath()
 
     let configContent: string
     try {

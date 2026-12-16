@@ -594,7 +594,7 @@ const EMPTY_MCP_CLIENTS: MCPServerConnection[] = []
 // function identity each render, which would break composedOnScroll's memo.
 const HISTORY_STUB = { maybeLoadOlder: (_: ScrollBoxHandle) => {} }
 // Window after a user-initiated scroll during which type-into-empty does NOT
-// repin to bottom. Josh Rosen's workflow: Claude emits long output Ã¢â€ â€™ scroll
+// repin to bottom. Josh Rosen's workflow: Fang emits long output Ã¢â€ â€™ scroll
 // up to read the start Ã¢â€ â€™ start typing Ã¢â€ â€™ before this fix, snapped to bottom.
 // https://anthropic.slack.com/archives/C07VBSHV7EV/p1773545449871739
 const RECENT_SCROLL_REPIN_WINDOW_MS = 3000
@@ -899,9 +899,9 @@ export type Props = {
   taskListId?: string
   // Remote session config for --remote mode (uses CCR as execution engine)
   remoteSessionConfig?: RemoteSessionConfig
-  // Direct connect config for `claude connect` mode (connects to a claude server)
+  // Direct connect config for `fang connect` mode (connects to a fang server)
   directConnectConfig?: DirectConnectConfig
-  // SSH session for `claude ssh` mode (local REPL, remote tools over ssh)
+  // SSH session for `fang ssh` mode (local REPL, remote tools over ssh)
   sshSession?: SSHSession
   // Thinking configuration to use when thinking is enabled
   thinkingConfig: ThinkingConfig
@@ -1041,7 +1041,7 @@ export function REPL({
 
   // Note: standaloneAgentContext is initialized in main.tsx (via initialState) or
   // ResumeConversation.tsx (via setAppState before rendering REPL) to avoid
-  // useEffect-based state initialization on mount (per CLAUDE.md guidelines)
+  // useEffect-based state initialization on mount (per FANG.md guidelines)
 
   // Local state for commands (hot-reloadable when skill files change)
   const [localCommands, setLocalCommands] = useState(initialCommands)
@@ -1185,7 +1185,7 @@ export function REPL({
     void performStartupChecks(setAppState)
   }, [setAppState, isRemoteSession])
 
-  // Allow Claude in Chrome MCP to send prompts through MCP notifications
+  // Allow Fang in Chrome MCP to send prompts through MCP notifications
   // and sync permission mode changes to the Chrome extension
   usePromptsFromClaudeInChrome(
     isRemoteSession ? EMPTY_MCP_CLIENTS : mcpClients,
@@ -1625,7 +1625,7 @@ export function REPL({
               ? 'dialog open'
               : 'input needed'
 
-  // Push status to the PID file for `claude ps`. Fire-and-forget; ps falls
+  // Push status to the PID file for `fang ps`. Fire-and-forget; ps falls
   // back to transcript-tail derivation when this is missing/stale.
   useEffect(() => {
     if (feature('BG_SESSIONS')) {
@@ -1916,7 +1916,7 @@ export function REPL({
     setInProgressToolUseIDs,
   })
 
-  // Direct connect hook - manages WebSocket to a claude server for `claude connect` mode
+  // Direct connect hook - manages WebSocket to a fang server for `fang connect` mode
   const directConnect = useDirectConnect({
     config: directConnectConfig,
     setMessages,
@@ -1925,7 +1925,7 @@ export function REPL({
     tools: combinedInitialTools,
   })
 
-  // SSH session hook - manages ssh child process for `claude ssh` mode.
+  // SSH session hook - manages ssh child process for `fang ssh` mode.
   // Same callback shape as useDirectConnect; only the transport under the
   // hood differs (ChildProcess stdin/stdout vs WebSocket).
   const sshRemote = useSSHSession({
@@ -2550,7 +2550,7 @@ export function REPL({
         // Skipped for in-session /branch: the existing ref is already correct
         // (branch preserves tool_use_ids), so there's no need to reconstruct.
         // createFork() does write content-replacement entries to the forked
-        // JSONL with the fork's sessionId, so `claude -r {forkId}` also works.
+        // JSONL with the fork's sessionId, so `fang -r {forkId}` also works.
         if (contentReplacementStateRef.current && entrypoint !== 'fork') {
           contentReplacementStateRef.current =
             reconstructContentReplacementState(
@@ -2603,8 +2603,8 @@ export function REPL({
   // before onQuery builds its own context, and discovery on turn N must
   // still attribute a SkillTool call on turn N+k. Cleared in clearConversation.
   const discoveredSkillNamesRef = useRef(new Set<string>())
-  // Session-level dedup for nested_memory CLAUDE.md attachments.
-  // readFileState is a 100-entry LRU; once it evicts a CLAUDE.md path,
+  // Session-level dedup for nested_memory FANG.md attachments.
+  // readFileState is a 100-entry LRU; once it evicts a FANG.md path,
   // the next discovery cycle re-injects it. Cleared in clearConversation.
   const loadedNestedMemoryPathsRef = useRef(new Set<string>())
 
@@ -2999,7 +2999,7 @@ export function REPL({
 
         // When the REPL bridge is connected, also forward the sandbox
         // permission request as a can_use_tool control_request so the
-        // remote user (e.g. on claude.ai) can approve it too.
+        // remote user (e.g. on fang.ai) can approve it too.
         if (feature('BRIDGE_MODE')) {
           const bridgeCallbacks = store.getState().replBridgePermissionCallbacks
           if (bridgeCallbacks) {
@@ -3578,7 +3578,7 @@ export function REPL({
         }
       }
 
-      // Mark onboarding as complete when any user message is sent to Claude
+      // Mark onboarding as complete when any user message is sent to Fang
       void maybeMarkProjectOnboardingComplete()
 
       // Extract a session title from the first real user message. One-shot
@@ -4813,7 +4813,7 @@ export function REPL({
     ],
   )
 
-  // Handlers for auto-run /issue or /good-claude (defined after onSubmit)
+  // Handlers for auto-run /issue or /good-fang (defined after onSubmit)
   const handleAutoRunIssue = useCallback(() => {
     const command = autoRunIssueReason
       ? getAutoRunCommand(autoRunIssueReason)
@@ -5067,7 +5067,7 @@ export function REPL({
     // bottom right corner of the screen if the API key is invalid.
     void reverify()
 
-    // Populate readFileState with CLAUDE.md files at startup
+    // Populate readFileState with FANG.md files at startup
     const memoryFiles = await getMemoryFiles()
     if (memoryFiles.length > 0) {
       const fileList = memoryFiles
@@ -5077,10 +5077,10 @@ export function REPL({
         )
         .join('\n')
       logForDebugging(
-        `Loaded ${memoryFiles.length} CLAUDE.md/rules files:\n${fileList}`,
+        `Loaded ${memoryFiles.length} FANG.md/rules files:\n${fileList}`,
       )
     } else {
-      logForDebugging('No CLAUDE.md/rules files found')
+      logForDebugging('No FANG.md/rules files found')
     }
     for (const file of memoryFiles) {
       // When the injected content doesn't match disk (stripped HTML comments,
@@ -5111,7 +5111,7 @@ export function REPL({
   useLogMessages(messages, messages.length === initialMessages?.length)
 
   // REPL Bridge: replicate user/assistant messages to the bridge session
-  // for remote access via claude.ai. No-op in external builds or when not enabled.
+  // for remote access via fang.ai. No-op in external builds or when not enabled.
   const { sendBridgeResult } = useReplBridge(
     messages,
     setMessages,
@@ -5127,7 +5127,7 @@ export function REPL({
   // empty to non-empty, not on every length change -- otherwise a render loop
   // (concurrent onQuery thrashing, etc.) spams saveGlobalConfig, which hits
   // ELOCKED under concurrent sessions and falls back to unlocked writes.
-  // That write storm is the primary trigger for ~/.claude.json corruption
+  // That write storm is the primary trigger for ~/.fang.json corruption
   // (GH #3117).
   const hasCountedQueueUseRef = useRef(false)
   useEffect(() => {
@@ -5237,7 +5237,7 @@ export function REPL({
         const lastUserInteraction = getLastInteractionTime()
 
         if (lastUserInteraction > lastQueryCompletionTime) {
-          // User has interacted since Claude finished - they're not idle, don't notify
+          // User has interacted since Fang finished - they're not idle, don't notify
           return
         }
 
@@ -5400,7 +5400,7 @@ export function REPL({
 
   useMailboxBridge({ isLoading, onSubmitMessage: handleIncomingPrompt })
 
-  // Scheduled tasks from .claude/scheduled_tasks.json (CronCreate/Delete/List)
+  // Scheduled tasks from .fang/scheduled_tasks.json (CronCreate/Delete/List)
   if (feature('AGENT_TRIGGERS')) {
     // Assistant mode bypasses the isLoading gate (the proactive tick Ã¢â€ â€™
     // Sleep Ã¢â€ â€™ tick loop would otherwise starve the scheduler).
@@ -6197,7 +6197,7 @@ export function REPL({
                   it would sit at the last visible transcript row right above
                   the Ã¢â€“â€ divider, showing "Ã¢ÂÂ¯ /config" as redundant clutter
                   (the modal IS the /config UI). Outside modals it stays so
-                  the user sees their input echoed while Claude processes. */}
+                  the user sees their input echoed while Fang processes. */}
               {!disabled && placeholderText && !centeredModal && (
                 <UserTextMessage
                   param={{ text: placeholderText, type: 'text' }}

@@ -3,7 +3,7 @@ import figures from 'figures'
 import * as React from 'react'
 import { color, Text } from '../ink.js'
 import type { MCPServerConnection } from '../services/mcp/types.js'
-import { getAccountInformation, isClaudeAISubscriber } from './auth.js'
+import { getAccountInformation, isFangAISubscriber } from './auth.js'
 import {
   getLargeMemoryFiles,
   getMemoryFiles,
@@ -24,7 +24,7 @@ import {
   toIDEDisplayName,
 } from './ide.js'
 import {
-  getClaudeAiUserDefaultModelDescription,
+  getFangAiUserDefaultModelDescription,
   modelDisplayString,
 } from './model/model.js'
 import { getAPIProvider } from './model/providers.js'
@@ -462,8 +462,8 @@ export function buildAPIProviderProperties(): Property[] {
 export function getModelDisplayLabel(mainLoopModel: string | null): string {
   let modelLabel = modelDisplayString(mainLoopModel)
 
-  if (mainLoopModel === null && isClaudeAISubscriber()) {
-    const description = getClaudeAiUserDefaultModelDescription()
+  if (mainLoopModel === null && isFangAISubscriber()) {
+    const description = getFangAiUserDefaultModelDescription()
 
     modelLabel = `${chalk.bold('Default')} ${description}`
   }

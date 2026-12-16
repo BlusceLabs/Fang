@@ -13,7 +13,7 @@ import { clearMcpAuthCache } from './client.js'
 import { normalizeNameForMCP } from './normalization.js'
 import type { ScopedMcpServerConfig } from './types.js'
 
-type ClaudeAIMcpServer = {
+type FangAIMcpServer = {
   type: 'mcp_server'
   id: string
   display_name: string
@@ -21,8 +21,8 @@ type ClaudeAIMcpServer = {
   created_at: string
 }
 
-type ClaudeAIMcpServersResponse = {
-  data: ClaudeAIMcpServer[]
+type FangAIMcpServersResponse = {
+  data: FangAIMcpServer[]
   has_more: boolean
   next_page: string | null
 }
@@ -31,12 +31,12 @@ const FETCH_TIMEOUT_MS = 5000
 const MCP_SERVERS_BETA_HEADER = 'mcp-servers-2025-12-04'
 
 /**
- * Fetches MCP server configurations from Claude.ai org configs.
- * These servers are managed by the organization via Claude.ai.
+ * Fetches MCP server configurations from Fang.ai org configs.
+ * These servers are managed by the organization via Fang.ai.
  *
  * Results are memoized for the session lifetime (fetch once per CLI session).
  */
-export const fetchClaudeAIMcpConfigsIfEligible = memoize(
+export const fetchFangAIMcpConfigsIfEligible = memoize(
   async (): Promise<Record<string, ScopedMcpServerConfig>> => {
     try {
       if (isEnvDefinedFalsy(process.env.ENABLE_CLAUDEAI_MCP_SERVERS)) {
@@ -58,11 +58,11 @@ export const fetchClaudeAIMcpConfigsIfEligible = memoize(
         return {}
       }
 
-      // Check for user:mcp_servers scope directly instead of isClaudeAISubscriber().
-      // In non-interactive mode, isClaudeAISubscriber() returns false when ANTHROPIC_API_KEY
+      // Check for user:mcp_servers scope directly instead of isFangAISubscriber().
+      // In non-interactive mode, isFangAISubscriber() returns false when ANTHROPIC_API_KEY
       // is set (even with valid OAuth tokens) because preferThirdPartyAuthentication() causes
       // isAnthropicAuthEnabled() to return false. Checking the scope directly allows users
-      // with both API keys and OAuth tokens to access claude.ai MCPs in print mode.
+      // with both API keys and OAuth tokens to access fang.ai MCPs in print mode.
       if (!tokens.scopes?.includes('user:mcp_servers')) {
         logForDebugging(
           `[claudeai-mcp] Missing user:mcp_servers scope (scopes=${tokens.scopes?.join(',') || 'none'})`,
@@ -79,7 +79,7 @@ export const fetchClaudeAIMcpConfigsIfEligible = memoize(
 
       logForDebugging(`[claudeai-mcp] Fetching from ${url}`)
 
-      const response = await axios.get<ClaudeAIMcpServersResponse>(url, {
+      const response = await axios.get<FangAIMcpServersResponse>(url, {
         headers: {
           Authorization: `Bearer ${tokens.accessToken}`,
           'Content-Type': 'application/json',
@@ -93,7 +93,7 @@ export const fetchClaudeAIMcpConfigsIfEligible = memoize(
       // Track used normalized names to detect collisions and assign (2), (3), etc. suffixes.
       // We check the final normalized name (including suffix) to handle edge cases where
       // a suffixed name collides with another server's base name (e.g., "Example Server 2"
-      // colliding with "Example Server! (2)" which both normalize to claude_ai_Example_Server_2).
+      // colliding with "Example Server! (2)" which both normalize to fang_ai_Example_Server_2).
       const usedNormalizedNames = new Set<string>()
 
       for (const server of response.data.data) {
@@ -134,31 +134,31 @@ export const fetchClaudeAIMcpConfigsIfEligible = memoize(
 )
 
 /**
- * Clears the memoized cache for fetchClaudeAIMcpConfigsIfEligible.
+ * Clears the memoized cache for fetchFangAIMcpConfigsIfEligible.
  * Call this after login so the next fetch will use the new auth tokens.
  */
-export function clearClaudeAIMcpConfigsCache(): void {
-  fetchClaudeAIMcpConfigsIfEligible.cache.clear?.()
+export function clearFangAIMcpConfigsCache(): void {
+  fetchFangAIMcpConfigsIfEligible.cache.clear?.()
   // Also clear the auth cache so freshly-authorized servers get re-connected
   clearMcpAuthCache()
 }
 
 /**
- * Record that a claude.ai connector successfully connected. Idempotent.
+ * Record that a fang.ai connector successfully connected. Idempotent.
  *
  * Gates the "N connectors unavailable/need auth" startup notifications: a
  * connector that was working yesterday and is now failed is a state change
  * worth surfacing; an org-configured connector that's been needs-auth since
  * it showed up is one the user has demonstrably ignored.
  */
-export function markClaudeAiMcpConnected(name: string): void {
+export function markFangAiMcpConnected(name: string): void {
   saveGlobalConfig(current => {
-    const seen = current.claudeAiMcpEverConnected ?? []
+    const seen = current.fangAiMcpEverConnected ?? []
     if (seen.includes(name)) return current
-    return { ...current, claudeAiMcpEverConnected: [...seen, name] }
+    return { ...current, fangAiMcpEverConnected: [...seen, name] }
   })
 }
 
-export function hasClaudeAiMcpEverConnected(name: string): boolean {
-  return (getGlobalConfig().claudeAiMcpEverConnected ?? []).includes(name)
+export function hasFangAiMcpEverConnected(name: string): boolean {
+  return (getGlobalConfig().fangAiMcpEverConnected ?? []).includes(name)
 }

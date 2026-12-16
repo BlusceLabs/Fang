@@ -6,7 +6,7 @@ import { randomUUID } from 'crypto'
 import { mkdir, readFile, writeFile } from 'fs/promises'
 import { dirname, join } from 'path'
 import { logForDebugging } from '../utils/debug.js'
-import { getClaudeConfigHomeDir } from '../utils/envUtils.js'
+import { getFangConfigHomeDir } from '../utils/envUtils.js'
 import { jsonParse, jsonStringify } from '../utils/slowOperations.js'
 import type {
   BackendProcess,
@@ -61,7 +61,7 @@ export class SessionManager {
   }
 
   private getIndexPath(): string {
-    return join(getClaudeConfigHomeDir(), 'server-sessions.json')
+    return join(getFangConfigHomeDir(), 'server-sessions.json')
   }
 
   private async loadIndex(): Promise<SessionIndex> {

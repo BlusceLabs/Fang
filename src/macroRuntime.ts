@@ -15,7 +15,7 @@ interface Macro {
 }
 
 const fallback: Macro = {
-  VERSION: process.env.FANG_VERSION ?? '0.0.44',
+  VERSION: process.env.FANG_VERSION ?? '0.0.49',
   PACKAGE_URL: process.env.FANG_PACKAGE_URL ?? 'fang',
   ISSUES_EXPLAINER:
     process.env.FANG_ISSUES_EXPLAINER ??

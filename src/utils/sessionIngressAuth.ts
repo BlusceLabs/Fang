@@ -94,8 +94,8 @@ function getTokenFromFileDescriptor(): string | null {
  *     update_environment_variables stdin message from the parent bridge process.
  *  2. File descriptor (legacy path) Ã¢â‚¬â€ FANG_WEBSOCKET_AUTH_FILE_DESCRIPTOR,
  *     read once and cached.
- *  3. Well-known file Ã¢â‚¬â€ CLAUDE_SESSION_INGRESS_TOKEN_FILE env var path, or
- *     /home/claude/.claude/remote/.session_ingress_token. Covers subprocesses
+ *  3. Well-known file Ã¢â‚¬â€ FANG_SESSION_INGRESS_TOKEN_FILE env var path, or
+ *     /home/fang/.fang/remote/.session_ingress_token. Covers subprocesses
  *     that can't inherit the FD.
  */
 export function getSessionIngressAuthToken(): string | null {

@@ -18,6 +18,7 @@ import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import type { LanguageModel } from 'ai'
 
 import { getStoredProviderApiKey } from '../../utils/providerCredentials.js'
+import { isProviderDenied } from '../policies/index.js'
 import {
   firstModel,
   getModelsCatalog,
@@ -97,6 +98,11 @@ export async function resolveModelConfig(): Promise<{
   const provider = catalog[providerId]
 
   if (!provider) {
+    if (isProviderDenied(providerId)) {
+      throw new Error(
+        `Provider "${providerId}" is blocked by configuration policy (provider.use).`,
+      )
+    }
     throw new Error(
       `Unknown provider "${providerId}". See https://models.dev for the catalog.`,
     )

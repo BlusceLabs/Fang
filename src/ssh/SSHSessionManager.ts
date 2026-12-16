@@ -1,5 +1,5 @@
 /**
- * Manages the bidirectional stream-json protocol with a remote `claude`
+ * Manages the bidirectional stream-json protocol with a remote `fang`
  * process running over SSH.
  */
 import type { ChildProcess } from 'child_process'

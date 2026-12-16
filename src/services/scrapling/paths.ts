@@ -6,7 +6,7 @@
  */
 import { existsSync } from 'fs'
 import { join } from 'path'
-import { getClaudeConfigHomeDir, isEnvTruthy } from '../../utils/envUtils.js'
+import { getFangConfigHomeDir, isEnvTruthy } from '../../utils/envUtils.js'
 
 /** Overrides which Python interpreter runs the bridge. */
 export const SCRAPLING_PYTHON_ENV = 'FANG_SCRAPLING_PYTHON'
@@ -27,7 +27,7 @@ export function isScraplingAutoInstallEnabled(): boolean {
 
 /** Root of Fang's Scrapling installation (venv + setup marker). */
 export function getScraplingInstallDir(): string {
-  return join(getClaudeConfigHomeDir(), 'scrapling')
+  return join(getFangConfigHomeDir(), 'scrapling')
 }
 
 /** Fang-managed Python environment for Scrapling (created on first install). */

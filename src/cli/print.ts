@@ -264,7 +264,7 @@ import { collectContextData } from 'src/commands/context/context-noninteractive.
 import { LOCAL_COMMAND_STDOUT_TAG } from 'src/constants/xml.js'
 import {
   statusListeners,
-  type ClaudeAILimits,
+  type FangAILimits,
 } from 'src/services/claudeAiLimits.js'
 import {
   getDefaultMainLoopModel,
@@ -1131,7 +1131,7 @@ function runHeadlessStreaming(
   // Set up rate limit status listener to emit SDKRateLimitEvent for all status changes.
   // Emitting for all statuses (including 'allowed') ensures consumers can clear warnings
   // when rate limits reset. The upstream emitStatusChange already deduplicates via isEqual.
-  const rateLimitListener = (limits: ClaudeAILimits) => {
+  const rateLimitListener = (limits: FangAILimits) => {
     const rateLimitInfo = toSDKRateLimitInfo(limits)
     if (rateLimitInfo) {
       output.enqueue({
@@ -1513,7 +1513,7 @@ function runHeadlessStreaming(
   let bridgeLastForwardedIndex = 0
 
   // Forward new messages from mutableMessages to the bridge.
-  // Called incrementally during each turn (so claude.ai sees progress
+  // Called incrementally during each turn (so fang.ai sees progress
   // and stays alive during permission waits) and again after the turn.
   //
   // writeMessages has its own UUID-based dedup (initialMessageUUIDs,
@@ -1669,7 +1669,7 @@ function runHeadlessStreaming(
             }))
           : undefined
       // Capabilities passthrough with allowlist pre-filter. The IDE reads
-      // experimental['claude/channel'] to decide whether to show the
+      // experimental['fang/channel'] to decide whether to show the
       // Enable-channel prompt â€” only echo it if channel_enable would
       // actually pass the allowlist. Not a security boundary (the
       // handler re-runs the full gate); just avoids dead buttons.
@@ -2214,7 +2214,7 @@ function runHeadlessStreaming(
               },
             })) {
               // Forward messages to bridge incrementally (mid-turn) so
-              // claude.ai sees progress and the connection stays alive
+              // fang.ai sees progress and the connection stays alive
               // while blocked on permission requests.
               forwardMessagesToBridge()
 
@@ -2799,12 +2799,12 @@ function runHeadlessStreaming(
   // extension via handleAuthDone â†’ mcp_reconnect.
   const oauthAuthPromises = new Map<string, Promise<void>>()
 
-  // In-flight Anthropic OAuth flow (claude_authenticate). Single-slot: a
+  // In-flight Anthropic OAuth flow (fang_authenticate). Single-slot: a
   // second authenticate request cleans up the first. The service holds the
   // PKCE verifier + localhost listener; the promise settles after
   // installOAuthTokens â€” after it resolves, the in-process memoized token
   // cache is already cleared and the next API call picks up the new creds.
-  let claudeOAuth: {
+  let fangOAuth: {
     service: OAuthService
     flow: Promise<void>
   } | null = null
@@ -3523,18 +3523,18 @@ function runHeadlessStreaming(
           // the user's browser (we're headless in -p mode); we hand back
           // both URLs and wait. Automatic URL â†’ localhost listener catches
           // the redirect if the browser is on this host; manual URL â†’ the
-          // success page shows "code#state" for claude_oauth_callback.
-          const { loginWithClaudeAi } = message.request
+          // success page shows "code#state" for fang_oauth_callback.
+          const { loginWithFangAi } = message.request
 
           // Clean up any prior flow. cleanup() closes the localhost listener
           // and nulls the manual resolver. The prior `flow` promise is left
           // pending (AuthCodeListener.close() does not reject) but its object
           // graph becomes unreachable once the server handle is released and
           // is GC'd â€” no fd or port is held.
-          claudeOAuth?.service.cleanup()
+          fangOAuth?.service.cleanup()
 
           logEvent('tengu_oauth_flow_start', {
-            loginWithClaudeAi: loginWithClaudeAi ?? true,
+            loginWithFangAi: loginWithFangAi ?? true,
           })
 
           const service = new OAuthService()
@@ -3557,7 +3557,7 @@ function runHeadlessStreaming(
                 urlResolver({ manualUrl, automaticUrl: automaticUrl! })
               },
               {
-                loginWithClaudeAi: loginWithClaudeAi ?? true,
+                loginWithFangAi: loginWithFangAi ?? true,
                 skipBrowserOpen: true,
               },
             )
@@ -3565,25 +3565,25 @@ function runHeadlessStreaming(
               // installOAuthTokens: performLogout (clear stale state) â†’
               // store profile â†’ saveOAuthTokensIfNeeded â†’ clearOAuthTokenCache
               // â†’ clearAuthRelatedCaches. After this resolves, the memoized
-              // getClaudeAIOAuthTokens in this process is invalidated; the
+              // getFangAIOAuthTokens in this process is invalidated; the
               // next API call re-reads keychain/file and works. No respawn.
               await installOAuthTokens(tokens)
               logEvent('tengu_oauth_success', {
-                loginWithClaudeAi: loginWithClaudeAi ?? true,
+                loginWithFangAi: loginWithFangAi ?? true,
               })
             })
             .finally(() => {
               service.cleanup()
-              if (claudeOAuth?.service === service) {
-                claudeOAuth = null
+              if (fangOAuth?.service === service) {
+                fangOAuth = null
               }
             })
 
-          claudeOAuth = { service, flow }
+          fangOAuth = { service, flow }
 
           // Attach the rejection handler before awaiting so a synchronous
           // startOAuthFlow failure doesn't surface as an unhandled rejection.
-          // The claude_oauth_callback handler re-awaits flow for the manual
+          // The fang_oauth_callback handler re-awaits flow for the manual
           // path and surfaces the real error to the client.
           void flow.catch(err =>
             logForDebugging(`claude_authenticate flow ended: ${err}`, {
@@ -3616,27 +3616,27 @@ function runHeadlessStreaming(
           message.request.subtype === 'claude_oauth_callback' ||
           message.request.subtype === 'claude_oauth_wait_for_completion'
         ) {
-          if (!claudeOAuth) {
+          if (!fangOAuth) {
             sendControlResponseError(
               message,
               'No active claude_authenticate flow',
             )
           } else {
             // Inject the manual code synchronously â€” must happen in stdin
-            // message order so a subsequent claude_authenticate doesn't
+            // message order so a subsequent fang_authenticate doesn't
             // replace the service before this code lands.
             if (message.request.subtype === 'claude_oauth_callback') {
-              claudeOAuth.service.handleManualAuthCodeInput({
+              fangOAuth.service.handleManualAuthCodeInput({
                 authorizationCode: message.request.authorizationCode,
                 state: message.request.state,
               })
             }
             // Detach the await â€” the stdin reader is serial and blocking
-            // here deadlocks claude_oauth_wait_for_completion: flow may
-            // only resolve via a future claude_oauth_callback on stdin,
+            // here deadlocks fang_oauth_wait_for_completion: flow may
+            // only resolve via a future fang_oauth_callback on stdin,
             // which can't be read while we're parked. Capture the binding;
-            // claudeOAuth is nulled in flow's own .finally.
-            const { flow } = claudeOAuth
+            // fangOAuth is nulled in flow's own .finally.
+            const { flow } = fangOAuth
             void flow.then(
               () => {
                 const accountInfo = getAccountInformation()
@@ -3763,7 +3763,7 @@ function runHeadlessStreaming(
         } else if (message.request.subtype === 'get_settings') {
           const currentAppState = getAppState()
           const model = getMainLoopModel()
-          // modelSupportsEffort gate matches claude.ts â€” applied.effort must
+          // modelSupportsEffort gate matches fang.ts â€” applied.effort must
           // mirror what actually goes to the API, not just what's configured.
           const effort = modelSupportsEffort(model)
             ? resolveAppliedEffort(model, currentAppState.effortValue)
@@ -4660,7 +4660,7 @@ function handleSetPermissionMode(
  * handler that enqueues channel messages at priority:'next' â€” drainCommandQueue
  * picks them up between turns.
  *
- * Intentionally does NOT register the claude/channel/permission handler that
+ * Intentionally does NOT register the fang/channel/permission handler that
  * useManageMCPConnections sets up for interactive mode. That handler resolves
  * a pending dialog inside handleInteractivePermission â€” but print.ts never
  * calls handleInteractivePermission. When SDK permission lands on 'ask', it

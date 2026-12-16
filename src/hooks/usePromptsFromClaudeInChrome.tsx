@@ -9,14 +9,14 @@ import type {
 } from '../services/mcp/types.js'
 import type { PermissionMode } from '../types/permissions.js'
 import {
-  CLAUDE_IN_CHROME_MCP_SERVER_NAME,
-  isTrackedClaudeInChromeTabId,
+  FANG_IN_CHROME_MCP_SERVER_NAME,
+  isTrackedFangInChromeTabId,
 } from '../utils/claudeInChrome/common.js'
 import { lazySchema } from '../utils/lazySchema.js'
 import { enqueuePendingNotification } from '../utils/messageQueueManager.js'
 
 // Schema for the prompt notification from Chrome extension (JSON-RPC 2.0 format)
-const ClaudeInChromePromptNotificationSchema = lazySchema(() =>
+const FangInChromePromptNotificationSchema = lazySchema(() =>
   z.object({
     method: z.literal('notifications/message'),
     params: z.object({
@@ -39,7 +39,7 @@ const ClaudeInChromePromptNotificationSchema = lazySchema(() =>
 )
 
 /**
- * A hook that listens for prompt notifications from the Claude for Chrome extension,
+ * A hook that listens for prompt notifications from the Fang for Chrome extension,
  * enqueues them as user prompts, and syncs permission mode changes to the extension.
  */
 export function usePromptsFromClaudeInChrome(
@@ -60,7 +60,7 @@ export function usePromptsFromClaudeInChrome(
 
     if (mcpClient) {
       mcpClient.client.setNotificationHandler(
-        ClaudeInChromePromptNotificationSchema(),
+        FangInChromePromptNotificationSchema(),
         notification => {
           if (mcpClientRef.current !== mcpClient) {
             return
@@ -70,7 +70,7 @@ export function usePromptsFromClaudeInChrome(
           // Process notifications from tabs we're tracking since notifications are broadcasted
           if (
             typeof tabId !== 'number' ||
-            !isTrackedClaudeInChromeTabId(tabId)
+            !isTrackedFangInChromeTabId(tabId)
           ) {
             return
           }
@@ -124,6 +124,6 @@ function findChromeClient(
   return clients.find(
     (client): client is ConnectedMCPServer =>
       client.type === 'connected' &&
-      client.name === CLAUDE_IN_CHROME_MCP_SERVER_NAME,
+      client.name === FANG_IN_CHROME_MCP_SERVER_NAME,
   )
 }

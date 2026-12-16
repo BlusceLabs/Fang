@@ -1,5 +1,5 @@
 /**
- * Periodic task summary for `claude ps`.
+ * Periodic task summary for `fang ps`.
  *
  * Fires mid-turn (throttled) so a long-running agent still refreshes what
  * it's working on. Only the top-level conversation generates summaries;

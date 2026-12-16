@@ -1,12 +1,12 @@
 /**
- * `claude new|list|reply` - template jobs.
+ * `fang new|list|reply` - template jobs.
  *
  * A template is a markdown file in a `templates/` config directory
- * (.claude/templates in the project or ~/.claude/templates for the user).
- * `claude new <template> [args]` creates a job under ~/.claude/jobs/<id>/
+ * (.fang/templates in the project or ~/.fang/templates for the user).
+ * `fang new <template> [args]` creates a job under ~/.fang/jobs/<id>/
  * (job.json, output log, optional git worktree) and dispatches a headless
- * session in it with CLAUDE_JOB_DIR set. The per-turn classifier keeps
- * state.json current and `claude list` renders it. `claude reply <job>
+ * session in it with FANG_JOB_DIR set. The per-turn classifier keeps
+ * state.json current and `fang list` renders it. `fang reply <job>
  * <message>` resumes the job's session with a follow-up.
  */
 import { spawn } from 'child_process'
@@ -16,7 +16,7 @@ import { mkdir, writeFile } from 'fs/promises'
 import { join } from 'path'
 import type { JobState } from '../../jobs/classifier.js'
 import { getCwd } from '../../utils/cwd.js'
-import { getClaudeConfigHomeDir } from '../../utils/envUtils.js'
+import { getFangConfigHomeDir } from '../../utils/envUtils.js'
 import { execFileNoThrow } from '../../utils/execFileNoThrow.js'
 import { parseFrontmatter } from '../../utils/frontmatterParser.js'
 import {
@@ -53,14 +53,14 @@ export type TemplateEntry = {
 }
 
 function getJobsRoot(): string {
-  return join(getClaudeConfigHomeDir(), 'jobs')
+  return join(getFangConfigHomeDir(), 'jobs')
 }
 
 function getTemplateDirs(): string[] {
   // Project templates shadow user templates.
   return [
     join(getCwd(), '.claude', 'templates'),
-    join(getClaudeConfigHomeDir(), 'templates'),
+    join(getFangConfigHomeDir(), 'templates'),
   ]
 }
 
@@ -193,7 +193,7 @@ function spawnJobRun(
     cwd: job.workDir,
     detached: true,
     stdio: ['ignore', logFd, logFd],
-    env: { ...process.env, CLAUDE_JOB_DIR: jobDir },
+    env: { ...process.env, FANG_JOB_DIR: jobDir },
   })
   child.unref()
   closeSync(logFd)
@@ -326,7 +326,7 @@ async function replyToJob(args: string[]): Promise<void> {
   process.stdout.write(`Replied to job ${job.id}\n`)
 }
 
-/** Entrypoint for `claude new|list|reply`. */
+/** Entrypoint for `fang new|list|reply`. */
 export async function templatesMain(args: string[]): Promise<void> {
   const [subcommand, ...rest] = args
   switch (subcommand) {

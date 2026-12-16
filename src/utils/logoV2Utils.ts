@@ -1,7 +1,7 @@
 import { getDirectConnectServerUrl, getSessionId } from '../bootstrap/state.js'
 import { stringWidth } from '../ink/stringWidth.js'
 import type { LogOption } from '../types/logs.js'
-import { getSubscriptionName, isClaudeAISubscriber } from './auth.js'
+import { getSubscriptionName, isFangAISubscriber } from './auth.js'
 import { getCwd } from './cwd.js'
 import { getDisplayPath } from './file.js'
 import {
@@ -255,7 +255,7 @@ export function getLogoDisplayData(): {
     : displayPath
   const billingType = process.env.FANG_PROVIDER
     ? `${process.env.FANG_PROVIDER.charAt(0).toUpperCase()}${process.env.FANG_PROVIDER.slice(1)} API`
-    : isClaudeAISubscriber()
+    : isFangAISubscriber()
       ? getSubscriptionName()
       : 'API Usage Billing'
   const agentName = getInitialSettings().agent

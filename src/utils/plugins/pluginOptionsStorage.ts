@@ -155,7 +155,7 @@ export function savePluginOptions(
   //
   // TODO: getSettings_DEPRECATED returns MERGED settings across all scopes.
   // Mutating that and writing to userSettings can leak project-scope
-  // pluginConfigs into ~/.claude/settings.json. Same pattern exists in
+  // pluginConfigs into ~/.fang/settings.json. Same pattern exists in
   // saveMcpServerUserConfig. Safe today since pluginConfigs is only ever
   // written here (user-scope), but will bite if we add project-scoped
   // plugin options.
@@ -213,7 +213,7 @@ export function deletePluginOptions(pluginId: string): void {
   //
   // Use `undefined` (not `delete`) because `updateSettingsForSource` merges
   // via `mergeWith` — absent keys are ignored, only `undefined` triggers
-  // removal. Cast is deliberate (CLAUDE.md's 10% case): adding z.undefined()
+  // removal. Cast is deliberate (FANG.md's 10% case): adding z.undefined()
   // to the schema instead (like enabledPlugins:466 does) leaks
   // `| {[k: string]: unknown}` into the public SDK type, which subsumes the
   // real object arm and kills excess-property checks for SDK consumers. The
@@ -310,12 +310,12 @@ export function getUnconfiguredOptions(
 }
 
 /**
- * Substitute ${CLAUDE_PLUGIN_ROOT} and ${CLAUDE_PLUGIN_DATA} with their paths.
+ * Substitute ${FANG_PLUGIN_ROOT} and ${FANG_PLUGIN_DATA} with their paths.
  * On Windows, normalizes backslashes to forward slashes so shell commands
  * don't interpret them as escape characters.
  *
- * ${CLAUDE_PLUGIN_ROOT} — version-scoped install dir (recreated on update)
- * ${CLAUDE_PLUGIN_DATA} — persistent state dir (survives updates)
+ * ${FANG_PLUGIN_ROOT} — version-scoped install dir (recreated on update)
+ * ${FANG_PLUGIN_DATA} — persistent state dir (survives updates)
  *
  * Both patterns use the function-replacement form of .replace(): ROOT so
  * `$`-patterns in NTFS paths ($$, $', $`, $&) aren't interpreted; DATA so
@@ -333,7 +333,7 @@ export function substitutePluginVariables(
     normalize(plugin.path),
   )
   // source can be absent (e.g. hooks where pluginRoot is a skill root without
-  // a plugin context). In that case ${CLAUDE_PLUGIN_DATA} is left literal.
+  // a plugin context). In that case ${FANG_PLUGIN_DATA} is left literal.
   if (plugin.source) {
     const source = plugin.source
     out = out.replace(/\$\{CLAUDE_PLUGIN_DATA\}/g, () =>

@@ -1,12 +1,12 @@
 /**
- * [ANT-ONLY] `claude rollback [target]` - install an older release.
+ * [ANT-ONLY] `fang rollback [target]` - install an older release.
  *
  * Examples:
- *   claude rollback                 one version back from current
- *   claude rollback 3               three versions back
- *   claude rollback 2.0.73-dev...   a specific version
- *   claude rollback --list         list recent versions
- *   claude rollback --safe         server-pinned safe version
+ *   fang rollback                 one version back from current
+ *   fang rollback 3               three versions back
+ *   fang rollback 2.0.73-dev...   a specific version
+ *   fang rollback --list         list recent versions
+ *   fang rollback --safe         server-pinned safe version
  */
 import { homedir } from 'os'
 import {
@@ -51,7 +51,7 @@ async function getPublishTimes(): Promise<Record<string, string>> {
   }
 }
 
-/** Entrypoint for `claude rollback`. */
+/** Entrypoint for `fang rollback`. */
 export async function rollback(
   target?: string,
   options: RollbackOptions = {},

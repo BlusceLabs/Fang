@@ -43,7 +43,7 @@ import { Spinner } from '../Spinner.js'
 import TextInput from '../TextInput.js'
 import { CapabilitiesSection } from './CapabilitiesSection.js'
 import type {
-  ClaudeAIServerInfo,
+  FangAIServerInfo,
   HTTPServerInfo,
   SSEServerInfo,
 } from './types.js'
@@ -53,7 +53,7 @@ import {
 } from './utils/reconnectHelpers.js'
 
 type Props = {
-  server: SSEServerInfo | HTTPServerInfo | ClaudeAIServerInfo
+  server: SSEServerInfo | HTTPServerInfo | FangAIServerInfo
   serverToolsCount: number
   onViewTools: () => void
   onCancel: () => void
@@ -84,14 +84,14 @@ export function MCPRemoteServerMenu({
   )
   const [isReconnecting, setIsReconnecting] = useState(false)
   const authAbortControllerRef = useRef<AbortController | null>(null)
-  const [isClaudeAIAuthenticating, setIsClaudeAIAuthenticating] =
+  const [isFangAIAuthenticating, setIsFangAIAuthenticating] =
     useState(false)
-  const [claudeAIAuthUrl, setClaudeAIAuthUrl] = useState<string | null>(null)
-  const [isClaudeAIClearingAuth, setIsClaudeAIClearingAuth] = useState(false)
-  const [claudeAIClearAuthUrl, setClaudeAIClearAuthUrl] = useState<
+  const [fangAIAuthUrl, setFangAIAuthUrl] = useState<string | null>(null)
+  const [isFangAIClearingAuth, setIsFangAIClearingAuth] = useState(false)
+  const [fangAIClearAuthUrl, setFangAIClearAuthUrl] = useState<
     string | null
   >(null)
-  const [claudeAIClearAuthBrowserOpened, setClaudeAIClearAuthBrowserOpened] =
+  const [fangAIClearAuthBrowserOpened, setFangAIClearAuthBrowserOpened] =
     useState(false)
   const [urlCopied, setUrlCopied] = useState(false)
   const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(
@@ -130,9 +130,9 @@ export function MCPRemoteServerMenu({
 
   const reconnectMcpServer = useMcpReconnect()
 
-  const handleClaudeAIAuthComplete = React.useCallback(async () => {
-    setIsClaudeAIAuthenticating(false)
-    setClaudeAIAuthUrl(null)
+  const handleFangAIAuthComplete = React.useCallback(async () => {
+    setIsFangAIAuthenticating(false)
+    setFangAIAuthUrl(null)
     setIsReconnecting(true)
     try {
       const result = await reconnectMcpServer(server.name)
@@ -157,7 +157,7 @@ export function MCPRemoteServerMenu({
     }
   }, [reconnectMcpServer, server.name, onComplete])
 
-  const handleClaudeAIClearAuthComplete = React.useCallback(async () => {
+  const handleFangAIClearAuthComplete = React.useCallback(async () => {
     await clearServerCache(server.name, {
       ...server.config,
       scope: server.scope,
@@ -191,9 +191,9 @@ export function MCPRemoteServerMenu({
 
     logEvent('tengu_claudeai_mcp_clear_auth_completed', {})
     onComplete?.(`Disconnected from ${server.name}.`)
-    setIsClaudeAIClearingAuth(false)
-    setClaudeAIClearAuthUrl(null)
-    setClaudeAIClearAuthBrowserOpened(false)
+    setIsFangAIClearingAuth(false)
+    setFangAIClearAuthUrl(null)
+    setFangAIClearAuthBrowserOpened(false)
   }, [server.name, server.config, server.scope, setAppState, onComplete])
 
   // Escape to cancel authentication flow
@@ -211,52 +211,52 @@ export function MCPRemoteServerMenu({
     },
   )
 
-  // Escape to cancel Claude AI authentication
+  // Escape to cancel Fang AI authentication
   useKeybinding(
     'confirm:no',
     () => {
-      setIsClaudeAIAuthenticating(false)
-      setClaudeAIAuthUrl(null)
+      setIsFangAIAuthenticating(false)
+      setFangAIAuthUrl(null)
     },
     {
       context: 'Confirmation',
-      isActive: isClaudeAIAuthenticating,
+      isActive: isFangAIAuthenticating,
     },
   )
 
-  // Escape to cancel Claude AI clear auth
+  // Escape to cancel Fang AI clear auth
   useKeybinding(
     'confirm:no',
     () => {
-      setIsClaudeAIClearingAuth(false)
-      setClaudeAIClearAuthUrl(null)
-      setClaudeAIClearAuthBrowserOpened(false)
+      setIsFangAIClearingAuth(false)
+      setFangAIClearAuthUrl(null)
+      setFangAIClearAuthBrowserOpened(false)
     },
     {
       context: 'Confirmation',
-      isActive: isClaudeAIClearingAuth,
+      isActive: isFangAIClearingAuth,
     },
   )
 
   // Return key handling for authentication flows and 'c' to copy URL
   useInput((input, key) => {
-    if (key.return && isClaudeAIAuthenticating) {
-      void handleClaudeAIAuthComplete()
+    if (key.return && isFangAIAuthenticating) {
+      void handleFangAIAuthComplete()
     }
-    if (key.return && isClaudeAIClearingAuth) {
-      if (claudeAIClearAuthBrowserOpened) {
-        void handleClaudeAIClearAuthComplete()
+    if (key.return && isFangAIClearingAuth) {
+      if (fangAIClearAuthBrowserOpened) {
+        void handleFangAIClearAuthComplete()
       } else {
         // First Enter: open the browser
-        const connectorsUrl = `${getOauthConfig().CLAUDE_AI_ORIGIN}/settings/connectors`
-        setClaudeAIClearAuthUrl(connectorsUrl)
-        setClaudeAIClearAuthBrowserOpened(true)
+        const connectorsUrl = `${getOauthConfig().FANG_AI_ORIGIN}/settings/connectors`
+        setFangAIClearAuthUrl(connectorsUrl)
+        setFangAIClearAuthBrowserOpened(true)
         void openBrowser(connectorsUrl)
       }
     }
     if (input === 'c' && !urlCopied) {
       const urlToCopy =
-        authorizationUrl || claudeAIAuthUrl || claudeAIClearAuthUrl
+        authorizationUrl || fangAIAuthUrl || fangAIClearAuthUrl
       if (urlToCopy) {
         void setClipboard(urlToCopy).then(raw => {
           if (unmountedRef.current) return
@@ -281,8 +281,8 @@ export function MCPRemoteServerMenu({
 
   const toggleMcpServer = useMcpToggleEnabled()
 
-  const handleClaudeAIAuth = React.useCallback(async () => {
-    const claudeAiBaseUrl = getOauthConfig().CLAUDE_AI_ORIGIN
+  const handleFangAIAuth = React.useCallback(async () => {
+    const fangAiBaseUrl = getOauthConfig().FANG_AI_ORIGIN
     const accountInfo = getOauthAccountInfo()
     const orgUuid = accountInfo?.organizationUuid
 
@@ -300,20 +300,20 @@ export function MCPRemoteServerMenu({
       const productSurface = encodeURIComponent(
         process.env.FANG_ENTRYPOINT || 'cli',
       )
-      authUrl = `${claudeAiBaseUrl}/api/organizations/${orgUuid}/mcp/start-auth/${serverId}?product_surface=${productSurface}`
+      authUrl = `${fangAiBaseUrl}/api/organizations/${orgUuid}/mcp/start-auth/${serverId}?product_surface=${productSurface}`
     } else {
       // Fall back to settings/connectors if we don't have the required IDs
-      authUrl = `${claudeAiBaseUrl}/settings/connectors`
+      authUrl = `${fangAiBaseUrl}/settings/connectors`
     }
 
-    setClaudeAIAuthUrl(authUrl)
-    setIsClaudeAIAuthenticating(true)
+    setFangAIAuthUrl(authUrl)
+    setIsFangAIAuthenticating(true)
     logEvent('tengu_claudeai_mcp_auth_started', {})
     await openBrowser(authUrl)
   }, [server.config])
 
-  const handleClaudeAIClearAuth = React.useCallback(() => {
-    setIsClaudeAIClearingAuth(true)
+  const handleFangAIClearAuth = React.useCallback(() => {
+    setIsFangAIClearingAuth(true)
     logEvent('tengu_claudeai_mcp_clear_auth_started', {})
   }, [])
 
@@ -536,7 +536,7 @@ export function MCPRemoteServerMenu({
     )
   }
 
-  if (isClaudeAIAuthenticating) {
+  if (isFangAIAuthenticating) {
     return (
       <Box flexDirection="column" gap={1} padding={1}>
         <Text color="claude">Authenticating with {server.name}â€¦</Text>
@@ -544,7 +544,7 @@ export function MCPRemoteServerMenu({
           <Spinner />
           <Text> A browser window will open for authentication</Text>
         </Box>
-        {claudeAIAuthUrl && (
+        {fangAIAuthUrl && (
           <Box flexDirection="column">
             <Box>
               <Text dimColor>
@@ -559,7 +559,7 @@ export function MCPRemoteServerMenu({
                 </Text>
               )}
             </Box>
-            <Link url={claudeAIAuthUrl} />
+            <Link url={fangAIAuthUrl} />
           </Box>
         )}
         <Box marginLeft={3} flexDirection="column">
@@ -579,17 +579,17 @@ export function MCPRemoteServerMenu({
     )
   }
 
-  if (isClaudeAIClearingAuth) {
+  if (isFangAIClearingAuth) {
     return (
       <Box flexDirection="column" gap={1} padding={1}>
         <Text color="claude">Clear authentication for {server.name}</Text>
-        {claudeAIClearAuthBrowserOpened ? (
+        {fangAIClearAuthBrowserOpened ? (
           <>
             <Text>
               Find the MCP server in the browser and click
               &quot;Disconnect&quot;.
             </Text>
-            {claudeAIClearAuthUrl && (
+            {fangAIClearAuthUrl && (
               <Box flexDirection="column">
                 <Box>
                   <Text dimColor>
@@ -604,7 +604,7 @@ export function MCPRemoteServerMenu({
                     </Text>
                   )}
                 </Box>
-                <Link url={claudeAIClearAuthUrl} />
+                <Link url={fangAIClearAuthUrl} />
               </Box>
             )}
             <Box marginLeft={3} flexDirection="column">
@@ -828,10 +828,10 @@ export function MCPRemoteServerMenu({
                     await handleClearAuth()
                     break
                   case 'claudeai-auth':
-                    await handleClaudeAIAuth()
+                    await handleFangAIAuth()
                     break
                   case 'claudeai-clear-auth':
-                    handleClaudeAIClearAuth()
+                    handleFangAIClearAuth()
                     break
                   case 'reconnectMcpServer':
                     setIsReconnecting(true)

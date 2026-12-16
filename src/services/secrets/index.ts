@@ -17,7 +17,7 @@ import { readFileSync, statSync } from 'fs'
 import { dirname, join } from 'path'
 import { getProjectRoot } from '../../bootstrap/state.js'
 import { logForDebugging } from '../../utils/debug.js'
-import { getClaudeConfigHomeDir } from '../../utils/envUtils.js'
+import { getFangConfigHomeDir } from '../../utils/envUtils.js'
 import { createRedactor, type Redactor, type RetiredSecret } from './redact.js'
 
 export type { Redactor, RetiredSecret } from './redact.js'
@@ -86,7 +86,7 @@ export class SecretsStoreError extends Error {
 // ---------------------------------------------------------------------------
 
 export function getSecretsFilePath(): string {
-  return join(getClaudeConfigHomeDir(), SECRETS_FILE_NAME)
+  return join(getFangConfigHomeDir(), SECRETS_FILE_NAME)
 }
 
 /**

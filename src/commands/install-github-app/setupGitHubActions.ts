@@ -128,8 +128,8 @@ export async function setupGitHubActions(
       skip_workflow: skipWorkflow,
       has_api_key: !!apiKeyOrOAuthToken,
       using_default_secret_name: secretName === 'ANTHROPIC_API_KEY',
-      selected_claude_workflow: selectedWorkflows.includes('claude'),
-      selected_claude_review_workflow:
+      selected_fang_workflow: selectedWorkflows.includes('claude'),
+      selected_fang_review_workflow:
         selectedWorkflows.includes('claude-review'),
       ...context,
     })
@@ -296,8 +296,8 @@ export async function setupGitHubActions(
       auth_type:
         authType as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
       using_default_secret_name: secretName === 'ANTHROPIC_API_KEY',
-      selected_claude_workflow: selectedWorkflows.includes('claude'),
-      selected_claude_review_workflow:
+      selected_fang_workflow: selectedWorkflows.includes('claude'),
+      selected_fang_review_workflow:
         selectedWorkflows.includes('claude-review'),
       ...context,
     })

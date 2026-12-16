@@ -1,6 +1,6 @@
 /**
- * [ANT-ONLY] `claude up` - initialize or upgrade the local dev environment
- * using the "# claude up" section of the nearest FANG.md.
+ * [ANT-ONLY] `fang up` - initialize or upgrade the local dev environment
+ * using the "# fang up" section of the nearest FANG.md.
  *
  * The section is executed by a headless agent run so it can do anything the
  * instructions describe (edit files, run commands, install deps).
@@ -10,8 +10,8 @@ import { readFileSync } from 'fs'
 import { dirname, join } from 'path'
 import { getCwd } from '../utils/cwd.js'
 
-/** Walk up from `startDir` looking for a FANG.md (or legacy CLAUDE.md). */
-function findNearestClaudeMd(startDir: string): string | null {
+/** Walk up from `startDir` looking for a FANG.md (or legacy FANG.md). */
+function findNearestFangMd(startDir: string): string | null {
   let dir = startDir
   for (;;) {
     for (const name of ['FANG.md']) {
@@ -30,10 +30,10 @@ function findNearestClaudeMd(startDir: string): string | null {
 }
 
 /**
- * Extract the body of the "# claude up" section: from the matching heading to
+ * Extract the body of the "# fang up" section: from the matching heading to
  * the next heading of any level.
  */
-export function extractClaudeUpSection(markdown: string): string | null {
+export function extractFangUpSection(markdown: string): string | null {
   const lines = markdown.split(/\r?\n/)
   const start = lines.findIndex(line => /^#{1,6}\s*claude up\b/i.test(line))
   if (start === -1) return null
@@ -51,16 +51,16 @@ export function extractClaudeUpSection(markdown: string): string | null {
  * agent session. Inherits stdio so the user watches the work happen.
  */
 export async function up(): Promise<void> {
-  const claudeMd = findNearestClaudeMd(getCwd())
-  if (!claudeMd) {
+  const fangMd = findNearestFangMd(getCwd())
+  if (!fangMd) {
     process.stderr.write('No FANG.md found in this directory or its parents\n')
     process.exitCode = 1
     return
   }
 
-  const section = extractClaudeUpSection(readFileSync(claudeMd, 'utf8'))
+  const section = extractFangUpSection(readFileSync(fangMd, 'utf8'))
   if (!section) {
-    process.stderr.write(`No "# claude up" section found in ${claudeMd}\n`)
+    process.stderr.write(`No "# claude up" section found in ${fangMd}\n`)
     process.exitCode = 1
     return
   }
@@ -72,7 +72,7 @@ export async function up(): Promise<void> {
     return
   }
 
-  process.stderr.write(`Running "# claude up" from ${claudeMd}…\n`)
+  process.stderr.write(`Running "# claude up" from ${fangMd}…\n`)
   const prompt = [
     'Initialize or upgrade this development environment by following the',
     'instructions below exactly. Run the commands, edit the files and verify',
@@ -84,7 +84,7 @@ export async function up(): Promise<void> {
   const child = spawn(
     process.execPath,
     [entry, '-p', prompt, '--dangerously-skip-permissions'],
-    { cwd: dirname(claudeMd), stdio: 'inherit' },
+    { cwd: dirname(fangMd), stdio: 'inherit' },
   )
   const code = await new Promise<number>((resolve, reject) => {
     child.once('error', reject)

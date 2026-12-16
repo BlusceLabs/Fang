@@ -211,7 +211,7 @@ export const DeniedMcpServerEntrySchema = lazySchema(() =>
  *
  * âš ï¸ BACKWARD COMPATIBILITY NOTICE âš ï¸
  *
- * This schema defines the structure of user settings files (.claude/settings.json).
+ * This schema defines the structure of user settings files (.fang/settings.json).
  * We support backward-compatible changes! Here's how:
  *
  * âœ… ALLOWED CHANGES:
@@ -278,7 +278,7 @@ export const SettingsSchema = lazySchema(() =>
           'Command to refresh GCP authentication (e.g., gcloud auth application-default login)',
         ),
       // Gated so the SDK generator (which runs without FANG_ENABLE_XAA)
-      // doesn't surface this in GlobalClaudeSettings. Read via getXaaIdpSettings().
+      // doesn't surface this in GlobalFangSettings. Read via getXaaIdpSettings().
       // .passthrough() on the outer object keeps an existing settings.json key
       // alive across env-var-off sessions â€” it's just not schema-validated then.
       ...(isEnvTruthy(process.env.FANG_ENABLE_XAA)
@@ -620,7 +620,7 @@ export const SettingsSchema = lazySchema(() =>
             'these exact sources are blocked from being added as marketplaces. The check happens BEFORE ' +
             'downloading, so blocked sources never touch the filesystem.',
         ),
-      // Force a specific login method: 'claudeai' for Claude Pro/Max, 'console' for Console billing
+      // Force a specific login method: 'fangai' for Fang Pro/Max, 'console' for Console billing
       forceLoginMethod: z
         .enum(['claudeai', 'console'])
         .optional()
@@ -700,7 +700,22 @@ export const SettingsSchema = lazySchema(() =>
         )
         .optional()
         .describe(
-          'Binary deny layer above permissions. Statements are { action, resource, effect } with wildcard resources (* and ?); the last match wins and no match means allowed. Supported actions: tool.use (resources tool:<name> or tool:<name>:<argument>) and mcp.use (server name).',
+          'Binary deny layer above permissions. Statements are { action, resource, effect } with wildcard resources (* and ?); the last match wins and no match means allowed. Supported actions: tool.use (resources tool:<name> or tool:<name>:<argument>), mcp.use (server name), provider.use (provider id) and skill.use (skill name).',
+        ),
+      warming: z
+        .union([
+          z.boolean(),
+          z
+            .object({
+              prompt: z.string().optional(),
+              interval: z.union([z.string(), z.number()]).optional(),
+              duration: z.union([z.string(), z.number()]).optional(),
+            })
+            .strict(),
+        ])
+        .optional()
+        .describe(
+          'Keep provider prompt caches warm while a session idles: true, or { prompt, interval, duration }. interval defaults to 4 minutes and duration to 30 minutes ("30 minutes", "4m", 90_000); interval must be shorter than duration. Warming sends real requests, so it costs tokens.',
         ),
       feedbackSurveyRate: z
         .number()
@@ -935,7 +950,7 @@ export const SettingsSchema = lazySchema(() =>
           }
         : {}),
       // Teams/Enterprise opt-IN for channel notifications. Default OFF.
-      // MCP servers that declare the claude/channel capability can push
+      // MCP servers that declare the fang/channel capability can push
       // inbound messages into the conversation; for managed orgs this only
       // works when explicitly enabled. Which servers can connect at all is
       // still governed by allowedMcpServers/deniedMcpServers. Not
@@ -1099,14 +1114,14 @@ export const SettingsSchema = lazySchema(() =>
             'Typically set in managed settings by enterprise administrators ' +
             'to pre-configure SSH connections for team members.',
         ),
-      claudeMdExcludes: z
+      fangMdExcludes: z
         .array(z.string())
         .optional()
         .describe(
-          'Glob patterns or absolute paths of CLAUDE.md files to exclude from loading. ' +
+          'Glob patterns or absolute paths of FANG.md files to exclude from loading. ' +
             'Patterns are matched against absolute file paths using picomatch. ' +
             'Only applies to User, Project, and Local memory types (Managed/policy files cannot be excluded). ' +
-            'Examples: "/home/user/monorepo/CLAUDE.md", "**/code/CLAUDE.md", "**/some-dir/.claude/rules/**"',
+            'Examples: "/home/user/monorepo/FANG.md", "**/code/FANG.md", "**/some-dir/.fang/rules/**"',
         ),
       pluginTrustMessage: z
         .string()

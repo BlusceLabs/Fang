@@ -95,6 +95,11 @@ import {
 } from '../ai/index.js'
 import { streamAssistant } from '../ai/streaming.js'
 import {
+  isWarmingEnabled,
+  warmingRequestFinished,
+  warmingRequestStarted,
+} from '../warming/index.js'
+import {
   asSystemPrompt,
   type SystemPrompt,
 } from '../../utils/systemPromptType.js'
@@ -160,14 +165,14 @@ import {
   modelSupportsAdvisor,
 } from 'src/utils/advisor.js'
 import { getAgentContext } from 'src/utils/agentContext.js'
-import { isClaudeAISubscriber } from 'src/utils/auth.js'
+import { isFangAISubscriber } from 'src/utils/auth.js'
 import {
   getToolSearchBetaHeader,
   modelSupportsStructuredOutputs,
   shouldIncludeFirstPartyOnlyBetas,
   shouldUseGlobalCacheScope,
 } from 'src/utils/betas.js'
-import { CLAUDE_IN_CHROME_MCP_SERVER_NAME } from 'src/utils/claudeInChrome/common.js'
+import { FANG_IN_CHROME_MCP_SERVER_NAME } from 'src/utils/claudeInChrome/common.js'
 import { CHROME_TOOL_SEARCH_INSTRUCTIONS } from 'src/utils/claudeInChrome/prompt.js'
 import { getMaxThinkingTokensForModel } from 'src/utils/context.js'
 import { logForDebugging } from 'src/utils/debug.js'
@@ -413,7 +418,7 @@ function should1hCacheTTL(querySource?: QuerySource): boolean {
   if (userEligible === null) {
     userEligible =
       process.env.USER_TYPE === 'ant' ||
-      (isClaudeAISubscriber() && !currentLimits.isUsingOverage)
+      (isFangAISubscriber() && !currentLimits.isUsingOverage)
     setPromptCache1hEligible(userEligible)
   }
   if (!userEligible) return false
@@ -475,7 +480,7 @@ function configureEffortParams(
 // Stainless SDK types don't yet include task_budget on BetaOutputConfig, so we
 // define the wire shape locally and cast. The API validates on receipt; see
 // api/api/schemas/messages/request/output_config.py:12-39 in the monorepo.
-// Beta: task-budgets-2026-03-13 (EAP, claude-strudel-eap only as of Mar 2026).
+// Beta: task-budgets-2026-03-13 (EAP, fang-strudel-eap only as of Mar 2026).
 type TaskBudgetParam = {
   type: 'tokens'
   total: number
@@ -728,25 +733,34 @@ export async function queryModelWithoutStreaming({
 }): Promise<AssistantMessage> {
   // Native Vercel AI SDK path: no Anthropic SDK client, no event adapter.
   // Messages and the result are converted at the boundary only.
+  const topLevel = options.agentId === undefined
+  if (topLevel) warmingRequestStarted()
   const modelMessages = toModelMessages(
     messages as unknown as InternalMessage[],
   )
-  const result = await queryText({
-    system: systemPrompt.join('\n\n'),
-    messages: modelMessages,
-    ...(tools.length > 0 && {
-      tools: tools.map(t => ({
-        name: t.name,
-        description: String(
-          (t as { description?: unknown }).description ?? '',
-        ),
-        input_schema: { type: 'object', properties: {} },
-      })),
-    }),
-    signal,
-    maxOutputTokens: getMaxOutputTokensForModel(options.model),
-  })
+  let result: Awaited<ReturnType<typeof queryText>>
+  try {
+    result = await queryText({
+      system: systemPrompt.join('\n\n'),
+      messages: modelMessages,
+      ...(tools.length > 0 && {
+        tools: tools.map(t => ({
+          name: t.name,
+          description: String(
+            (t as { description?: unknown }).description ?? '',
+          ),
+          input_schema: { type: 'object', properties: {} },
+        })),
+      }),
+      signal,
+      maxOutputTokens: getMaxOutputTokensForModel(options.model),
+    })
+  } catch (error) {
+    if (topLevel) warmingRequestFinished(null)
+    throw error
+  }
   if (signal.aborted) {
+    if (topLevel) warmingRequestFinished(null)
     throw new APIUserAbortError()
   }
 
@@ -768,6 +782,14 @@ export async function queryModelWithoutStreaming({
       name: call.name,
       input: call.input,
     } as BetaContentBlock)
+  }
+
+  if (topLevel) {
+    warmingRequestFinished(
+      isWarmingEnabled()
+        ? { system: systemPrompt.join('\n\n'), messages: modelMessages }
+        : null,
+    )
   }
 
   return {
@@ -811,16 +833,35 @@ export async function* queryModelWithStreaming({
   StreamEvent | AssistantMessage | SystemAPIErrorMessage,
   void
 > {
-  return yield* withStreamingVCR(messages, async function* () {
-    yield* queryModel(
-      messages,
-      systemPrompt,
-      thinkingConfig,
-      tools,
-      signal,
-      options,
-    )
-  })
+  const topLevel = options.agentId === undefined
+  if (topLevel) warmingRequestStarted()
+  let completed = false
+  try {
+    yield* withStreamingVCR(messages, async function* () {
+      yield* queryModel(
+        messages,
+        systemPrompt,
+        thinkingConfig,
+        tools,
+        signal,
+        options,
+      )
+    })
+    completed = true
+  } finally {
+    if (topLevel) {
+      warmingRequestFinished(
+        completed && !signal.aborted && isWarmingEnabled()
+          ? {
+              system: systemPrompt.join('\n\n'),
+              messages: toModelMessages(
+                messages as unknown as InternalMessage[],
+              ),
+            }
+          : null,
+      )
+    }
+  }
 }
 
 /**
@@ -1110,7 +1151,7 @@ async function* queryModelAnthropicLegacy(
   // init (~10ms). For non-Opus models (haiku, sonnet) this skips the await
   // entirely. Subscribers don't hit this path at all.
   if (
-    !isClaudeAISubscriber() &&
+    !isFangAISubscriber() &&
     isNonCustomOpusModel(options.model) &&
     (
       await getDynamicConfig_BLOCKS_ON_INIT<{ activated: boolean }>(
@@ -1430,7 +1471,7 @@ async function* queryModelAnthropicLegacy(
   // (attachments.ts) instead of here. This per-request sys-prompt append
   // busts the prompt cache when chrome connects late.
   const hasChromeTools = filteredTools.some(t =>
-    isToolFromMcpServer(t.name, CLAUDE_IN_CHROME_MCP_SERVER_NAME),
+    isToolFromMcpServer(t.name, FANG_IN_CHROME_MCP_SERVER_NAME),
   )
   const injectChromeHere =
     useToolSearch && hasChromeTools && !isMcpInstructionsDeltaEnabled()
@@ -2616,7 +2657,7 @@ async function* queryModelAnthropicLegacy(
       // If the streaming failure was itself a 529, count it toward the
       // consecutive-529 budget so total 529s-before-model-fallback is the
       // same whether the overload was hit in streaming or non-streaming mode.
-      // This is a speculative fix for https://github.com/anthropics/claude-code/issues/1513
+      // This is a speculative fix for https://github.com/anthropics/fang-code/issues/1513
       // Instrumentation: proves executeNonStreamingRequest was entered (vs. the
       // fallback event firing but the call itself hanging at dispatch).
       logForDiagnosticsNoPII('info', 'cli_nonstreaming_fallback_started')
@@ -3436,7 +3477,7 @@ export async function queryWithModel({
 }
 
 // Non-streaming requests have a 10min max per the docs:
-// https://platform.claude.com/docs/en/api/errors#long-requests
+// https://platform.fang.com/docs/en/api/errors#long-requests
 // The SDK's 21333-token cap is derived from 10min Ãƒâ€” 128k tokens/hour, but we
 // bypass it by setting a client-level timeout, so we can cap higher.
 export const MAX_NON_STREAMING_TOKENS = 64_000
@@ -3491,7 +3532,7 @@ export function getMaxOutputTokensForModel(model: string): number {
   // = 4,911 tokens; 32k/64k defaults over-reserve 8-16Ãƒâ€” slot capacity.
   // Requests hitting the cap get one clean retry at 64k (query.ts
   // max_output_tokens_escalate). Math.min keeps models with lower native
-  // defaults (e.g. claude-3-opus at 4k) at their native value. Applied
+  // defaults (e.g. fang-3-opus at 4k) at their native value. Applied
   // before the env-var override so FANG_MAX_OUTPUT_TOKENS still wins.
   const defaultTokens = isMaxTokensCapEnabled()
     ? Math.min(maxOutputTokens.default, CAPPED_DEFAULT_MAX_TOKENS)

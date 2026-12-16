@@ -3,7 +3,7 @@ import { homedir } from 'os'
 import { join } from 'path'
 import { fileSuffixForOauthConfig } from '../constants/oauth.js'
 import { isRunningWithBun } from './bundledMode.js'
-import { getClaudeConfigHomeDir, isEnvTruthy } from './envUtils.js'
+import { getFangConfigHomeDir, isEnvTruthy } from './envUtils.js'
 import { findExecutable } from './findExecutable.js'
 import { getFsImplementation } from './fsOperations.js'
 import { which } from './which.js'
@@ -11,13 +11,13 @@ import { which } from './which.js'
 type Platform = 'win32' | 'darwin' | 'linux'
 
 // Config and data paths
-export const getGlobalClaudeFile = memoize((): string => {
+export const getGlobalFangFile = memoize((): string => {
   const configDir =
     process.env.FANG_CONFIG_DIR ?? process.env.CLAUDE_CONFIG_DIR ?? homedir()
   const suffix = fileSuffixForOauthConfig()
   const fangFile = join(configDir, `.fang${suffix}.json`)
 
-  // Migrate a legacy Claude config once, without deleting the original:
+  // Migrate a legacy Fang config once, without deleting the original:
   // other tools on the machine may still use it.
   if (!getFsImplementation().existsSync(fangFile)) {
     const legacyHome =

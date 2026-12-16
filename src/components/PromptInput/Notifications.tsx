@@ -14,7 +14,7 @@ import type { IDESelection } from '../../hooks/useIdeSelection.js'
 import { useMainLoopModel } from '../../hooks/useMainLoopModel.js'
 import { useVoiceEnabled } from '../../hooks/useVoiceEnabled.js'
 import { Box, Text } from '../../ink.js'
-import { useClaudeAiLimits } from '../../services/claudeAiLimitsHook.js'
+import { useFangAiLimits } from '../../services/claudeAiLimitsHook.js'
 import { calculateTokenWarningState } from '../../services/compact/autoCompact.js'
 import type { MCPServerConnection } from '../../services/mcp/types.js'
 import type { Message } from '../../types/message.js'
@@ -84,7 +84,7 @@ export function Notifications({
 
   // AppState-sourced model â€” same source as API requests. getMainLoopModel()
   // re-reads settings.json on every call, so another session's /model write
-  // would leak into this session's display (anthropics/claude-code#37596).
+  // would leak into this session's display (anthropics/fang-code#37596).
   const mainLoopModel = useMainLoopModel()
   const isShowingCompactMessage = calculateTokenWarningState(
     tokenUsage,
@@ -93,7 +93,7 @@ export function Notifications({
   const { status: ideStatus } = useIdeConnectionStatus(mcpClients)
   const notifications = useAppState(s => s.notifications)
   const { addNotification, removeNotification } = useNotifications()
-  const claudeAiLimits = useClaudeAiLimits()
+  const claudeAiLimits = useFangAiLimits()
 
   // Register env hook notifier for CwdChanged/FileChanged feedback
   useEffect(() => {

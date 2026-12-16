@@ -1,7 +1,7 @@
 import { chmodSync } from 'fs'
 import { homedir } from 'os'
 import { join } from 'path'
-import { getClaudeConfigHomeDir } from '../envUtils.js'
+import { getFangConfigHomeDir } from '../envUtils.js'
 import { getErrnoCode } from '../errors.js'
 import { getFsImplementation } from '../fsOperations.js'
 import {
@@ -12,13 +12,13 @@ import {
 import type { SecureStorage, SecureStorageData } from './types.js'
 
 function getStoragePath(): { storageDir: string; storagePath: string } {
-  const storageDir = getClaudeConfigHomeDir()
+  const storageDir = getFangConfigHomeDir()
   const storageFileName = '.credentials.json'
   return { storageDir, storagePath: join(storageDir, storageFileName) }
 }
 
 /**
- * Credentials written by older builds lived in ~/.claude/. Read (and clear)
+ * Credentials written by older builds lived in ~/.fang/. Read (and clear)
  * them too so existing logins keep working after the move to ~/.fang.
  */
 function getLegacyStoragePath(): string | undefined {

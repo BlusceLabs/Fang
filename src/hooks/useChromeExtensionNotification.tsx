@@ -1,9 +1,9 @@
 import * as React from 'react'
 import { Text } from '../ink.js'
-import { isClaudeAISubscriber } from '../utils/auth.js'
+import { isFangAISubscriber } from '../utils/auth.js'
 import {
   isChromeExtensionInstalled,
-  shouldEnableClaudeInChrome,
+  shouldEnableFangInChrome,
 } from '../utils/claudeInChrome/setup.js'
 import { isRunningOnHomespace } from '../utils/envUtils.js'
 import { useStartupNotification } from './notifs/useStartupNotification.js'
@@ -21,10 +21,10 @@ function getChromeFlag(): boolean | undefined {
 export function useChromeExtensionNotification(): void {
   useStartupNotification(async () => {
     const chromeFlag = getChromeFlag()
-    if (!shouldEnableClaudeInChrome(chromeFlag)) return null
+    if (!shouldEnableFangInChrome(chromeFlag)) return null
 
-    // Claude in Chrome is only supported for claude.ai subscribers (unless user is ant)
-    if (process.env.USER_TYPE !== 'ant' && !isClaudeAISubscriber()) {
+    // Fang in Chrome is only supported for fang.ai subscribers (unless user is ant)
+    if (process.env.USER_TYPE !== 'ant' && !isFangAISubscriber()) {
       return {
         key: 'chrome-requires-subscription',
         jsx: (
@@ -44,10 +44,10 @@ export function useChromeExtensionNotification(): void {
         key: 'chrome-extension-not-detected',
         jsx: (
           <Text color="warning">
-            Chrome extension not detected · https://claude.ai/chrome to install
+            Chrome extension not detected · https://fang.ai/chrome to install
           </Text>
         ),
-        // TODO(hackyon): Lower the priority if the claude-in-chrome integration is no longer opt-in
+        // TODO(hackyon): Lower the priority if the fang-in-chrome integration is no longer opt-in
         priority: 'immediate',
         timeoutMs: 3000,
       }

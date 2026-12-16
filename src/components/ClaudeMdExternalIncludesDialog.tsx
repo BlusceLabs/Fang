@@ -1,7 +1,7 @@
 import React, { useCallback } from 'react'
 import { logEvent } from 'src/services/analytics/index.js'
 import { Box, Link, Text } from '../ink.js'
-import type { ExternalClaudeMdInclude } from '../utils/claudemd.js'
+import type { ExternalFangMdInclude } from '../utils/claudemd.js'
 import { saveCurrentProjectConfig } from '../utils/config.js'
 import { Select } from './CustomSelect/index.js'
 import { Dialog } from './design-system/Dialog.js'
@@ -9,7 +9,7 @@ import { Dialog } from './design-system/Dialog.js'
 type Props = {
   onDone(): void
   isStandaloneDialog?: boolean
-  externalIncludes?: ExternalClaudeMdInclude[]
+  externalIncludes?: ExternalFangMdInclude[]
 }
 
 export function ClaudeMdExternalIncludesDialog({
@@ -29,15 +29,15 @@ export function ClaudeMdExternalIncludesDialog({
         // Mark that we've shown the dialog but it was declined
         saveCurrentProjectConfig(current => ({
           ...current,
-          hasClaudeMdExternalIncludesApproved: false,
-          hasClaudeMdExternalIncludesWarningShown: true,
+          hasFangMdExternalIncludesApproved: false,
+          hasFangMdExternalIncludesWarningShown: true,
         }))
       } else {
         logEvent('tengu_claude_md_external_includes_dialog_accepted', {})
         saveCurrentProjectConfig(current => ({
           ...current,
-          hasClaudeMdExternalIncludesApproved: true,
-          hasClaudeMdExternalIncludesWarningShown: true,
+          hasFangMdExternalIncludesApproved: true,
+          hasFangMdExternalIncludesWarningShown: true,
         }))
       }
 
@@ -52,14 +52,14 @@ export function ClaudeMdExternalIncludesDialog({
 
   return (
     <Dialog
-      title="Allow external CLAUDE.md file imports?"
+      title="Allow external FANG.md file imports?"
       color="warning"
       onCancel={handleEscape}
       hideBorder={!isStandaloneDialog}
       hideInputGuide={!isStandaloneDialog}
     >
       <Text>
-        This project&apos;s CLAUDE.md imports files outside the current working
+        This project&apos;s FANG.md imports files outside the current working
         directory. Never allow this for third-party repositories.
       </Text>
 

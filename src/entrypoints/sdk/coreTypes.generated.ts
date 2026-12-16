@@ -18,7 +18,7 @@ import {
   McpHttpServerConfigSchema,
   McpSdkServerConfigSchema,
   McpServerConfigForProcessTransportSchema,
-  McpClaudeAIProxyServerConfigSchema,
+  McpFangAIProxyServerConfigSchema,
   McpServerStatusConfigSchema,
   McpServerStatusSchema,
   McpSetServersResultSchema,
@@ -145,7 +145,7 @@ export type McpSSEServerConfig = z.infer<ReturnType<typeof McpSSEServerConfigSch
 export type McpHttpServerConfig = z.infer<ReturnType<typeof McpHttpServerConfigSchema>>
 export type McpSdkServerConfig = z.infer<ReturnType<typeof McpSdkServerConfigSchema>>
 export type McpServerConfigForProcessTransport = z.infer<ReturnType<typeof McpServerConfigForProcessTransportSchema>>
-export type McpClaudeAIProxyServerConfig = z.infer<ReturnType<typeof McpClaudeAIProxyServerConfigSchema>>
+export type McpFangAIProxyServerConfig = z.infer<ReturnType<typeof McpFangAIProxyServerConfigSchema>>
 export type McpServerStatusConfig = z.infer<ReturnType<typeof McpServerStatusConfigSchema>>
 export type McpServerStatus = z.infer<ReturnType<typeof McpServerStatusSchema>>
 export type McpSetServersResult = z.infer<ReturnType<typeof McpSetServersResultSchema>>

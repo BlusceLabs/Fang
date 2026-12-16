@@ -11,7 +11,7 @@
  */
 
 import { readFileSync } from 'fs'
-import { getGlobalClaudeFile } from './env.js'
+import { getGlobalFangFile } from './env.js'
 import { getGlobalConfig, saveGlobalConfig } from './config.js'
 
 export interface FangEnvOverrides {
@@ -24,7 +24,7 @@ export interface FangEnvOverrides {
 export function applyFangEnvOverrides(): void {
   let saved: FangEnvOverrides | undefined
   try {
-    const raw = JSON.parse(readFileSync(getGlobalClaudeFile(), 'utf8')) as {
+    const raw = JSON.parse(readFileSync(getGlobalFangFile(), 'utf8')) as {
       fangEnv?: FangEnvOverrides
     }
     saved = raw.fangEnv

@@ -13,10 +13,15 @@ process.env.NODE_ENV = 'test'
 
 import {
   evaluatePolicy,
+  filterProvidersByPolicy,
   findToolPolicyDenial,
   getToolPolicyResources,
   isMcpServerDenied,
+  isPluginDenied,
   isPolicyDenied,
+  isProviderDenied,
+  isSkillDenied,
+  isWebSearchProviderDenied,
   matchPolicyPattern,
   validatePolicies,
   type ValidPolicyStatement,
@@ -149,6 +154,42 @@ const mcpPolicies = validatePolicies([
 ]).policies
 check('a denied MCP server is removed', isMcpServerDenied('slack', mcpPolicies))
 check('an allowed MCP server survives', !isMcpServerDenied('github', mcpPolicies))
+
+// ---------------------------------------------------------------------------
+// Providers and skills
+// ---------------------------------------------------------------------------
+const catalogPolicies = validatePolicies([
+  { action: 'provider.use', resource: '*', effect: 'deny' },
+  { action: 'provider.use', resource: 'anthropic', effect: 'allow' },
+  { action: 'skill.use', resource: 'dangerous-skill', effect: 'deny' },
+]).policies
+check('provider and skill actions validate', catalogPolicies.length === 3, `${catalogPolicies.length}`)
+
+const filtered = filterProvidersByPolicy(
+  { openai: { id: 'openai' }, anthropic: { id: 'anthropic' }, google: { id: 'google' } },
+  catalogPolicies,
+)
+check('denied providers are removed from the catalog', !('openai' in filtered) && !('google' in filtered))
+check('an allowed provider survives', 'anthropic' in filtered)
+check(
+  'the surviving catalog keeps its order',
+  Object.keys(filterProvidersByPolicy({ a: 1, b: 2 }, [])).join() === 'a,b',
+)
+check('isProviderDenied follows the effect', isProviderDenied('openai', catalogPolicies))
+check('isProviderDenied is false when allowed', !isProviderDenied('anthropic', catalogPolicies))
+check('isSkillDenied follows the effect', isSkillDenied('dangerous-skill', catalogPolicies))
+check('isSkillDenied is false for other skills', !isSkillDenied('safe-skill', catalogPolicies))
+
+const extensionPolicies = validatePolicies([
+  { action: 'plugin.use', resource: 'acme-*', effect: 'deny' },
+  { action: 'websearch.use', resource: '*', effect: 'deny' },
+  { action: 'websearch.use', resource: 'searxng', effect: 'allow' },
+]).policies
+check('plugin and websearch actions validate', extensionPolicies.length === 3, `${extensionPolicies.length}`)
+check('isPluginDenied matches a wildcard', isPluginDenied('acme-tools', extensionPolicies))
+check('isPluginDenied is false when unmatched', !isPluginDenied('other-plugin', extensionPolicies))
+check('isWebSearchProviderDenied follows the effect', isWebSearchProviderDenied('exa', extensionPolicies))
+check('isWebSearchProviderDenied is false when allowed', !isWebSearchProviderDenied('searxng', extensionPolicies))
 
 // ---------------------------------------------------------------------------
 // Settings schema
