@@ -1,0 +1,56 @@
+# Tools
+
+Fang's model can call tools during a turn. The common ones:
+
+| Tool | Description |
+| --- | --- |
+| `Read` | Read a file |
+| `Write` | Create or overwrite a file |
+| `Edit` | Replace text inside a file |
+| `Glob` / `Grep` | Find files / search contents (ripgrep-backed) |
+| `RepoMap` | Map source files and their top-level symbols under a directory |
+| `Bash` / `PowerShell` | Run shell commands |
+| `WebSearch` / `WebFetch` | Search and fetch pages |
+| `Task` | Spawn a subagent |
+
+MCP servers add more tools at runtime (`mcp__<server>__<tool>`).
+
+## Formatting
+
+Fang can format files after `Edit`, `Write` or `Patch` changes them. Formatting is off unless enabled in `.fang/settings.json`:
+
+```json
+{ "formatter": true }
+```
+
+`true` turns on the built-in formatters (prettier, biome, oxfmt, gofmt, rustfmt, ruff, shfmt, and more); each runs only when its executable is installed - a project-local `node_modules/.bin` shim first, then `PATH`.
+
+Override a built-in or add your own by name:
+
+```json
+{
+  "formatter": {
+    "prettier": { "extensions": [".md", ".mdx"] },
+    "custom": {
+      "command": ["my-fmt", "--write", "$FILE"],
+      "extensions": [".custom"],
+      "environment": { "MY_FMT_STRICT": "1" }
+    }
+  }
+}
+```
+
+`$FILE` is replaced with the file's absolute path. If a formatter fails, the file is left untouched and the next matching formatter is tried.
+
+## Permissions
+
+Tool use is gated by permission rules from `.fang/settings.json`:
+
+```json
+{
+  "permissions": {
+    "allow": ["Bash(git status)", "WebSearch"],
+    "deny": ["Bash(rm -rf *)"]
+  }
+}
+```

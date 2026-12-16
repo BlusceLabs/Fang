@@ -63,6 +63,7 @@ import { PatchTool } from './tools/PatchTool/PatchTool.js'
 import { SelfUpdateTool } from './tools/SelfUpdateTool/SelfUpdateTool.js'
 import { SessionSearchTool } from './tools/SessionSearchTool/SessionSearchTool.js'
 import { RequestSecretTool } from './tools/RequestSecretTool/RequestSecretTool.js'
+import { RepoMapTool } from './tools/RepoMapTool/RepoMapTool.js'
 import { VerifyClaimsTool } from './tools/VerifyClaimsTool/VerifyClaimsTool.js'
 // Lazy require to break circular dependency: tools.ts -> TeamCreateTool/TeamDeleteTool -> ... -> tools.ts
 /* eslint-disable @typescript-eslint/no-require-imports */
@@ -205,6 +206,7 @@ export function getAllBaseTools(): Tools {
     // trick as ripgrep). When available, find/grep in Fang's shell are aliased
     // to these fast tools, so the dedicated Glob/Grep tools are unnecessary.
     ...(hasEmbeddedSearchTools() ? [] : [GlobTool, GrepTool]),
+    RepoMapTool,
     ExitPlanModeV2Tool,
     FileReadTool,
     FileEditTool,

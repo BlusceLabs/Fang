@@ -64,6 +64,7 @@ import {
 import { registerCleanup } from '../../utils/cleanupRegistry.js'
 import { detectCodeIndexingFromMcpServerName } from '../../utils/codeIndexing.js'
 import { logForDebugging } from '../../utils/debug.js'
+import { isMcpServerDenied } from '../policies/index.js'
 import { isEnvDefinedFalsy, isEnvTruthy } from '../../utils/envUtils.js'
 import {
   errorMessage,
@@ -2239,7 +2240,11 @@ export async function getMcpToolsCommandsAndResources(
 
   const allConfigEntries = Object.entries(
     mcpConfigs ?? (await getAllMcpConfigs()).servers,
-  )
+  ).filter(([name]) => {
+    if (!isMcpServerDenied(name)) return true
+    logMCPDebug(name, 'Server removed by configuration policy (mcp.use)')
+    return false
+  })
 
   // Partition into disabled and active entries Ã¢â‚¬â€ disabled servers should
   // never generate HTTP connections or flow through batch processing

@@ -118,6 +118,7 @@ import {
 import { FileWriteTool } from 'src/tools/FileWriteTool/FileWriteTool.js'
 import { GLOB_TOOL_NAME } from 'src/tools/GlobTool/prompt.js'
 import { GREP_TOOL_NAME } from 'src/tools/GrepTool/prompt.js'
+import { REPO_MAP_TOOL_NAME } from 'src/tools/RepoMapTool/constants.js'
 import type { DeepImmutable } from 'src/types/utils.js'
 import { getStrictToolResultPairing } from '../bootstrap/state.js'
 import type { SpinnerMode } from '../components/Spinner.js'
@@ -3304,9 +3305,13 @@ function getReadOnlyToolNames(): string {
   // Ant-native builds alias find/grep to embedded bfs/ugrep and remove the
   // dedicated Glob/Grep tools from the registry, so point at find/grep via
   // Bash instead.
-  const tools = hasEmbeddedSearchTools()
-    ? [FILE_READ_TOOL_NAME, '`find`', '`grep`']
-    : [FILE_READ_TOOL_NAME, GLOB_TOOL_NAME, GREP_TOOL_NAME]
+  const tools = [
+    FILE_READ_TOOL_NAME,
+    REPO_MAP_TOOL_NAME,
+    ...(hasEmbeddedSearchTools()
+      ? ['`find`', '`grep`']
+      : [GLOB_TOOL_NAME, GREP_TOOL_NAME]),
+  ]
   const { allowedTools } = getCurrentProjectConfig()
   // allowedTools is a tool-name allowlist. find/grep are shell commands, not
   // tool names, so the filter is only meaningful for the non-embedded branch.

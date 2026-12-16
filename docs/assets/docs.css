@@ -1,0 +1,79 @@
+:root {
+  --bg: #141414;
+  --surface: #1e1e1e;
+  --text: #e8e6e3;
+  --muted: #9a948c;
+  --burgundy: #c04060;
+  --mustard: #e0b030;
+  --jungle: #349664;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  line-height: 1.6;
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 2rem 1.25rem;
+}
+
+h1,
+h2,
+h3 {
+  color: var(--mustard);
+  border-bottom: 1px solid var(--surface);
+  padding-bottom: 0.25rem;
+}
+
+a {
+  color: var(--burgundy);
+}
+
+code {
+  background: var(--surface);
+  border-radius: 4px;
+  padding: 0.1rem 0.35rem;
+}
+
+pre {
+  background: var(--surface);
+  border-left: 3px solid var(--jungle);
+  border-radius: 4px;
+  padding: 0.9rem 1rem;
+  overflow-x: auto;
+}
+
+pre code {
+  background: none;
+  padding: 0;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+th,
+td {
+  border: 1px solid var(--surface);
+  padding: 0.4rem 0.7rem;
+  text-align: left;
+}
+
+th {
+  color: var(--mustard);
+}
+
+blockquote,
+.callout {
+  border-left: 3px solid var(--mustard);
+  background: var(--surface);
+  margin: 1rem 0;
+  padding: 0.6rem 1rem;
+  color: var(--muted);
+}
+
+.callout-warning {
+  border-left-color: var(--burgundy);
+}

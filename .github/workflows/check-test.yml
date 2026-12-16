@@ -5,12 +5,9 @@ name: check-test
 # runs it through release.yml's gate, with unit tests on Linux only. A manual dispatch with `packages` set runs only
 # those workspace packages' unit tests on Linux.
 on:
-  push:
-    branches:
-      - dev
-      - beta
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+  # The full tier needs the product monorepo (turbo workspace, packages/cli, desktop, Rust
+  # toolchains), which this repository does not contain. Re-enable push/pull_request when it lands;
+  # check.yml covers typechecking in the meantime.
   workflow_dispatch:
     inputs:
       packages:
@@ -27,7 +24,7 @@ on:
 concurrency:
   # A new push to a pull request cancels its stale run. Every push and manual run keeps its own group, so each
   # dev and beta commit gets a verdict.
-  group: ${{ case(github.event_name == 'pull_request', format('{0}-{1}', github.workflow, github.event.pull_request.number), format('{0}-{1}', github.workflow, github.run_id)) }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 permissions:

@@ -1,6 +1,6 @@
 /**
  * [ANT-ONLY] `claude up` - initialize or upgrade the local dev environment
- * using the "# claude up" section of the nearest CLAUDE.md.
+ * using the "# claude up" section of the nearest FANG.md.
  *
  * The section is executed by a headless agent run so it can do anything the
  * instructions describe (edit files, run commands, install deps).
@@ -47,13 +47,13 @@ export function extractClaudeUpSection(markdown: string): string | null {
 }
 
 /**
- * Run the setup instructions from the nearest CLAUDE.md through a headless
+ * Run the setup instructions from the nearest FANG.md through a headless
  * agent session. Inherits stdio so the user watches the work happen.
  */
 export async function up(): Promise<void> {
   const claudeMd = findNearestClaudeMd(getCwd())
   if (!claudeMd) {
-    process.stderr.write('No CLAUDE.md found in this directory or its parents\n')
+    process.stderr.write('No FANG.md found in this directory or its parents\n')
     process.exitCode = 1
     return
   }

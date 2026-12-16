@@ -1,0 +1,23 @@
+# Fang
+
+Terminal-based AI coding agent.
+
+<Callout type="tip">
+Fang runs on any provider from [models.dev](https://models.dev) - set `FANG_PROVIDER` and `FANG_MODEL`, or pick one from the login screen.
+</Callout>
+
+## Quick start
+
+```bash
+bun install
+bun start
+```
+
+## What's inside
+
+- **Agent loop** - a conversation loop with tool execution, compaction and memory.
+- **Providers** - Anthropic, OpenAI, Google and every OpenAI-compatible endpoint.
+- **Tools** - file read/write/edit, search, shell, web and MCP tools.
+- **Native helpers** - a small Rust crate (`crates/fang-utils`) for fast text measurement.
+
+See [getting started](./getting-started.mdx), [providers](./providers.mdx), [tools](./tools.mdx) and [references](./references.mdx).

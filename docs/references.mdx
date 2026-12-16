@@ -1,0 +1,24 @@
+# References
+
+References give the model named access to directories outside the current project - documentation, a shared library, another repository checkout.
+
+Add them under `references` in `.fang/settings.json`:
+
+```json
+{
+  "references": {
+    "docs": "../product-docs",
+    "design": {
+      "path": "~/work/design-system",
+      "description": "Use when working with components or design tokens"
+    }
+  }
+}
+```
+
+- Paths may be absolute, relative to the working directory, or start with `~`.
+- A string is shorthand for `{ "path": ... }`.
+- `description` tells the model when the reference is relevant.
+- `hidden: true` keeps it out of the model-facing list.
+
+References appear in the system prompt with their alias and resolved path. They grant no extra permissions: reading outside the working directory still follows the normal permission rules.

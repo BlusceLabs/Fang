@@ -1,4 +1,0 @@
-{
-  "extends": "./tsconfig.json",
-  "include": ["src/tasks/RemoteAgentTask/RemoteAgentTask.tsx", "src/__probe.ts"]
-}

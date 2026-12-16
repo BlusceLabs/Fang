@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     if: >
       github.event.label.name == 'slop' &&
-      github.repository == 'anomalyco/fang' &&
+      github.repository == 'BlusceLabs/Fang' &&
       github.event.pull_request.state == 'open'
     timeout-minutes: 5
     permissions:
@@ -39,7 +39,7 @@ jobs:
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 path: ".github/TEAM_MEMBERS",
-                ref: "dev",
+                ref: context.payload.repository?.default_branch ?? "main",
               });
               const members = new Set(
                 Buffer.from(file.content, "base64").toString("utf8").split("\n").map((l) => l.trim().toLowerCase()).filter(Boolean),

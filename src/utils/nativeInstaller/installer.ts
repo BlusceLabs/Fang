@@ -797,6 +797,94 @@ async function updateSymlink(
   }
 }
 
+/**
+ * Repair state left behind by an interrupted (killed) update.
+ *
+ * A killed update can leave:
+ *  - stale locks from dead processes (locks/<version>.lock)
+ *  - half-written binaries (versions/<version>.tmp.<pid>.<ts>)
+ *  - zero-byte version entries (versions/<version> is created empty before
+ *    the binary is renamed into place)
+ *  - partial staging downloads (staging/<version>)
+ *  - an orphaned backup of the executable (<exe>.old.<ts>, Windows swap)
+ *
+ * Only entries that cannot be the running binary are touched. Returns one
+ * description per repair (empty when nothing needed fixing).
+ */
+export async function repairInstallState(): Promise<string[]> {
+  const repaired: string[] = []
+  const dirs = getBaseDirectories()
+  const runningBinary = resolve(process.execPath)
+
+  // Locks held by dead processes would block the next update.
+  const staleLocks = cleanupStaleLocks(dirs.locks)
+  if (staleLocks > 0) repaired.push(`removed ${staleLocks} stale lock(s)`)
+
+  // Versions directory: partial installs and empty placeholders.
+  let versionEntries: string[] = []
+  try {
+    versionEntries = await readdir(dirs.versions)
+  } catch {
+    // No versions directory yet - nothing to repair.
+  }
+  const installed = new Set<string>()
+  for (const entry of versionEntries) {
+    const full = join(dirs.versions, entry)
+    try {
+      if (entry.includes('.tmp.')) {
+        await unlink(full)
+        repaired.push(`removed partial install ${entry}`)
+        continue
+      }
+      const stats = await stat(full)
+      if (stats.isFile() && stats.size === 0) {
+        // Created before the binary landed; the update never finished.
+        await unlink(full)
+        repaired.push(`removed incomplete version ${entry}`)
+        continue
+      }
+      installed.add(entry)
+    } catch {
+      // Entry vanished between readdir and stat - nothing to do.
+    }
+  }
+
+  // Staging leftovers for versions already installed (a live install holds a
+  // lock, and its staging entry would be the only copy).
+  try {
+    for (const entry of await readdir(dirs.staging)) {
+      if (!installed.has(entry)) continue
+      await rm(join(dirs.staging, entry), { recursive: true, force: true })
+      repaired.push(`removed staging leftover ${entry}`)
+    }
+  } catch {
+    // No staging directory.
+  }
+
+  // Orphaned executable backups from an interrupted Windows swap. The live
+  // executable is in place by definition (we are running from it).
+  const executableDir = dirname(dirs.executable)
+  const executablePrefix = `${basename(dirs.executable)}.old.`
+  try {
+    for (const entry of await readdir(executableDir)) {
+      if (!entry.startsWith(executablePrefix)) continue
+      const full = join(executableDir, entry)
+      if (resolve(full) === runningBinary) continue
+      await unlink(full)
+      repaired.push(`removed executable backup ${entry}`)
+    }
+  } catch {
+    // Executable directory unreadable.
+  }
+
+  if (repaired.length > 0) {
+    logForDebugging(
+      `Native installer: repaired interrupted update state: ${repaired.join('; ')}`,
+    )
+  }
+  return repaired
+}
+
 export async function checkInstall(
   force: boolean = false,
 ): Promise<SetupMessage[]> {
@@ -829,6 +917,16 @@ export async function checkInstall(
 
   const dirs = getBaseDirectories()
   const messages: SetupMessage[] = []
+
+  // Repair anything an interrupted update left behind before checking.
+  for (const repair of await repairInstallState()) {
+    messages.push({
+      message: `Repaired interrupted update: ${repair}`,
+      userActionRequired: false,
+      type: 'info',
+    })
+  }
+
   const localBinDir = dirname(dirs.executable)
   const resolvedLocalBinPath = resolve(localBinDir)
   const platform = getPlatform()

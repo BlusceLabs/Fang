@@ -1,0 +1,17 @@
+[package]
+name = "fang-utils"
+version = "0.1.0"
+edition = "2021"
+description = "Native helpers for Fang: ANSI-aware display width, line counting, stripping."
+
+[lib]
+name = "fang_utils"
+path = "src/lib.rs"
+
+[[bin]]
+name = "fang-utils"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 3
+lto = true

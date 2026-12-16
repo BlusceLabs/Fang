@@ -1,0 +1,35 @@
+# Getting started
+
+## Requirements
+
+- [Bun](https://bun.sh) 1.1+
+- Optional: a Rust toolchain for the native helpers (`cargo`)
+
+## Install
+
+```bash
+bun install
+```
+
+## Run
+
+```bash
+# interactive session
+bun start
+
+# one-shot prompt
+bun start -p "list the files in this directory"
+```
+
+## Configuration
+
+Fang reads settings from `.fang/`:
+
+| File | Purpose |
+| --- | --- |
+| `.fang/settings.json` | Project settings (shared) |
+| `.fang/settings.local.json` | Local overrides (not shared) |
+| `FANG.md` | Instructions loaded into every session |
+
+Environment variables use the `FANG_` prefix, e.g. `FANG_MODEL`, `FANG_PROVIDER`,
+`FANG_BASE_URL`, `FANG_API_KEY`.

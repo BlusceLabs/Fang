@@ -1,0 +1,45 @@
+# Contributing to Fang
+
+Thanks for helping improve Fang.
+
+## Issue first policy
+
+Every pull request must reference an existing issue. Open an issue describing the bug or
+feature first, then add `Closes #<number>` (or `Fixes #<number>`) to the pull request
+description.
+
+## Pull requests
+
+Use the template in [.github/pull_request_template.md](.github/pull_request_template.md):
+
+- Describe what changed and why it works.
+- Check at least one "Type of change" box and both checklist items.
+- Keep unrelated changes out of the pull request.
+- Explain how you verified the change.
+
+Maintainers review pull requests; non-compliant ones may be labeled `needs:compliance` and
+closed automatically after 72 hours without an update.
+
+### PR titles
+
+Use a conventional-commit style title:
+
+- `feat:` or `feat(scope):` new feature
+- `fix:` or `fix(scope):` bug fix
+- `docs:` or `docs(scope):` documentation
+- `chore:` or `chore(scope):` maintenance
+- `refactor:` or `refactor(scope):` refactoring
+- `test:` or `test(scope):` tests
+
+## Development
+
+Fang is a TypeScript app built and run with [Bun](https://bun.sh).
+
+```sh
+bun install
+bun run typecheck   # required before opening a pull request
+bun run dev         # run the CLI from source
+```
+
+There is no test suite in this checkout yet, so `bun run typecheck` is the gate. Match the
+style of the surrounding code and update documentation when behavior changes.

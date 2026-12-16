@@ -110,28 +110,22 @@ const SKIP_DIRECTORIES = new Set([
 
 const MANIFEST_BASENAMES = new Set([
   'package.json',
-  'package-lock.json',
   'tsconfig.json',
   'jsconfig.json',
-  'bun.lockb',
   'bunfig.toml',
   'pyproject.toml',
   'setup.py',
   'setup.cfg',
   'requirements.txt',
   'pipfile',
-  'poetry.lock',
   'cargo.toml',
-  'cargo.lock',
   'go.mod',
-  'go.sum',
   'pom.xml',
   'build.gradle',
   'build.gradle.kts',
   'settings.gradle',
   'settings.gradle.kts',
   'gemfile',
-  'gemfile.lock',
   'composer.json',
   'makefile',
   'cmakelists.txt',
@@ -248,7 +242,10 @@ function directoryRank(name: string): number {
   if (lower.startsWith('readme')) return 0
   if (MANIFEST_BASENAMES.has(lower) || MANIFEST_EXTENSIONS.has(extname(lower)))
     return 1
-  const stem = lower.slice(0, lower.lastIndexOf('.') >>> 0)
+  const stem = (() => {
+    const dot = lower.lastIndexOf('.')
+    return dot === -1 ? lower : lower.slice(0, dot)
+  })()
   if (ENTRY_BASENAMES.has(stem) || ENTRY_BASENAMES.has(lower)) return 2
   return 3
 }
@@ -297,6 +294,29 @@ function selectCandidates(
   return selected.sort((a, b) => compareStrings(a.relative, b.relative))
 }
 
+function entryDirectory(path: string): string {
+  const slash = path.lastIndexOf('/')
+  return slash === -1 ? '' : path.slice(0, slash)
+}
+
+function directoryDepth(directory: string): number {
+  return directory === '' ? 0 : directory.split('/').length
+}
+
+/**
+ * Display order: shallow directories first, then alphabetical. `sort` is
+ * stable, so files inside one directory keep their rank order (entry points
+ * and manifests before other files). Trimming the tail then drops the deepest
+ * corners of the tree first.
+ */
+function compareForDisplay(a: RepoMapEntry, b: RepoMapEntry): number {
+  const directoryA = entryDirectory(a.path)
+  const directoryB = entryDirectory(b.path)
+  const depth = directoryDepth(directoryA) - directoryDepth(directoryB)
+  if (depth !== 0) return depth
+  return compareStrings(directoryA, directoryB)
+}
+
 function renderSymbols(symbols: readonly string[]): string {
   if (symbols.length === 0) return ''
   let joined = ''
@@ -333,16 +353,24 @@ function renderBlocks(entries: readonly RepoMapEntry[]): string[] {
   return blocks
 }
 
-function render(root: string, entries: readonly RepoMapEntry[], result: Omit<RepoMapResult, 'text' | 'entries'>): string {
+function render(
+  root: string,
+  entries: readonly RepoMapEntry[],
+  scannedFiles: number,
+  matchedFiles: number,
+): string {
   const header =
     entries.length === 0
-      ? `Repo map: ${root} — no matching source files.`
-      : `Repo map: ${root} — ${result.scannedFiles} files scanned, showing ${entries.length}${result.matchedFiles !== result.scannedFiles ? ` of ${result.matchedFiles} matching` : ''}.`
+      ? matchedFiles === 0
+        ? `Repo map: ${root} — no matching source files.`
+        : `Repo map: ${root} — ${scannedFiles} files scanned, showing 0 of ${matchedFiles} matching.`
+      : `Repo map: ${root} — ${scannedFiles} files scanned, showing ${entries.length}${matchedFiles !== scannedFiles ? ` of ${matchedFiles} matching` : ''}.`
   const lines = [header, ...renderBlocks(entries)]
-  if (result.omittedFiles > 0) {
+  const omitted = matchedFiles - entries.length
+  if (omitted > 0) {
     lines.push(
       '',
-      `[+${result.omittedFiles} more file(s) not shown. Narrow with query/path, or raise max_files.]`,
+      `[+${omitted} more file(s) not shown. Narrow with query/path, or raise max_files.]`,
     )
   }
   lines.push('', 'Symbols are top-level declarations only (heuristic).')
@@ -352,14 +380,14 @@ function render(root: string, entries: readonly RepoMapEntry[], result: Omit<Rep
 function fitEntries(
   root: string,
   entries: readonly RepoMapEntry[],
-  result: Omit<RepoMapResult, 'text' | 'entries'>,
+  scannedFiles: number,
+  matchedFiles: number,
   maxChars: number,
 ): { entries: RepoMapEntry[]; text: string } {
   let kept = entries.slice()
   for (;;) {
-    const text = render(root, kept, result)
+    const text = render(root, kept, scannedFiles, matchedFiles)
     if (text.length <= maxChars || kept.length === 0) {
-      const omitted = result.matchedFiles - kept.length
       return { entries: kept, text }
     }
     kept = kept.slice(0, -1)
@@ -423,14 +451,20 @@ export async function buildRepoMap(
     root: options.root,
     scannedFiles: files.length,
     matchedFiles: matched.length,
-    omittedFiles: matched.length - entries.length,
   }
-  const fitted = fitEntries(options.root, entries, summary, maxChars)
+  entries.sort(compareForDisplay)
+  const fitted = fitEntries(
+    options.root,
+    entries,
+    files.length,
+    matched.length,
+    maxChars,
+  )
 
   return {
     ...summary,
     entries: fitted.entries,
-    omittedFiles: summary.matchedFiles - fitted.entries.length,
+    omittedFiles: matched.length - fitted.entries.length,
     text: fitted.text,
   }
 }

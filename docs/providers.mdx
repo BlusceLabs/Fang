@@ -1,0 +1,34 @@
+# Providers
+
+Fang resolves model metadata from the [models.dev](https://models.dev) catalog.
+Nothing is hardcoded: provider names, model lists, context limits, API base URLs
+and API-key variables all come from the catalog.
+
+## Choosing a provider
+
+```bash
+# Anthropic
+FANG_PROVIDER=anthropic FANG_MODEL=claude-sonnet-4-6 bun start
+
+# Google
+FANG_PROVIDER=google bun start
+
+# Any OpenAI-compatible endpoint
+FANG_PROVIDER=opencode bun start
+```
+
+Or pick one interactively from the login screen: **API → Other providers**.
+
+## Keys
+
+Each provider declares its key variable in the catalog (shown in the picker).
+Keys can be:
+
+- exported in the environment (`ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, …)
+- entered in the picker (stored in secure storage)
+- overridden with `FANG_API_KEY`
+
+<Callout type="warning">
+Keys typed into the picker are stored via the platform secure storage. On
+systems without a keychain they are written to a plaintext file under `.fang/`.
+</Callout>

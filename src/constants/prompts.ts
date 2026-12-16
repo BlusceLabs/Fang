@@ -62,6 +62,7 @@ import { getAntModelOverrideConfig } from '../utils/model/antModels.js'
 import { isUndercover } from '../utils/undercover.js'
 import { isMcpInstructionsDeltaEnabled } from '../utils/mcpInstructionsDelta.js'
 import { getSecretsPromptSection } from '../services/secrets/prompt.js'
+import { getReferencesSection } from '../services/references/index.js'
 
 // Dead code elimination: conditional imports for feature-gated modules
 /* eslint-disable @typescript-eslint/no-require-imports */
@@ -486,6 +487,7 @@ ${CYBER_RISK_INSTRUCTION}`,
       getScratchpadInstructions(),
       getFunctionResultClearingSection(model),
       SUMMARIZE_TOOL_RESULTS_SECTION,
+      getReferencesSection(),
       getProactiveSection(),
     ].filter(s => s !== null)
   }
@@ -529,6 +531,7 @@ ${CYBER_RISK_INSTRUCTION}`,
     ),
     systemPromptSection('scratchpad', () => getScratchpadInstructions()),
     systemPromptSection('frc', () => getFunctionResultClearingSection(model)),
+    systemPromptSection('references', () => getReferencesSection()),
     systemPromptSection(
       'summarize_tool_results',
       () => SUMMARIZE_TOOL_RESULTS_SECTION,

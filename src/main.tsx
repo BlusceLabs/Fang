@@ -1324,7 +1324,7 @@ async function run(): Promise<CommanderCommand> {
   })
 
   program
-    .name('claude')
+    .name('fang')
     .description(
       `Fang - starts an interactive session by default, use -p/--print for non-interactive output`,
     )
@@ -1364,7 +1364,7 @@ async function run(): Promise<CommanderCommand> {
     )
     .option(
       '--bare',
-      'Minimal mode: skip hooks, LSP, plugin sync, attribution, auto-memory, background prefetches, keychain reads, and CLAUDE.md auto-discovery. Sets FANG_SIMPLE=1. Anthropic auth is strictly ANTHROPIC_API_KEY or apiKeyHelper via --settings (OAuth and keychain are never read). 3P providers (Bedrock/Vertex/Foundry) use their own credentials. Skills still resolve via /skill-name. Explicitly provide context via: --system-prompt[-file], --append-system-prompt[-file], --add-dir (CLAUDE.md dirs), --mcp-config, --settings, --agents, --plugin-dir.',
+      'Minimal mode: skip hooks, LSP, plugin sync, attribution, auto-memory, background prefetches, keychain reads, and FANG.md auto-discovery. Sets FANG_SIMPLE=1. Anthropic auth is strictly ANTHROPIC_API_KEY or apiKeyHelper via --settings (OAuth and keychain are never read). 3P providers (Bedrock/Vertex/Foundry) use their own credentials. Skills still resolve via /skill-name. Explicitly provide context via: --system-prompt[-file], --append-system-prompt[-file], --add-dir (FANG.md dirs), --mcp-config, --settings, --agents, --plugin-dir.',
       () => true,
     )
     .addOption(
@@ -6172,12 +6172,12 @@ async function run(): Promise<CommanderCommand> {
       await update()
     })
 
-  // claude up â€” run the project's CLAUDE.md "# claude up" setup instructions.
+  // claude up â€” run the project's FANG.md "# claude up" setup instructions.
   if (process.env.USER_TYPE === 'ant') {
     program
       .command('up')
       .description(
-        '[ANT-ONLY] Initialize or upgrade the local dev environment using the "# claude up" section of the nearest CLAUDE.md',
+        '[ANT-ONLY] Initialize or upgrade the local dev environment using the "# claude up" section of the nearest FANG.md',
       )
       .action(async () => {
         const { up } = await import('src/cli/up.js')

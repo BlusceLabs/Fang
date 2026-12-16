@@ -1,8 +1,8 @@
 name: triage-close-issues
 
+# Needs the full product monorepo (script/github/close-issues.ts), which this repository does not
+# contain yet. Re-enable the schedule once it lands.
 on:
-  schedule:
-    - cron: "0 2 * * *" # Daily at 2:00 AM UTC
   workflow_dispatch:
     inputs:
       dry-run:

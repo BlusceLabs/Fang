@@ -653,6 +653,55 @@ export const SettingsSchema = lazySchema(() =>
           'Skip the WebFetch blocklist check for enterprise environments with restrictive security policies',
         ),
       sandbox: SandboxSettingsSchema().optional(),
+      formatter: z
+        .union([
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.object({
+              disabled: z.boolean().optional(),
+              command: z.array(z.string()).optional(),
+              extensions: z.array(z.string()).optional(),
+              environment: z.record(z.string(), z.string()).optional(),
+            }),
+          ),
+        ])
+        .optional()
+        .describe(
+          'Format files after Edit/Write. true enables the built-in formatters; false disables formatting; an object enables the built-ins and overrides or adds entries by name (command, extensions, environment, disabled).',
+        ),
+      references: z
+        .record(
+          z.string(),
+          z.union([
+            z.string(),
+            z
+              .object({
+                path: z.string().optional(),
+                description: z.string().optional(),
+                hidden: z.boolean().optional(),
+              })
+              .strict(),
+          ]),
+        )
+        .optional()
+        .describe(
+          'Named directories outside the project, advertised to the model in the system prompt. Example: { "docs": "../product-docs" } or { "docs": { "path": "../product-docs", "description": "Use for product behavior" } }. Paths may be absolute, relative to the working directory, or start with ~. References grant no extra tool permissions.',
+        ),
+      policies: z
+        .array(
+          z
+            .object({
+              action: z.string(),
+              resource: z.string(),
+              effect: z.string(),
+            })
+            .strict(),
+        )
+        .optional()
+        .describe(
+          'Binary deny layer above permissions. Statements are { action, resource, effect } with wildcard resources (* and ?); the last match wins and no match means allowed. Supported actions: tool.use (resources tool:<name> or tool:<name>:<argument>) and mcp.use (server name).',
+        ),
       feedbackSurveyRate: z
         .number()
         .min(0)

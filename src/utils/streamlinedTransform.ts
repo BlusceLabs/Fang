@@ -18,6 +18,7 @@ import { GREP_TOOL_NAME } from 'src/tools/GrepTool/prompt.js'
 import { LIST_MCP_RESOURCES_TOOL_NAME } from 'src/tools/ListMcpResourcesTool/prompt.js'
 import { LSP_TOOL_NAME } from 'src/tools/LSPTool/prompt.js'
 import { NOTEBOOK_EDIT_TOOL_NAME } from 'src/tools/NotebookEditTool/constants.js'
+import { REPO_MAP_TOOL_NAME } from 'src/tools/RepoMapTool/constants.js'
 import { TASK_STOP_TOOL_NAME } from 'src/tools/TaskStopTool/prompt.js'
 import { WEB_SEARCH_TOOL_NAME } from 'src/tools/WebSearchTool/prompt.js'
 import { extractTextContent } from 'src/utils/messages.js'
@@ -38,6 +39,7 @@ type ToolCounts = {
 const SEARCH_TOOLS = [
   GREP_TOOL_NAME,
   GLOB_TOOL_NAME,
+  REPO_MAP_TOOL_NAME,
   WEB_SEARCH_TOOL_NAME,
   LSP_TOOL_NAME,
 ]

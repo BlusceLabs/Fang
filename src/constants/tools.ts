@@ -18,6 +18,7 @@ import { FILE_WRITE_TOOL_NAME } from '../tools/FileWriteTool/prompt.js'
 import { PATCH_TOOL_NAME } from '../tools/PatchTool/constants.js'
 import { REQUEST_SECRET_TOOL_NAME } from '../tools/RequestSecretTool/constants.js'
 import { SESSION_SEARCH_TOOL_NAME } from '../tools/SessionSearchTool/constants.js'
+import { REPO_MAP_TOOL_NAME } from '../tools/RepoMapTool/constants.js'
 import { NOTEBOOK_EDIT_TOOL_NAME } from '../tools/NotebookEditTool/constants.js'
 import { SKILL_TOOL_NAME } from '../tools/SkillTool/constants.js'
 import { SEND_MESSAGE_TOOL_NAME } from '../tools/SendMessageTool/constants.js'
@@ -63,6 +64,7 @@ export const ASYNC_AGENT_ALLOWED_TOOLS = new Set([
   GREP_TOOL_NAME,
   WEB_FETCH_TOOL_NAME,
   GLOB_TOOL_NAME,
+  REPO_MAP_TOOL_NAME,
   ...SHELL_TOOL_NAMES,
   FILE_EDIT_TOOL_NAME,
   FILE_WRITE_TOOL_NAME,

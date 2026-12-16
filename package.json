@@ -1,6 +1,6 @@
 {
   "name": "fang",
-  "version": "0.0.42",
+  "version": "0.0.44",
   "private": true,
   "packageManager": "bun@1.4.5",
   "description": "Fang - terminal-based AI coding agent. Entry: src/main.tsx",
@@ -10,6 +10,13 @@
     "start": "bun run src/entrypoints/cli.tsx",
     "dev": "bun run src/entrypoints/cli.tsx",
     "typecheck": "tsc --noEmit",
+    "check": "bun scripts/check-memory.ts && bun scripts/check-patch.ts && bun scripts/check-robustness.ts && bun scripts/check-secret-command.ts && bun scripts/check-secrets.ts && bun scripts/check-session-search.ts && bun scripts/check-self-update.ts && bun scripts/check-repo-map.ts && bun scripts/check-formatter.ts && bun scripts/check-references.ts && bun scripts/check-policies.ts",
+    "check:formatter": "bun scripts/check-formatter.ts",
+    "check:references": "bun scripts/check-references.ts",
+    "check:policies": "bun scripts/check-policies.ts",
+    "build:rust": "bash scripts/build-rust.sh",
+    "build:docs": "bun scripts/build-docs.mjs",
+    "check:repo-map": "bun scripts/check-repo-map.ts",
     "generate:sdk-types": "bun scripts/generate-sdk-types.ts",
     "scan:missing-imports": "bun scripts/scan-missing-imports.ts"
   },

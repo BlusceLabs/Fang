@@ -5,6 +5,10 @@ import {
   getToolNameForPermissionCheck,
   mcpInfoFromString,
 } from '../../services/mcp/mcpStringUtils.js'
+import {
+  findToolPolicyDenial,
+  getPolicies,
+} from '../../services/policies/index.js'
 import type { Tool, ToolPermissionContext, ToolUseContext } from '../../Tool.js'
 import { AGENT_TOOL_NAME } from '../../tools/AgentTool/constants.js'
 import { shouldUseSandbox } from '../../tools/BashTool/shouldUseSandbox.js'
@@ -1162,6 +1166,20 @@ async function hasPermissionsToUseToolInner(
 ): Promise<PermissionDecision> {
   if (context.abortController.signal.aborted) {
     throw new AbortError()
+  }
+
+  // 0. Policies are a binary deny layer above every permission mode, rule and
+  // approval: they never prompt and only ever tighten access.
+  const policyDenial = findToolPolicyDenial(getPolicies(), tool.name, input)
+  if (policyDenial) {
+    return {
+      behavior: 'deny',
+      decisionReason: {
+        type: 'other',
+        reason: `Blocked by configuration policy (${policyDenial})`,
+      },
+      message: `Blocked by configuration policy: ${policyDenial}`,
+    }
   }
 
   let appState = context.getAppState()

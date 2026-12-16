@@ -362,6 +362,9 @@ export async function setup(
     void import('./utils/sessionFileAccessHooks.js').then(m =>
       m.registerSessionFileAccessHooks(),
     ) // Register session file access analytics hooks
+    void import('./utils/formatterHooks.js').then(m =>
+      m.registerFormatterHooks(),
+    ) // Register format-on-edit hooks (no-op unless `formatter` is set)
     if (feature('TEAMMEM')) {
       void import('./services/teamMemorySync/watcher.js').then(m =>
         m.startTeamMemoryWatcher(),
