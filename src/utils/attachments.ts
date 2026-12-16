@@ -2007,7 +2007,7 @@ async function processMcpResourceAttachments(
         const [serverName, ...uriParts] = mention.split(':')
         const uri = uriParts.join(':') // Rejoin in case URI contains colons
 
-        if (!serverName || !uri) {
+        if (!serverName || !uri || uri.startsWith('ui://')) {
           logEvent('tengu_at_mention_mcp_resource_error', {})
           return null
         }

@@ -214,6 +214,8 @@ export function buildMemoryLines(
         '- Organize memory semantically by topic, not chronologically',
         '- Update or remove memories that turn out to be wrong or outdated',
         '- Do not write duplicate memories. First check if there is an existing memory you can update before writing a new one.',
+        '- Tag memories in frontmatter (`tags: [api, testing]`) or inline (`#api`) so related notes cluster.',
+        '- Link related memories Obsidian-style with `[[other_memory]]` in the body — recall follows links one hop, so a note and its references surface together.',
       ]
     : [
         '## How to save memories',
@@ -231,6 +233,8 @@ export function buildMemoryLines(
         '- Organize memory semantically by topic, not chronologically',
         '- Update or remove memories that turn out to be wrong or outdated',
         '- Do not write duplicate memories. First check if there is an existing memory you can update before writing a new one.',
+        '- Tag memories in frontmatter (`tags: [api, testing]`) or inline (`#api`) so related notes cluster.',
+        '- Link related memories Obsidian-style with `[[other_memory]]` in the body — recall follows links one hop, so a note and its references surface together.',
       ]
 
   const lines: string[] = [

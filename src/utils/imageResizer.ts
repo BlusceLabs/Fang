@@ -18,8 +18,13 @@ import { logForDebugging } from './debug.js'
 import { errorMessage } from './errors.js'
 import { formatFileSize } from './format.js'
 import { logError } from './log.js'
+import {
+  detectMediaFromBuffer,
+  isSupportedImageMediaType,
+  type SupportedImageMediaType,
+} from './mime.js'
 
-type ImageMediaType = 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp'
+export type ImageMediaType = SupportedImageMediaType
 
 // Error type constants for analytics (numeric to comply with logEvent restrictions)
 const ERROR_TYPE_MODULE_LOAD = 1
@@ -762,53 +767,24 @@ async function createUltraCompressedJPEG(
 }
 
 /**
+ * Sniff an image format from magic bytes.
+ * @returns The supported media type, or undefined when the bytes are not a
+ * recognized PNG, JPEG, GIF, or WebP image
+ */
+export function sniffImageFormatFromBuffer(
+  buffer: Uint8Array,
+): ImageMediaType | undefined {
+  const detected = detectMediaFromBuffer(buffer)
+  return isSupportedImageMediaType(detected) ? detected : undefined
+}
+
+/**
  * Detect image format from a buffer using magic bytes
  * @param buffer Buffer containing image data
  * @returns Media type string (e.g., 'image/png', 'image/jpeg') or 'image/png' as default
  */
 export function detectImageFormatFromBuffer(buffer: Buffer): ImageMediaType {
-  if (buffer.length < 4) return 'image/png' // default
-
-  // Check PNG signature
-  if (
-    buffer[0] === 0x89 &&
-    buffer[1] === 0x50 &&
-    buffer[2] === 0x4e &&
-    buffer[3] === 0x47
-  ) {
-    return 'image/png'
-  }
-
-  // Check JPEG signature (FFD8FF)
-  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
-    return 'image/jpeg'
-  }
-
-  // Check GIF signature (GIF87a or GIF89a)
-  if (buffer[0] === 0x47 && buffer[1] === 0x49 && buffer[2] === 0x46) {
-    return 'image/gif'
-  }
-
-  // Check WebP signature (RIFF....WEBP)
-  if (
-    buffer[0] === 0x52 &&
-    buffer[1] === 0x49 &&
-    buffer[2] === 0x46 &&
-    buffer[3] === 0x46
-  ) {
-    if (
-      buffer.length >= 12 &&
-      buffer[8] === 0x57 &&
-      buffer[9] === 0x45 &&
-      buffer[10] === 0x42 &&
-      buffer[11] === 0x50
-    ) {
-      return 'image/webp'
-    }
-  }
-
-  // Default to PNG if unknown
-  return 'image/png'
+  return sniffImageFormatFromBuffer(buffer) ?? 'image/png'
 }
 
 /**

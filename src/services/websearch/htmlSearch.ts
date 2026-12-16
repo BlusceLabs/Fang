@@ -326,24 +326,32 @@ export const searxngProvider: WebSearchProvider = {
     // Self-hosted instances usually expose JSON; fall back to HTML.
     try {
       const response = await fetchJson<{
-        results?: Array<{ url?: string; title?: string; content?: string }>
+        results?: Array<{
+          url?: string
+          title?: string
+          content?: string
+          publishedDate?: string | null
+        }>
       }>(
         `${base}/search?q=${encodeURIComponent(query)}&format=json`,
         { headers: HTML_HEADERS },
         { signal, label: 'SearXNG' },
       )
       if (Array.isArray(response.results)) {
-        return response.results.flatMap(item =>
-          item.url
-            ? [
-                {
-                  url: item.url,
-                  ...(item.title ? { title: item.title } : {}),
-                  ...(item.content ? { content: item.content } : {}),
-                },
-              ]
-            : [],
-        )
+        return response.results.flatMap(item => {
+          if (!item.url) return []
+          const published = item.publishedDate
+            ? Date.parse(item.publishedDate)
+            : NaN
+          return [
+            {
+              url: item.url,
+              ...(item.title ? { title: item.title } : {}),
+              ...(item.content ? { content: item.content } : {}),
+              ...(Number.isFinite(published) ? { published } : {}),
+            },
+          ]
+        })
       }
     } catch {
       // JSON disabled or blocked - parse the HTML page below.

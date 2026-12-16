@@ -69,6 +69,7 @@ import {
 } from '../../utils/errors.js'
 import { executePermissionDeniedHooks } from '../../utils/hooks.js'
 import { logError } from '../../utils/log.js'
+import { redactSecretsText, redactSecretsValue } from '../secrets/index.js'
 import {
   CANCEL_MESSAGE,
   createProgressMessage,
@@ -468,7 +469,9 @@ export async function* runToolUse(
     }
   } catch (error) {
     logError(error)
-    const errorMessage = error instanceof Error ? error.message : String(error)
+    const errorMessage = redactSecretsText(
+      error instanceof Error ? error.message : String(error),
+    )
     const toolInfo = tool ? ` (${tool.name})` : ''
     const detailedError = `Error calling tool${toolInfo}: ${errorMessage}`
 
@@ -1204,7 +1207,7 @@ async function checkPermissionsAndCallTool(
     callInput = processedInput
   }
   try {
-    const result = await tool.call(
+    let result = await tool.call(
       callInput,
       {
         ...toolUseContext,
@@ -1220,6 +1223,17 @@ async function checkPermissionsAndCallTool(
         })
       },
     )
+    // Best-effort scrub of stored environment secrets from everything the
+    // tool returns, before it is mapped, persisted, or logged.
+    const scrubbedData = redactSecretsValue(result.data)
+    if (scrubbedData !== result.data) {
+      result = { ...result, data: scrubbedData }
+    }
+    // Attachments (skill text, file metadata) also reach the model directly.
+    const scrubbedMessages = redactSecretsValue(result.newMessages)
+    if (result.newMessages !== undefined && scrubbedMessages !== result.newMessages) {
+      result = { ...result, newMessages: scrubbedMessages }
+    }
     const durationMs = Date.now() - startTime
     addToToolDuration(durationMs)
 
@@ -1688,7 +1702,7 @@ async function checkPermissionsAndCallTool(
         ...(mcpServerScope && { mcp_server_scope: mcpServerScope }),
       })
     }
-    const content = formatError(error)
+    const content = redactSecretsText(formatError(error))
 
     // Determine if this was a user interrupt
     const isInterrupt = error instanceof AbortError

@@ -1,4 +1,5 @@
 import { feature } from 'bun:bundle'
+import { basename } from 'path'
 import { logForDebugging } from '../utils/debug.js'
 import { errorMessage } from '../utils/errors.js'
 import { getDefaultSonnetModel } from '../utils/model/model.js'
@@ -7,6 +8,7 @@ import { jsonParse } from '../utils/slowOperations.js'
 import {
   formatMemoryManifest,
   type MemoryHeader,
+  normalizeLinkTarget,
   scanMemoryFiles,
 } from './memoryScan.js'
 
@@ -61,6 +63,10 @@ export async function findRelevantMemories(
     .map(filename => byFilename.get(filename))
     .filter((m): m is MemoryHeader => m !== undefined)
 
+  // Obsidian-style graph expansion: a note and the notes it links to are
+  // usually useful together.
+  const expanded = expandLinkedMemories(selected, memories, alreadySurfaced)
+
   // Fires even on empty selection: selection-rate needs the denominator,
   // and -1 ages distinguish "ran, picked nothing" from "never ran".
   if (feature('MEMORY_SHAPE_TELEMETRY')) {
@@ -68,10 +74,52 @@ export async function findRelevantMemories(
     const { logMemoryRecallShape } =
       require('./memoryShapeTelemetry.js') as typeof import('./memoryShapeTelemetry.js')
     /* eslint-enable @typescript-eslint/no-require-imports */
-    logMemoryRecallShape(memories, selected)
+    logMemoryRecallShape(memories, expanded)
   }
 
-  return selected.map(m => ({ path: m.filePath, mtimeMs: m.mtimeMs }))
+  return expanded.map(m => ({ path: m.filePath, mtimeMs: m.mtimeMs }))
+}
+
+/** How many linked memories one recall may pull in beyond the LLM's picks. */
+const MAX_LINK_EXPANSION = 3
+
+/**
+ * Follow `[[wikilinks]]` one hop from the selected notes, bounded by
+ * MAX_LINK_EXPANSION and skipping files already surfaced in earlier turns.
+ */
+export function expandLinkedMemories(
+  selected: MemoryHeader[],
+  memories: MemoryHeader[],
+  alreadySurfaced: ReadonlySet<string>,
+): MemoryHeader[] {
+  if (selected.length === 0) return selected
+
+  const byTarget = new Map<string, MemoryHeader>()
+  for (const memory of memories) {
+    byTarget.set(normalizeLinkTarget(memory.filename), memory)
+    byTarget.set(normalizeLinkTarget(basename(memory.filename)), memory)
+  }
+
+  const chosen = new Set(selected.map(m => m.filePath))
+  const expanded = [...selected]
+  let budget = MAX_LINK_EXPANSION
+  for (const seed of selected) {
+    for (const link of seed.links) {
+      if (budget === 0) return expanded
+      const target = byTarget.get(link)
+      if (
+        !target ||
+        chosen.has(target.filePath) ||
+        alreadySurfaced.has(target.filePath)
+      ) {
+        continue
+      }
+      chosen.add(target.filePath)
+      expanded.push(target)
+      budget--
+    }
+  }
+  return expanded
 }
 
 async function selectRelevantMemories(

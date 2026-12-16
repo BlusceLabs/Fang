@@ -1216,8 +1216,24 @@ export function checkWritePermissionForTool<Input extends AnyObject>(
       message: `Fang requested permissions to use ${tool.name}, but you haven't granted it yet.`,
     }
   }
-  const path = tool.getPath(input)
+  return checkWritePermissionForPath(
+    tool.getPath(input),
+    input,
+    toolPermissionContext,
+    precomputedPathsToCheck,
+  )
+}
 
+/**
+ * Same edit-permission evaluation as checkWritePermissionForTool, for tools
+ * (such as Patch) that write to several paths in one call.
+ */
+export function checkWritePermissionForPath<Input extends AnyObject>(
+  path: string,
+  input: z.infer<Input>,
+  toolPermissionContext: ToolPermissionContext,
+  precomputedPathsToCheck?: readonly string[],
+): PermissionDecision {
   // 1. Check for deny rules - check both the original path and resolved symlink path
   const pathsToCheck =
     precomputedPathsToCheck ?? getPathsForPermissionCheck(path)

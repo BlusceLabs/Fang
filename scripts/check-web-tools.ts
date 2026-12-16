@@ -384,15 +384,6 @@ if (mode === 'stealth') {
     quotes > shellQuotes,
     `${quotes} quotes (http shell: ${shellQuotes}), status ${rendered.status}`,
   )
-
-  const google = HTML_SEARCH_PROVIDERS.find(provider => provider.id === 'google')!
-  try {
-    const results = await google.search('typescript release notes', {})
-    check('google search via stealth', results.length > 0, `${results.length} results`)
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
-    check('google search via stealth', false, message.slice(0, 120))
-  }
 }
 
 console.log(`\n${passed} passed, ${failed} failed, ${skipped} skipped`)

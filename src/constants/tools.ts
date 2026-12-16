@@ -15,6 +15,9 @@ import { GLOB_TOOL_NAME } from '../tools/GlobTool/prompt.js'
 import { SHELL_TOOL_NAMES } from '../utils/shell/shellToolUtils.js'
 import { FILE_EDIT_TOOL_NAME } from '../tools/FileEditTool/constants.js'
 import { FILE_WRITE_TOOL_NAME } from '../tools/FileWriteTool/prompt.js'
+import { PATCH_TOOL_NAME } from '../tools/PatchTool/constants.js'
+import { REQUEST_SECRET_TOOL_NAME } from '../tools/RequestSecretTool/constants.js'
+import { SESSION_SEARCH_TOOL_NAME } from '../tools/SessionSearchTool/constants.js'
 import { NOTEBOOK_EDIT_TOOL_NAME } from '../tools/NotebookEditTool/constants.js'
 import { SKILL_TOOL_NAME } from '../tools/SkillTool/constants.js'
 import { SEND_MESSAGE_TOOL_NAME } from '../tools/SendMessageTool/constants.js'
@@ -40,6 +43,7 @@ export const ALL_AGENT_DISALLOWED_TOOLS = new Set([
   // Allow Agent tool for agents when user is ant (enables nested agents)
   ...(process.env.USER_TYPE === 'ant' ? [] : [AGENT_TOOL_NAME]),
   ASK_USER_QUESTION_TOOL_NAME,
+  REQUEST_SECRET_TOOL_NAME,
   TASK_STOP_TOOL_NAME,
   // Prevent recursive workflow execution inside subagents.
   ...(feature('WORKFLOW_SCRIPTS') ? [WORKFLOW_TOOL_NAME] : []),
@@ -62,6 +66,8 @@ export const ASYNC_AGENT_ALLOWED_TOOLS = new Set([
   ...SHELL_TOOL_NAMES,
   FILE_EDIT_TOOL_NAME,
   FILE_WRITE_TOOL_NAME,
+  PATCH_TOOL_NAME,
+  SESSION_SEARCH_TOOL_NAME,
   NOTEBOOK_EDIT_TOOL_NAME,
   SKILL_TOOL_NAME,
   SYNTHETIC_OUTPUT_TOOL_NAME,

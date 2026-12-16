@@ -23,7 +23,7 @@ import {
   logEvent,
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
 } from 'src/services/analytics/index.js'
-import { ImageSizeError } from './utils/imageValidation.js'
+import { ImageFormatError, ImageSizeError } from './utils/imageValidation.js'
 import { ImageResizeError } from './utils/imageResizer.js'
 import { findToolByName, type ToolUseContext } from './Tool.js'
 import { asSystemPrompt, type SystemPrompt } from './utils/systemPromptType.js'
@@ -966,10 +966,11 @@ async function* queryLoop(
         queryDepth: queryTracking.depth,
       })
 
-      // Handle image size/resize errors with user-friendly messages
+      // Handle image size/resize/format errors with user-friendly messages
       if (
         error instanceof ImageSizeError ||
-        error instanceof ImageResizeError
+        error instanceof ImageResizeError ||
+        error instanceof ImageFormatError
       ) {
         yield createAssistantAPIErrorMessage({
           content: error.message,

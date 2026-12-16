@@ -1,4 +1,5 @@
 import { isEnvTruthy } from './envUtils.js'
+import { getSecretEnv } from '../services/secrets/index.js'
 
 /**
  * Env vars to strip from subprocess environments when running inside GitHub
@@ -82,13 +83,17 @@ export function subprocessEnv(): NodeJS.ProcessEnv {
   // proxy is disabled or not registered (non-CCR), so this is a no-op outside
   // CCR containers.
   const proxyEnv = _getUpstreamProxyEnv?.() ?? {}
+  // Stored environment secrets are injected here so every child process
+  // (shell tools, MCP stdio servers, LSP servers, hooks) can use them without
+  // the value ever reaching the model.
+  const secretEnv = getSecretEnv()
 
   if (!isEnvTruthy(process.env.FANG_SUBPROCESS_ENV_SCRUB)) {
-    return Object.keys(proxyEnv).length > 0
-      ? { ...process.env, ...proxyEnv }
+    return Object.keys(proxyEnv).length > 0 || Object.keys(secretEnv).length > 0
+      ? { ...process.env, ...proxyEnv, ...secretEnv }
       : process.env
   }
-  const env = { ...process.env, ...proxyEnv }
+  const env = { ...process.env, ...proxyEnv, ...secretEnv }
   for (const k of GHA_SUBPROCESS_SCRUB) {
     delete env[k]
     // GitHub Actions auto-creates INPUT_<NAME> for `with:` inputs, duplicating

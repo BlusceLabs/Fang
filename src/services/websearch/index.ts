@@ -50,6 +50,24 @@ const COOLDOWN_QUOTA_MS = 15 * 60_000
 /** Bound failover latency when many providers are configured. */
 const MAX_FAILOVER_ATTEMPTS = 3
 
+/**
+ * Default preference for keyless engines: open-source engines first. Used
+ * only to order the automatic selection - an explicitly chosen provider still
+ * wins (see orderForSelection).
+ */
+const KEYLESS_PREFERENCE = [
+  'searxng',
+  'ddgs',
+  'marginalia',
+  'mojeek',
+  'duckduckgo',
+  'bing',
+  'brave',
+] as const
+const KEYLESS_RANK = new Map<string, number>(
+  KEYLESS_PREFERENCE.map((id, index) => [id, index]),
+)
+
 /** Words that carry no signal when checking whether a result matches a query. */
 const STOPWORDS = new Set([
   'a', 'about', 'an', 'and', 'are', 'as', 'at', 'be', 'by', 'can', 'could',
@@ -161,13 +179,29 @@ function orderForSelection(
 export function availableWebSearchProviders(
   env: NodeJS.ProcessEnv = process.env,
 ): WebSearchProvider[] {
-  return WEB_SEARCH_PROVIDERS.filter(
+  const available = WEB_SEARCH_PROVIDERS.filter(
     provider =>
       (provider.env ? Boolean(env[provider.env]?.trim()) : false) ||
       provider.keylessByDefault === true ||
       (provider.keyless === true &&
         isEnvTruthy(env.FANG_WEBSEARCH_ALLOW_KEYLESS)),
   )
+
+  // Open-source wins by default: the self-hosted SearXNG aggregate first,
+  // then any API provider the user explicitly configured with a key, then the
+  // keyless engines ordered open-source first.
+  const searxng = available.filter(provider => provider.id === 'searxng')
+  const api = available.filter(
+    provider => provider.env !== undefined && provider.id !== 'searxng',
+  )
+  const keyless = available
+    .filter(provider => provider.env === undefined)
+    .sort(
+      (a, b) =>
+        (KEYLESS_RANK.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
+        (KEYLESS_RANK.get(b.id) ?? Number.MAX_SAFE_INTEGER),
+    )
+  return [...searxng, ...api, ...keyless]
 }
 
 /** The provider a non-random query will use, if any. */

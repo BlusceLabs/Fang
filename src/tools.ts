@@ -59,6 +59,11 @@ import { ExitPlanModeV2Tool } from './tools/ExitPlanModeTool/ExitPlanModeV2Tool.
 import { TestingPermissionTool } from './tools/testing/TestingPermissionTool.js'
 import { GrepTool } from './tools/GrepTool/GrepTool.js'
 import { TungstenTool } from './tools/TungstenTool/TungstenTool.js'
+import { PatchTool } from './tools/PatchTool/PatchTool.js'
+import { SelfUpdateTool } from './tools/SelfUpdateTool/SelfUpdateTool.js'
+import { SessionSearchTool } from './tools/SessionSearchTool/SessionSearchTool.js'
+import { RequestSecretTool } from './tools/RequestSecretTool/RequestSecretTool.js'
+import { VerifyClaimsTool } from './tools/VerifyClaimsTool/VerifyClaimsTool.js'
 // Lazy require to break circular dependency: tools.ts -> TeamCreateTool/TeamDeleteTool -> ... -> tools.ts
 /* eslint-disable @typescript-eslint/no-require-imports */
 const getTeamCreateTool = () =>
@@ -204,10 +209,15 @@ export function getAllBaseTools(): Tools {
     FileReadTool,
     FileEditTool,
     FileWriteTool,
+    PatchTool,
     NotebookEditTool,
+    SelfUpdateTool,
+    SessionSearchTool,
+    RequestSecretTool,
     WebFetchTool,
     TodoWriteTool,
     WebSearchTool,
+    VerifyClaimsTool,
     FangSearchTool,
     TaskStopTool,
     AskUserQuestionTool,

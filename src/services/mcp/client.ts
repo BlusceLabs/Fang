@@ -2013,11 +2013,14 @@ export const fetchResourcesForClient = memoizeWithLRU(
 
       if (!result.resources) return []
 
-      // Add server name to each resource
-      return result.resources.map(resource => ({
-        ...resource,
-        server: client.name,
-      }))
+      // Add server name to each resource. MCP App views (`ui://`) are UI for
+      // the client to render, not content for the model.
+      return result.resources
+        .filter(resource => !resource.uri.startsWith('ui://'))
+        .map(resource => ({
+          ...resource,
+          server: client.name,
+        }))
     } catch (error) {
       logMCPError(
         client.name,

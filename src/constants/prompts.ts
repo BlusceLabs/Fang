@@ -61,6 +61,7 @@ import { loadMemoryPrompt } from '../memdir/memdir.js'
 import { getAntModelOverrideConfig } from '../utils/model/antModels.js'
 import { isUndercover } from '../utils/undercover.js'
 import { isMcpInstructionsDeltaEnabled } from '../utils/mcpInstructionsDelta.js'
+import { getSecretsPromptSection } from '../services/secrets/prompt.js'
 
 // Dead code elimination: conditional imports for feature-gated modules
 /* eslint-disable @typescript-eslint/no-require-imports */
@@ -494,6 +495,13 @@ ${CYBER_RISK_INSTRUCTION}`,
       getSessionSpecificGuidanceSection(enabledTools, skillToolCommands),
     ),
     systemPromptSection('memory', () => loadMemoryPrompt()),
+    // Secrets can be added or removed mid-session, so this section must not
+    // stay cached behind a stale list.
+    DANGEROUS_uncachedSystemPromptSection(
+      'env_secrets',
+      () => getSecretsPromptSection(),
+      'Secret store is written by the RequestSecret tool mid-session',
+    ),
     systemPromptSection('ant_model_override', () =>
       getAntModelOverrideSection(),
     ),

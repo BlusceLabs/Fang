@@ -96,7 +96,9 @@ export const ListMcpResourcesTool = buildTool({
     )
 
     return {
-      data: results.flat(),
+      data: results
+        .flat()
+        .filter(resource => !resource.uri.startsWith('ui://')),
     }
   },
   renderToolUseMessage,

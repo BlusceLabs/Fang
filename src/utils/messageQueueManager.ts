@@ -17,6 +17,7 @@ import type { PastedContent } from './config.js'
 import { extractTextContent } from './messages.js'
 import { objectGroupBy } from './objectGroupBy.js'
 import { recordQueueOperation } from './sessionStorage.js'
+import { redactSecretsText } from '../services/secrets/index.js'
 import { createSignal } from './signal.js'
 
 export type SetAppState = (f: (prev: AppState) => AppState) => void
@@ -140,11 +141,17 @@ export function enqueue(command: QueuedCommand): void {
  * is never starved by system messages.
  */
 export function enqueuePendingNotification(command: QueuedCommand): void {
-  commandQueue.push({ ...command, priority: command.priority ?? 'later' })
+  // Task notifications can quote command output or an agent's final message,
+  // so stored environment secrets are scrubbed before the text is queued.
+  const queued: QueuedCommand =
+    typeof command.value === 'string'
+      ? { ...command, value: redactSecretsText(command.value) }
+      : command
+  commandQueue.push({ ...queued, priority: command.priority ?? 'later' })
   notifySubscribers()
   logOperation(
     'enqueue',
-    typeof command.value === 'string' ? command.value : undefined,
+    typeof queued.value === 'string' ? queued.value : undefined,
   )
 }
 

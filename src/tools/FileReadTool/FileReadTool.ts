@@ -43,11 +43,13 @@ import { getFsImplementation } from '../../utils/fsOperations.js'
 import {
   compressImageBufferWithTokenLimit,
   createImageMetadataText,
-  detectImageFormatFromBuffer,
   type ImageDimensions,
   ImageResizeError,
   maybeResizeAndDownsampleImageBuffer,
+  sniffImageFormatFromBuffer,
 } from '../../utils/imageResizer.js'
+import { ImageFormatError } from '../../utils/imageValidation.js'
+import { detectMedia } from '../../utils/mime.js'
 import { lazySchema } from '../../utils/lazySchema.js'
 import { logError } from '../../utils/log.js'
 import { isAutoMemFile } from '../../utils/memoryFileDetection.js'
@@ -1110,7 +1112,13 @@ export async function readImageWithTokenBudget(
     throw new Error(`Image file is empty: ${filePath}`)
   }
 
-  const detectedMediaType = detectImageFormatFromBuffer(imageBuffer)
+  const detectedMediaType = sniffImageFormatFromBuffer(imageBuffer)
+  if (!detectedMediaType) {
+    const actual = detectMedia(imageBuffer)
+    throw new ImageFormatError(
+      `File is not a valid PNG, JPEG, GIF, or WebP image (detected ${actual}): ${filePath}`,
+    )
+  }
   const detectedFormat = detectedMediaType.split('/')[1] || 'png'
 
   // Try standard resize
