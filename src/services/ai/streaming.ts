@@ -12,6 +12,7 @@ import { randomUUID } from 'crypto'
 
 import { toModelMessages, type InternalMessage } from './convert.js'
 import { getLanguageModel } from './provider.js'
+import { recordRequestUsage } from '../../utils/requestMetrics.js'
 
 // ── Tool input ───────────────────────────────────────────────────────────
 
@@ -181,6 +182,9 @@ export async function* streamAssistant(
         break
       case 'finish': {
         const total = part.totalUsage
+        // The provider's exact prompt size replaces the estimate the
+        // spinner showed while streaming.
+        recordRequestUsage(total?.inputTokens)
         usage.input_tokens = total?.inputTokens ?? 0
         usage.output_tokens = total?.outputTokens ?? 0
         // Cached-input reporting varies by AI SDK version; read it loosely.

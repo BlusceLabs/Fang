@@ -1,0 +1,17 @@
+# hadolint configuration for the Fang Dockerfile.
+# See https://github.com/hadolint/hadolint#configure for the rule list.
+#
+# Surface NEW Dockerfile lint regressions without rewriting the image to
+# silence rules that are intentional tradeoffs. Every ignore gets a reason;
+# add one only when a rule actually fires.
+
+failure-threshold: warning
+
+# No ignores today: the dev image installs no distro packages, has no
+# subshell directory switches, no consecutive RUN layers, and ends on a
+# non-root USER.
+ignored: []
+
+# The base image is oven/bun from Docker Hub, pinned by tag and digest.
+trustedRegistries:
+  - docker.io

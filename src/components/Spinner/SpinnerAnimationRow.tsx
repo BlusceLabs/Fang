@@ -6,6 +6,7 @@ import { Box, Text, useAnimationFrame } from '../../ink.js'
 import type { InProcessTeammateTaskState } from '../../tasks/InProcessTeammateTask/types.js'
 import { formatDuration, formatNumber } from '../../utils/format.js'
 import { toInkColor } from '../../utils/ink.js'
+import { getRequestInputTokens, hasExactInputTokens } from '../../utils/requestMetrics.js'
 import type { Theme } from '../../utils/theme.js'
 import { Byline } from '../design-system/Byline.js'
 import { GlimmerMessage } from './GlimmerMessage.js'
@@ -195,6 +196,15 @@ export function SpinnerAnimationRow({
     : `${figures.arrowDown} ${tokenCount} tokens`
   const tokensWidth = stringWidth(tokensText)
 
+  const inputTokens = getRequestInputTokens()
+  // Until the provider reports usage, the count is an estimate like the
+  // output counter; mark it so the two are not confused.
+  const inputTokensText =
+    inputTokens > 0
+      ? `${figures.arrowUp} ${hasExactInputTokens() ? '' : '~'}${formatNumber(inputTokens)}`
+      : ''
+  const inputTokensWidth = stringWidth(inputTokensText)
+
   // === Thinking text (may shrink to fit) ===
   let thinkingText =
     thinkingStatus === 'thinking'
@@ -237,10 +247,17 @@ export function SpinnerAnimationRow({
     wantsTimerAndTokens && availableSpace > usedAfterThinking + timerWidth
   const usedAfterTimer = usedAfterThinking + (showTimer ? timerWidth + sep : 0)
 
+  const showInputTokens =
+    wantsTimerAndTokens &&
+    inputTokens > 0 &&
+    availableSpace > usedAfterTimer + inputTokensWidth + sep
+  const usedAfterInput =
+    usedAfterTimer + (showInputTokens ? inputTokensWidth + sep : 0)
+
   const showTokens =
     wantsTimerAndTokens &&
     totalTokens > 0 &&
-    availableSpace > usedAfterTimer + tokensWidth
+    availableSpace > usedAfterInput + tokensWidth
 
 
   const thinkingOnly =
@@ -282,6 +299,13 @@ export function SpinnerAnimationRow({
       ? [
           <Text dimColor key="elapsedTime">
             {timerText}
+          </Text>,
+        ]
+      : []),
+    ...(showInputTokens
+      ? [
+          <Text dimColor key="inputTokens">
+            {inputTokensText}
           </Text>,
         ]
       : []),

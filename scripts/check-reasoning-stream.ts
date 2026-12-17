@@ -10,6 +10,12 @@
  * Run: bun scripts/check-reasoning-stream.ts
  */
 import { handleMessageFromStream, type StreamingThinking } from '../src/utils/messages.js'
+import {
+  beginRequest,
+  getRequestInputTokens,
+  hasExactInputTokens,
+  recordRequestUsage,
+} from '../src/utils/requestMetrics.js'
 import type { SpinnerMode } from '../src/components/Spinner/types.js'
 
 let failures = 0
@@ -86,6 +92,22 @@ check(
   thinking?.thinking === 'step one, step two' && thinking?.isStreaming === false,
 )
 check('a completed assistant message clears the live text', text === null)
+
+beginRequest(1234)
+check(
+  'a request start records an estimate',
+  getRequestInputTokens() === 1234 && !hasExactInputTokens(),
+)
+recordRequestUsage(undefined)
+check(
+  'missing usage keeps the estimate',
+  getRequestInputTokens() === 1234 && !hasExactInputTokens(),
+)
+recordRequestUsage(1500)
+check(
+  'reported usage replaces the estimate',
+  getRequestInputTokens() === 1500 && hasExactInputTokens(),
+)
 
 if (failures > 0) {
   console.error(`\n${failures} check(s) failed`)

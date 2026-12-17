@@ -209,6 +209,16 @@ async function main(): Promise<void> {
     return
   }
 
+  // Fast-path for `fang dashboard`: local web dashboard.
+  if (args[0] === 'dashboard') {
+    profileCheckpoint('cli_dashboard_path')
+    const { enableConfigs } = await import('../utils/config.js')
+    enableConfigs()
+    const { dashboardMain } = await import('../cli/dashboard.js')
+    await dashboardMain(args.slice(1))
+    return
+  }
+
   // Fast-path for `fang ps|logs|attach|kill` and `--bg`/`--background`.
   // Session management against the ~/.fang/sessions/ registry. Flag
   // literals are inlined so bg.js only loads when actually dispatching.

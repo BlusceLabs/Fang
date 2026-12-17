@@ -1,0 +1,15 @@
+# CodeRabbit configuration.
+#
+# Auto-review is DISABLED repo-wide: this repo's merge gate is CI
+# (.github/workflows/check.yml) plus maintainer review, so an automated
+# reviewer firing on every opened PR adds comment noise without gating value.
+#
+# The bot stays installed and summonable on demand: comment
+# `@coderabbitai review` on any PR to request a one-off review, or
+# `@coderabbitai ignore` to mute it on a PR it has already joined.
+#
+# To re-enable auto-review, flip `enabled: true` below (or delete this file -
+# the app default is on).
+reviews:
+  auto_review:
+    enabled: false

@@ -4,7 +4,12 @@ data
 .fang
 .git
 .venv
+.env
+.env.*
 *.log
 missing-imports.txt
 docs/dist
-crates/fang-utils/target
+# Dev-only trees: skills/ is mounted at runtime (see Dockerfile), and
+# crates/ only matters when building the Rust helpers on the host.
+crates
+skills

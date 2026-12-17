@@ -189,6 +189,8 @@ import { headlessProfilerCheckpoint } from 'src/utils/headlessProfiler.js'
 import { isMcpInstructionsDeltaEnabled } from 'src/utils/mcpInstructionsDelta.js'
 import { calculateUSDCost } from 'src/utils/modelCost.js'
 import { endQueryProfile, queryCheckpoint } from 'src/utils/queryProfiler.js'
+import { beginRequest } from 'src/utils/requestMetrics.js'
+import { roughTokenCountEstimation, roughTokenCountEstimationForMessages } from 'src/services/tokenEstimation.js'
 import {
   modelSupportsAdaptiveThinking,
   modelSupportsThinking,
@@ -1112,6 +1114,12 @@ async function* queryModel(
 > {
   // Native Vercel AI SDK streaming: consume streamText directly and yield
   // completed content blocks. No Anthropic client and no event translation.
+  // Record the request size first so the spinner can show sent tokens while
+  // the response streams (the API reports usage only at the end).
+  beginRequest(
+    roughTokenCountEstimationForMessages(messages) +
+      roughTokenCountEstimation(systemPrompt.join('\n\n')),
+  )
   for await (const item of streamAssistant({
     messages: messages as unknown as InternalMessage[],
     system: systemPrompt.join('\n\n'),
