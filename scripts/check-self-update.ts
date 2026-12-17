@@ -7,7 +7,9 @@ import {
 
 Object.assign(globalThis, { MACRO: { VERSION: 'test' } })
 
-const probe = 'src/utils/self-update-probe.ts'
+// Unique per process: two checks running in the same checkout (parallel
+// sessions, a push hook next to an editor) must not see each other's probe.
+const probe = `src/utils/self-update-probe-${process.pid}.ts`
 const probePath = join(process.cwd(), probe)
 
 let passed = 0
