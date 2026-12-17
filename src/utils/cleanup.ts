@@ -25,6 +25,7 @@ import {
   recordStuckEntry,
   trackingSupported,
 } from './stuckEntries.js'
+import { subtreeTouchState } from './subtreeIdle.js'
 import { TOOL_RESULTS_SUBDIR } from './toolResultStorage.js'
 import { cleanupStaleAgentWorktrees } from './worktree.js'
 
@@ -369,6 +370,44 @@ export function cleanupOldRescueFiles(): Promise<CleanupResult> {
   return cleanupSingleDirectory(rescueDir, '.jsonl')
 }
 
+const DEFAULT_SELF_UPDATE_BACKUP_KEEP = 5
+
+/**
+ * Keep only the newest self-update backup snapshots. Each snapshot is a
+ * directory named by its start timestamp holding the files an update
+ * replaced, so they accumulate one per applied change.
+ *
+ * FANG_SELF_UPDATE_BACKUP_KEEP overrides the count (default 5); 0 or a
+ * negative value keeps everything.
+ */
+export async function cleanupOldSelfUpdateBackups(): Promise<CleanupResult> {
+  const result: CleanupResult = { messages: 0, errors: 0 }
+  const parsed = Number(process.env.FANG_SELF_UPDATE_BACKUP_KEEP)
+  const keep = Number.isInteger(parsed) ? parsed : DEFAULT_SELF_UPDATE_BACKUP_KEEP
+  if (keep <= 0) {
+    return result
+  }
+  const dir = join(getFangConfigHomeDir(), 'self-update', 'backups')
+  let names: string[]
+  try {
+    names = await fs.readdir(dir)
+  } catch {
+    return result
+  }
+  const snapshots = names
+    .filter(name => /^\d+$/.test(name))
+    .sort((a, b) => Number(b) - Number(a))
+  for (const name of snapshots.slice(keep)) {
+    try {
+      await fs.rm(join(dir, name), { recursive: true, force: true })
+      result.messages++
+    } catch {
+      result.errors++
+    }
+  }
+  return result
+}
+
 export async function cleanupOldFileHistoryBackups(): Promise<CleanupResult> {
   const cutoffDate = getCutoffDate()
   const result: CleanupResult = { messages: 0, errors: 0 }
@@ -403,6 +442,14 @@ export async function cleanupOldFileHistoryBackups(): Promise<CleanupResult> {
           }
           const stats = await fsImpl.stat(fileHistorySessionDir)
           if (stats.mtime < cutoffDate) {
+            // The top mtime is not activity inside: never delete a tree with a
+            // recent write. An unreadable scan keeps the entry (fail-closed).
+            if (
+              subtreeTouchState(fileHistorySessionDir, cutoffDate.getTime()) !==
+              'idle'
+            ) {
+              return
+            }
             const blockers = rmTreeCollectingPermissionErrors(
               fileHistorySessionDir,
             )
@@ -458,6 +505,11 @@ export async function cleanupOldSessionEnvDirs(): Promise<CleanupResult> {
         }
         const stats = await fsImpl.stat(sessionEnvDir)
         if (stats.mtime < cutoffDate) {
+          // Never delete a tree with a recent write inside it (the top mtime
+          // is not activity); an unreadable scan keeps the entry.
+          if (subtreeTouchState(sessionEnvDir, cutoffDate.getTime()) !== 'idle') {
+            continue
+          }
           const blockers = rmTreeCollectingPermissionErrors(sessionEnvDir)
           if (blockers.length > 0) {
             result.errors++
@@ -738,6 +790,7 @@ export async function runBackgroundMaintenance(): Promise<MaintenanceResult> {
       return { messages: summary.imported, errors: summary.errors }
     }],
     ['rescue-files', cleanupOldRescueFiles],
+    ['self-update-backups', cleanupOldSelfUpdateBackups],
     ['worktrees', async () => {
       const removed = await cleanupStaleAgentWorktrees(getCutoffDate())
       if (removed > 0) {

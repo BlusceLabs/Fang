@@ -1,0 +1,7 @@
+filterConfig:
+  piAndJailbreakFilterSettings:
+    filterEnforcement: ENABLED
+    confidenceLevel: MEDIUM_AND_ABOVE
+  sdpSettings:
+    basicConfig:
+      filterEnforcement: ENABLED

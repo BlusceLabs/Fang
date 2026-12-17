@@ -1,0 +1,10 @@
+# Build context for the dev Dockerfile: only what the CLI needs to run.
+node_modules
+data
+.fang
+.git
+.venv
+*.log
+missing-imports.txt
+docs/dist
+crates/fang-utils/target

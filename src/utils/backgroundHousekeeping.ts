@@ -17,8 +17,8 @@ import { getIsInteractive, getLastInteractionTime } from '../bootstrap/state.js'
 import {
   cleanupNpmCacheForAnthropicPackages,
   cleanupOldVersionsThrottled,
-  runBackgroundMaintenance,
 } from './cleanup.js'
+import { startDetachedMaintenancePass } from './maintenanceSpawn.js'
 import { cleanupOldVersions } from './nativeInstaller/index.js'
 import { autoUpdateMarketplacesAndPluginsInBackground } from './plugins/pluginAutoupdate.js'
 
@@ -56,7 +56,9 @@ export function startBackgroundHousekeeping(): void {
 
     if (needsCleanup) {
       needsCleanup = false
-      await runBackgroundMaintenance()
+      // Detached: the pass outlives this command, and its lock/marker keep
+      // concurrent children from duplicating work.
+      startDetachedMaintenancePass()
     }
 
     // If the user did something in the last minute, don't make them wait for these slow operations to run.

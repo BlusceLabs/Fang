@@ -6,6 +6,11 @@
  * Run: bun scripts/check-runtime-scope.ts
  */
 import {
+  getFangConfigHomeDir,
+  resetFangHomeOverride,
+  setFangHomeOverride,
+} from '../src/utils/envUtils.js'
+import {
   carry,
   currentScope,
   currentState,
@@ -109,10 +114,13 @@ check(
 )
 bound.reset()
 check('a repeated reset does nothing', currentState().home === '/base')
+base.reset()
+check('the base change resets last', currentState().home === null)
 
 // ---------------------------------------------------------------------------
 // Out-of-order reset: inner changes go with their scope
 // ---------------------------------------------------------------------------
+const seed = pushState({ home: '/base' })
 const inner = pushState({ scope: local })
 const inside = pushState({ home: '/inside' })
 inner.reset()
@@ -122,6 +130,7 @@ check(
 )
 inside.reset()
 check('the dropped change token is inert', currentState().home === '/base')
+seed.reset()
 
 // ---------------------------------------------------------------------------
 // Hosted refusal
@@ -146,16 +155,63 @@ check('the outer change still resets', currentScope() === null)
 // ---------------------------------------------------------------------------
 // carry
 // ---------------------------------------------------------------------------
-pushState({ home: '/captured' })
+const captured = pushState({ home: '/captured' })
 let seen = ''
 const probe = carry(() => {
   seen = currentState().home ?? ''
   pushState({ home: '/from-carry' })
 })
-pushState({ home: '/caller' })
+const caller = pushState({ home: '/caller' })
 probe()
 check('carry sees the captured state', seen === '/captured', seen)
 check('carry isolates changes from the caller', currentState().home === '/caller')
+caller.reset()
+captured.reset()
+
+// ---------------------------------------------------------------------------
+// Context-local Fang home override
+// ---------------------------------------------------------------------------
+const originalHome = process.env.FANG_CONFIG_DIR
+process.env.FANG_CONFIG_DIR = '/env/home'
+try {
+  const bound = setFangHomeOverride('~/scoped')
+  check(
+    'a scoped home overrides the env home',
+    getFangConfigHomeDir().endsWith('scoped'),
+    getFangConfigHomeDir(),
+  )
+  resetFangHomeOverride(bound)
+  check(
+    'resetting restores the env home',
+    getFangConfigHomeDir() === '/env/home',
+    getFangConfigHomeDir(),
+  )
+
+  const [a, b] = await Promise.all([
+    (async () => {
+      const token = setFangHomeOverride('/a')
+      await new Promise(resolve => setTimeout(resolve, 10))
+      const value = getFangConfigHomeDir()
+      resetFangHomeOverride(token)
+      return value
+    })(),
+    (async () => {
+      const token = setFangHomeOverride('/b')
+      await new Promise(resolve => setTimeout(resolve, 5))
+      const value = getFangConfigHomeDir()
+      resetFangHomeOverride(token)
+      return value
+    })(),
+  ])
+  check(
+    'concurrent contexts keep their own home',
+    a === '/a' && b === '/b',
+    `${a}, ${b}`,
+  )
+} finally {
+  if (originalHome === undefined) delete process.env.FANG_CONFIG_DIR
+  else process.env.FANG_CONFIG_DIR = originalHome
+}
 
 console.log(`\n${passed} passed, ${failed} failed`)
 if (failed > 0) process.exit(1)

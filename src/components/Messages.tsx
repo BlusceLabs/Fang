@@ -449,12 +449,13 @@ const MessagesImpl = ({
   }, [streamingThinking])
 
   // Find the last thinking block (message UUID + content index) for hiding past thinking in transcript mode
-  // When streaming thinking is visible, use a special ID that won't match any completed thinking block
-  // With adaptive thinking, only consider thinking blocks from the current turn and stop searching once we
-  // hit the last user message.
+  // Used two ways: transcript mode hides every thinking block but the last,
+  // while the REPL keeps the last one expanded so reasoning stays readable
+  // after it streams. With adaptive thinking, only consider blocks from the
+  // current turn and stop at the last user message.
   const lastThinkingBlockId = useMemo(() => {
-    if (!hidePastThinking) return null
-    // If streaming thinking is visible, hide all completed thinking blocks by using a non-matching ID
+    // If streaming thinking is visible, the completed blocks are not the
+    // latest thing on screen; use an ID that matches none of them.
     if (isStreamingThinkingVisible) return 'streaming'
     // Iterate backwards to find the last message with a thinking block
     for (let i = normalizedMessages.length - 1; i >= 0; i--) {
@@ -478,7 +479,7 @@ const MessagesImpl = ({
       }
     }
     return null
-  }, [normalizedMessages, hidePastThinking, isStreamingThinkingVisible])
+  }, [normalizedMessages, isStreamingThinkingVisible])
 
   // Find the latest user bash output message (from ! commands)
   // This allows us to show full output for the most recent bash command

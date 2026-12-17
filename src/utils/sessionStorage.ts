@@ -99,6 +99,11 @@ import {
   SKIP_PRECOMPACT_THRESHOLD,
 } from './sessionStoragePortable.js'
 import { getSettings_DEPRECATED } from './settings/settings.js'
+import {
+  claimSessionLease,
+  sessionLeaseRefusal,
+  type SessionLease,
+} from './sessionLease.js'
 import { jsonParse, jsonStringify } from './slowOperations.js'
 import type { ContentReplacementRecord } from './toolResultStorage.js'
 import { validateUuid } from './uuid.js'
@@ -590,6 +595,10 @@ class Project {
   // Entries buffered while sessionFile is null. Flushed by materializeSessionFile
   // on the first user/assistant message — prevents metadata-only session files.
   private pendingEntries: Entry[] = []
+  // Write lease for the current transcript (one writer per session) and the
+  // path whose refusal was already reported.
+  private sessionLease: SessionLease | null = null
+  private leaseDeniedFor: string | null = null
   private remoteIngressUrl: string | null = null
   private internalEventWriter: InternalEventWriter | null = null
   private internalEventReader: InternalEventReader | null = null
@@ -743,8 +752,41 @@ class Project {
   }
 
   resetSessionFile(): void {
+    this.sessionLease?.release()
+    this.sessionLease = null
+    this.leaseDeniedFor = null
     this.sessionFile = null
     this.pendingEntries = []
+  }
+
+  /**
+   * Take the write lease for `file` and point the project at it.
+   *
+   * False (with the storage notice set) when another process holds the
+   * lease: the session then runs without saving rather than corrupting a
+   * transcript someone else is writing.
+   */
+  adoptSessionFile(file: string): boolean {
+    if (this.sessionLease?.path === file) {
+      this.sessionFile = file
+      return true
+    }
+    this.sessionLease?.release()
+    this.sessionLease = null
+    const claim = claimSessionLease(file)
+    if (!claim.ok) {
+      const message = sessionLeaseRefusal(claim.holder, file)
+      if (this.leaseDeniedFor !== file) {
+        this.leaseDeniedFor = file
+        setLastInitError(message)
+        logForDebugging(`[session] ${message}`, { level: 'warn' })
+      }
+      return false
+    }
+    this.leaseDeniedFor = null
+    this.sessionLease = claim.lease
+    this.sessionFile = file
+    return true
   }
 
   /**
@@ -1035,7 +1077,9 @@ class Project {
     // (not appendEntry) so it would bypass the per-entry persistence check
     // and create a metadata-only file despite --no-session-persistence.
     if (this.shouldSkipPersistence()) return
-    this.ensureCurrentSessionFile()
+    // A transcript another process is writing must not be appended to: run
+    // without saving (the storage notice names the holder).
+    if (this.ensureCurrentSessionFile() === null) return
     // mode/agentSetting are cache-only pre-materialization; write them now.
     this.reAppendSessionMetadata()
     if (this.pendingEntries.length > 0) {
@@ -1324,10 +1368,14 @@ class Project {
   /**
    * Loads the sessionFile variable.
    * Do not need to create session files until they are written to.
+   * Null when another process holds the transcript's write lease.
    */
-  private ensureCurrentSessionFile(): string {
+  private ensureCurrentSessionFile(): string | null {
     if (this.sessionFile === null) {
-      this.sessionFile = getTranscriptPath()
+      const file = getTranscriptPath()
+      if (!this.adoptSessionFile(file)) {
+        return null
+      }
     }
 
     return this.sessionFile
@@ -1586,7 +1634,9 @@ export async function resetSessionFilePointer() {
  */
 export function adoptResumedSessionFile(): void {
   const project = getProject()
-  project.sessionFile = getTranscriptPath()
+  // Refused: leave the pointer null so nothing is written to a transcript
+  // another process owns (the storage notice explains why).
+  if (!project.adoptSessionFile(getTranscriptPath())) return
   project.reAppendSessionMetadata(true)
 }
 

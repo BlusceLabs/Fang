@@ -16,6 +16,8 @@ type Props = {
   addMargin: boolean
   isTranscriptMode: boolean
   verbose: boolean
+  /** Expand this block even outside verbose/transcript mode (the latest one). */
+  isLatest?: boolean
   /** When true, hide this thinking block entirely (used for past thinking in transcript mode) */
   hideInTranscript?: boolean
 }
@@ -25,6 +27,7 @@ export function AssistantThinkingMessage({
   addMargin = false,
   isTranscriptMode,
   verbose,
+  isLatest = false,
   hideInTranscript = false,
 }: Props): React.ReactNode {
   if (!thinking) {
@@ -35,14 +38,16 @@ export function AssistantThinkingMessage({
     return null
   }
 
-  const shouldShowFullThinking = isTranscriptMode || verbose
+  const shouldShowFullThinking = isTranscriptMode || verbose || isLatest
   const label = '∴ Thinking'
 
   if (!shouldShowFullThinking) {
+    const preview = thinking.replace(/\s+/g, ' ').trim()
+    const short = preview.length > 90 ? `${preview.slice(0, 90)}…` : preview
     return (
       <Box marginTop={addMargin ? 1 : 0}>
         <Text dimColor italic>
-          {label} <CtrlOToExpand />
+          {label} <Text>{short}</Text> <CtrlOToExpand />
         </Text>
       </Box>
     )

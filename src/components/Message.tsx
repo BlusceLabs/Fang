@@ -448,18 +448,24 @@ function AssistantMessageBlock({
       }
       return <AssistantRedactedThinkingMessage addMargin={addMargin} />
     case 'thinking': {
-      if (!isTranscriptMode && !verbose) {
-        return null
-      }
-      // In transcript mode with hidePastThinking, only show the last thinking block
+      // Keep thinking visible in the REPL: the latest block renders expanded,
+      // older ones collapse to a preview. Verbose or transcript mode renders
+      // everything in full.
       const isLastThinking =
         !lastThinkingBlockId || thinkingBlockId === lastThinkingBlockId
+      const isLatestThinking =
+        !isTranscriptMode &&
+        lastThinkingBlockId !== null &&
+        lastThinkingBlockId !== 'streaming' &&
+        lastThinkingBlockId !== 'no-thinking' &&
+        isLastThinking
       return (
         <AssistantThinkingMessage
           addMargin={addMargin}
           param={param}
           isTranscriptMode={isTranscriptMode}
           verbose={verbose}
+          isLatest={isLatestThinking}
           hideInTranscript={isTranscriptMode && !isLastThinking}
         />
       )

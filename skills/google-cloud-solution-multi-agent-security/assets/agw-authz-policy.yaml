@@ -1,0 +1,10 @@
+name: agw-authz-policy
+target:
+  resources:
+    - "projects/{project_id}/locations/{region}/agentGateways/agw-tools-a2a"
+policyProfile: REQUEST_AUTHZ
+action: CUSTOM
+customProvider:
+  authzExtension:
+    resources:
+      - "projects/{project_id}/locations/{region}/authzExtensions/iap-authz-extension"

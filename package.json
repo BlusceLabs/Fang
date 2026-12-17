@@ -6,6 +6,9 @@
   "description": "Fang - terminal-based AI coding agent. Entry: src/main.tsx",
   "type": "module",
   "main": "src/main.tsx",
+  "bin": {
+    "fang": "src/entrypoints/cli.tsx"
+  },
   "scripts": {
     "start": "bun run src/entrypoints/cli.tsx",
     "dev": "bun run src/entrypoints/cli.tsx",

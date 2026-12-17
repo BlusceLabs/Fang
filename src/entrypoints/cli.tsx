@@ -1,3 +1,4 @@
+#!/usr/bin/env bun
 import { feature } from 'bun:bundle'
 // Populate the build-time MACRO globals when running from source.
 import '../macroRuntime.js'
@@ -11,7 +12,12 @@ releaseReserveIfFull()
 ensureReserve(getConfiguredReserveMegabytes())
 // Re-apply model provider choices saved by the login/provider UI.
 import { applyFangEnvOverrides } from '../utils/fangEnv.js'
+import { disableCwdExecutableSearch } from '../utils/processHardening.js'
 applyFangEnvOverrides()
+// Windows otherwise resolves bare program names (git, rg, node) through the
+// current directory before PATH - and the agent's cwd is a repo it did not write.
+// eslint-disable-next-line custom-rules/no-top-level-side-effects
+disableCwdExecutableSearch()
 
 // Bugfix for corepack auto-pinning, which adds yarnpkg to peoples' package.jsons
 // eslint-disable-next-line custom-rules/no-top-level-side-effects
@@ -70,6 +76,17 @@ async function main(): Promise<void> {
   // For all other paths, load the startup profiler
   const { profileCheckpoint } = await import('../utils/startupProfiler.js')
   profileCheckpoint('cli_entry')
+
+  // Internal fast-path for `--maintenance-pass`: background housekeeping
+  // re-enters the CLI as a detached child to run one throttled pass and exit.
+  if (args[0] === '--maintenance-pass') {
+    profileCheckpoint('cli_maintenance_pass_path')
+    const { enableConfigs } = await import('../utils/config.js')
+    enableConfigs()
+    const { runBackgroundMaintenance } = await import('../utils/cleanup.js')
+    await runBackgroundMaintenance()
+    return
+  }
 
   // Fast-path for --dump-system-prompt: output the rendered system prompt and exit.
   // Used by prompt sensitivity evals to extract the system prompt at a specific commit.

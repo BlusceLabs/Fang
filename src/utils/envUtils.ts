@@ -2,12 +2,12 @@ import memoize from 'lodash-es/memoize.js'
 import { existsSync } from 'fs'
 import { homedir } from 'os'
 import { join } from 'path'
+import { currentState, popState, pushState, type StateToken } from './runtimeScope.js'
 
 // Memoized: 150+ callers, many on hot paths. Keyed off the config-dir env
 // vars so tests that change them get a fresh value without explicit
-// cache.clear. FANG_CONFIG_DIR is the Fang-native override; FANG_CONFIG_DIR
-// is still honored for compatibility.
-export const getFangConfigHomeDir = memoize(
+// cache.clear. FANG_CONFIG_DIR is the Fang-native override.
+const getDefaultFangConfigHomeDir = memoize(
   (): string => {
     const explicit = process.env.FANG_CONFIG_DIR
     if (explicit) return explicit.normalize('NFC')
@@ -15,6 +15,39 @@ export const getFangConfigHomeDir = memoize(
   },
   () => `${process.env.FANG_CONFIG_DIR ?? ''}`,
 )
+
+/**
+ * Fang home: context-local override, then FANG_CONFIG_DIR, then ~/.fang.
+ *
+ * The override wins over the process env, so concurrent activities
+ * (in-process teammates, subagents) can serve different profiles without
+ * mutating process.env, which every thread shares.
+ */
+export function getFangConfigHomeDir(): string {
+  return currentState().home ?? getDefaultFangConfigHomeDir()
+}
+
+/**
+ * Bind a context-local Fang home for the current async context; returns a
+ * token for resetFangHomeOverride. Deliberately does not mutate process.env
+ * (shared by every thread). A `~` prefix is expanded; the rest is literal.
+ */
+export function setFangHomeOverride(path: string | null): StateToken {
+  return pushState({ home: path === null ? null : expandTilde(path) })
+}
+
+/** Undo the setFangHomeOverride that returned `token`. */
+export function resetFangHomeOverride(token: StateToken): void {
+  popState(token)
+}
+
+function expandTilde(path: string): string {
+  if (path === '~') return homedir()
+  if (path.startsWith('~/') || path.startsWith('~\\')) {
+    return join(homedir(), path.slice(2))
+  }
+  return path
+}
 
 export function getTeamsDir(): string {
   return join(getFangConfigHomeDir(), 'teams')
