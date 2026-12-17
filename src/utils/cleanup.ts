@@ -1,6 +1,7 @@
 import * as fs from 'fs/promises'
+import { lstatSync, readdirSync, rmdirSync, unlinkSync } from 'fs'
 import { homedir } from 'os'
-import { join } from 'path'
+import { join, dirname } from 'path'
 import { logEvent } from '../services/analytics/index.js'
 import { CACHE_PATHS } from './cachePaths.js'
 import { logForDebugging } from './debug.js'
@@ -18,6 +19,12 @@ import {
   getSettings_DEPRECATED,
   rawSettingsContainsKey,
 } from './settings/settings.js'
+import {
+  isPermissionError,
+  loadStuckSkips,
+  recordStuckEntry,
+  trackingSupported,
+} from './stuckEntries.js'
 import { TOOL_RESULTS_SUBDIR } from './toolResultStorage.js'
 import { cleanupStaleAgentWorktrees } from './worktree.js'
 
@@ -158,6 +165,52 @@ async function tryRmdir(dirPath: string, fsImpl: FsOperations): Promise<void> {
   } catch {
     // not empty / doesn't exist
   }
+}
+
+/**
+ * Remove `entry` recursively, collecting the directories that refused access
+ * instead of stopping at the first error. Returns [] when nothing was denied.
+ */
+function rmTreeCollectingPermissionErrors(entry: string): string[] {
+  const blockers = new Set<string>()
+  const remove = (path: string): void => {
+    let stats
+    try {
+      stats = lstatSync(path)
+    } catch {
+      return // already gone
+    }
+    if (stats.isDirectory()) {
+      let names: string[]
+      try {
+        names = readdirSync(path)
+      } catch (error) {
+        if (isPermissionError(error)) blockers.add(path)
+        return
+      }
+      for (const name of names) remove(join(path, name))
+      try {
+        rmdirSync(path)
+      } catch (error) {
+        if (isPermissionError(error)) blockers.add(dirname(path))
+      }
+    } else {
+      try {
+        unlinkSync(path)
+      } catch (error) {
+        if (isPermissionError(error)) blockers.add(dirname(path))
+      }
+    }
+  }
+  remove(entry)
+  return [...blockers]
+}
+
+/** Record an unremovable entry once and log its one actionable line. */
+async function noteStuckEntry(entry: string, blockers: string[]): Promise<void> {
+  await recordStuckEntry(getFangConfigHomeDir(), entry, blockers, line =>
+    logForDebugging(line, { level: 'warn' }),
+  )
 }
 
 export async function cleanupOldSessionFiles(): Promise<CleanupResult> {
@@ -336,16 +389,29 @@ export async function cleanupOldFileHistoryBackups(): Promise<CleanupResult> {
       .filter(dirent => dirent.isDirectory())
       .map(dirent => join(fileHistoryStorageDir, dirent.name))
 
+    // Entries a container running as root made unremovable: one line, then
+    // skip them until fixed or re-checked (POSIX only; Windows keeps retrying).
+    const skips = trackingSupported()
+      ? await loadStuckSkips(configDir)
+      : new Set<string>()
+
     await Promise.all(
       fileHistorySessionsDirs.map(async fileHistorySessionDir => {
         try {
+          if (skips.has(fileHistorySessionDir)) {
+            return
+          }
           const stats = await fsImpl.stat(fileHistorySessionDir)
           if (stats.mtime < cutoffDate) {
-            await fsImpl.rm(fileHistorySessionDir, {
-              recursive: true,
-              force: true,
-            })
-            result.messages++
+            const blockers = rmTreeCollectingPermissionErrors(
+              fileHistorySessionDir,
+            )
+            if (blockers.length > 0) {
+              result.errors++
+              await noteStuckEntry(fileHistorySessionDir, blockers)
+            } else {
+              result.messages++
+            }
           }
         } catch {
           result.errors++
@@ -381,12 +447,24 @@ export async function cleanupOldSessionEnvDirs(): Promise<CleanupResult> {
       .filter(dirent => dirent.isDirectory())
       .map(dirent => join(sessionEnvBaseDir, dirent.name))
 
+    const skips = trackingSupported()
+      ? await loadStuckSkips(configDir)
+      : new Set<string>()
+
     for (const sessionEnvDir of sessionEnvDirs) {
       try {
+        if (skips.has(sessionEnvDir)) {
+          continue
+        }
         const stats = await fsImpl.stat(sessionEnvDir)
         if (stats.mtime < cutoffDate) {
-          await fsImpl.rm(sessionEnvDir, { recursive: true, force: true })
-          result.messages++
+          const blockers = rmTreeCollectingPermissionErrors(sessionEnvDir)
+          if (blockers.length > 0) {
+            result.errors++
+            await noteStuckEntry(sessionEnvDir, blockers)
+          } else {
+            result.messages++
+          }
         }
       } catch {
         result.errors++

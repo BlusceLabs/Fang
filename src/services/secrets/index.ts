@@ -18,6 +18,7 @@ import { dirname, join } from 'path'
 import { getProjectRoot } from '../../bootstrap/state.js'
 import { logForDebugging } from '../../utils/debug.js'
 import { getFangConfigHomeDir } from '../../utils/envUtils.js'
+import { setLogRedactor } from '../../utils/logRedaction.js'
 import { createRedactor, type Redactor, type RetiredSecret } from './redact.js'
 
 export type { Redactor, RetiredSecret } from './redact.js'
@@ -524,6 +525,11 @@ export function redactSecretsValue<T>(value: T): T {
   const redactor = getRedactor()
   return redactor.active ? redactor.value(value) : value
 }
+
+// The log writers cannot import this module (it logs through them), so the
+// redactor is installed here: every log line written after the secrets
+// service loads is redacted before it reaches disk.
+setLogRedactor(redactSecretsText)
 
 let envCache: { store: SecretsFile; projectKey: string; env: Record<string, string> } | null =
   null

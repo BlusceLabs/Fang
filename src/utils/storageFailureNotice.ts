@@ -152,7 +152,29 @@ export function describeStorageFailure(error: unknown): StorageFailure {
     key = 'disk_full'
   }
   const [code, gloss, action] = STORAGE_FAILURES[key]
-  return { cause, code, gloss, action }
+  // A permission failure names the exact repair for the platform; the path is
+  // only there when the failed write carried one.
+  const failedPath = key === 'disk' ? failedWritePath(error) : undefined
+  return {
+    cause,
+    code,
+    gloss,
+    action: failedPath
+      ? `${action} If the directory is owned by another user (for example after an elevated run), ${unusableDirRemedy(failedPath)}.`
+      : action,
+  }
+}
+
+/**
+ * One-line repair command for a directory this process cannot use - typically
+ * an owner left by an elevated Windows run, where the user's unelevated token
+ * is denied.
+ */
+export function unusableDirRemedy(path: string): string {
+  if (process.platform === 'win32') {
+    return `from an elevated prompt run: icacls "${path}" /reset /t`
+  }
+  return `run: sudo chown -R "$(id -un)" "${path}"`
 }
 
 /** Raw cause for a trailing, secondary "Details:" line (never the lead sentence). */

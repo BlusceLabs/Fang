@@ -12,6 +12,7 @@ import {
 } from './debugFilter.js'
 import { getFangConfigHomeDir, isEnvTruthy } from './envUtils.js'
 import { getFsImplementation } from './fsOperations.js'
+import { redactLogText } from './logRedaction.js'
 import { writeToStderr } from './process.js'
 import { jsonStringify } from './slowOperations.js'
 
@@ -217,6 +218,8 @@ export function logForDebugging(
   if (hasFormattedOutput && message.includes('\n')) {
     message = jsonStringify(message)
   }
+  // A secret must never reach the log file (or stderr) in a log line.
+  message = redactLogText(message)
   const timestamp = new Date().toISOString()
   const output = `${timestamp} [${level.toUpperCase()}] ${message.trim()}\n`
   if (isDebugToStdErr()) {

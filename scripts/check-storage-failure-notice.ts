@@ -6,6 +6,7 @@
  * Run: bun scripts/check-storage-failure-notice.ts
  */
 
+import { join } from 'path'
 import {
   classifyPersistenceError,
   describeStorageFailure,
@@ -84,6 +85,20 @@ check('disk full action', full.action.includes('Free some disk space'))
 const readonly = describeStorageFailure(errno('EACCES'))
 check('readonly code', readonly.code === 'storage_readonly')
 check('readonly action names doctor', readonly.action.includes('fang doctor --fix'))
+check(
+  'no remedy without a path',
+  !readonly.action.includes('icacls') && !readonly.action.includes('chown'),
+)
+
+const failedPath = join('some', 'fang-home')
+const readonlyWithPath = describeStorageFailure(
+  Object.assign(errno('EACCES'), { path: failedPath }),
+)
+check('readonly remedy names the path', readonlyWithPath.action.includes(failedPath))
+check(
+  'readonly remedy uses the platform command',
+  readonlyWithPath.action.includes(process.platform === 'win32' ? 'icacls' : 'chown'),
+)
 
 const corrupt = describeStorageFailure(errno('EIO'))
 check('corrupt code', corrupt.code === 'storage_corrupt')

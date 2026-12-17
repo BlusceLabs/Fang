@@ -19,6 +19,7 @@ import { registerCleanup } from './cleanupRegistry.js'
 import { logForDebugging } from './debug.js'
 import { getFsImplementation } from './fsOperations.js'
 import { attachErrorLogSink, dateToFilename } from './log.js'
+import { redactLogText } from './logRedaction.js'
 import { jsonStringify } from './slowOperations.js'
 
 const DATE = dateToFilename(new Date())
@@ -169,7 +170,7 @@ function logErrorImpl(error: Error): void {
   logForDebugging(`${error.name}: ${context}${errorStr}`, { level: 'error' })
 
   appendToLog(getErrorsPath(), {
-    error: `${context}${errorStr}`,
+    error: redactLogText(`${context}${errorStr}`),
   })
 }
 
@@ -185,7 +186,7 @@ function logMCPErrorImpl(serverName: string, error: unknown): void {
     error instanceof Error ? error.stack || error.message : String(error)
 
   const errorInfo = {
-    error: errorStr,
+    error: redactLogText(errorStr),
     timestamp: new Date().toISOString(),
     sessionId: getSessionId(),
     cwd: getFsImplementation().cwd(),
@@ -203,7 +204,7 @@ function logMCPDebugImpl(serverName: string, message: string): void {
   const logFile = getMCPLogsPath(serverName)
 
   const debugInfo = {
-    debug: message,
+    debug: redactLogText(message),
     timestamp: new Date().toISOString(),
     sessionId: getSessionId(),
     cwd: getFsImplementation().cwd(),

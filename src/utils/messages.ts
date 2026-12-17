@@ -3093,6 +3093,47 @@ export function handleMessageFromStream(
     case 'message_delta':
       onSetStreamMode('responding')
       return
+    // AI SDK stream parts (native streaming path). The completed blocks
+    // arrive as assistant messages right after their end events, so these
+    // deltas only drive the live view.
+    case 'reasoning-start':
+      onSetStreamMode('thinking')
+      onStreamingThinking?.(() => ({ thinking: '', isStreaming: true }))
+      return
+    case 'reasoning-delta': {
+      const delta = message.event.text
+      onSetStreamMode('thinking')
+      onUpdateLength(delta)
+      onStreamingThinking?.(current => ({
+        thinking: (current?.thinking ?? '') + delta,
+        isStreaming: true,
+      }))
+      return
+    }
+    case 'reasoning-end':
+      onStreamingThinking?.(current =>
+        current
+          ? { ...current, isStreaming: false, streamingEndedAt: Date.now() }
+          : null,
+      )
+      return
+    case 'text-start':
+      onSetStreamMode('responding')
+      return
+    case 'text-delta': {
+      const delta = message.event.text
+      onSetStreamMode('responding')
+      onUpdateLength(delta)
+      onStreamingText?.(text => (text ?? '') + delta)
+      return
+    }
+    case 'text-end':
+      return
+    case 'tool-input-start':
+    case 'tool-input-delta':
+    case 'tool-input-end':
+      onSetStreamMode('tool-input')
+      return
     default:
       onSetStreamMode('responding')
       return
