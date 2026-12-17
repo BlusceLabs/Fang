@@ -12,8 +12,15 @@ bun run setup
 ```
 
 On Windows, `bun run setup:windows` runs the same steps from PowerShell
-without needing Git Bash. `--install-only` (bash) skips the optional native
-helper build; plain `bun install` works too if you only need dependencies.
+without needing Git Bash. Both scripts accept `--help` (`-Help` on
+PowerShell), `--install-only` (`-InstallOnly`) to stop after dependencies, and
+`--skip-native` (`-SkipNative`) to skip the optional Rust helper build.
+Plain `bun install` works too if you only need dependencies.
+
+Setup needs `bun` on PATH; if it is missing, install it from
+<https://bun.sh>. When the native helper is not built (no `cargo`, a failed
+build, or the skip option), Fang falls back to the TypeScript implementation
+and setup says so at the end.
 
 ## Run
 

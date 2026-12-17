@@ -305,7 +305,7 @@ const externalTips: Tip[] = [
   },
   {
     id: 'ide-upsell-external-terminal',
-    content: async () => 'Connect Fang to your IDE Â· /ide',
+    content: async () => 'Connect Fang to your IDE · /ide',
     cooldownSessions: 4,
     async isRelevant() {
       if (isSupportedTerminal()) {
@@ -459,7 +459,7 @@ const externalTips: Tip[] = [
   {
     id: 'web-app',
     content: async () =>
-      'Run tasks in the cloud while you keep coding locally Â· clau.de/web',
+      'Run tasks in the cloud while you keep coding locally · clau.de/web',
     cooldownSessions: 15,
     isRelevant: async () => true,
   },
@@ -593,8 +593,8 @@ const externalTips: Tip[] = [
       const claude = color('claude', ctx.theme)
       const reward = getCachedReferrerReward()
       return reward
-        ? `Share Fang and earn ${claude(formatCreditAmount(reward))} of extra usage Â· ${claude('/passes')}`
-        : `You have free guest passes to share Â· ${claude('/passes')}`
+        ? `Share Fang and earn ${claude(formatCreditAmount(reward))} of extra usage · ${claude('/passes')}`
+        : `You have free guest passes to share · ${claude('/passes')}`
     },
     cooldownSessions: 3,
     isRelevant: async () => {
@@ -613,8 +613,8 @@ const externalTips: Tip[] = [
       const info = getCachedOverageCreditGrant()
       const amount = info ? formatGrantAmount(info) : null
       if (!amount) return ''
-      // Copy from "OC & Bulk Overages copy" doc (#5 â€” CLI Rotating tip)
-      return `${claude(`${amount} in extra usage, on us`)} Â· third-party apps Â· ${claude('/extra-usage')}`
+      // Copy from "OC & Bulk Overages copy" doc (#5 — CLI Rotating tip)
+      return `${claude(`${amount} in extra usage, on us`)} · third-party apps · ${claude('/extra-usage')}`
     },
     cooldownSessions: 3,
     isRelevant: async () => shouldShowOverageCreditUpsell(),

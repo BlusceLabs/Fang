@@ -11,7 +11,7 @@ import { WebSocketTransport } from './WebSocketTransport.js'
  * Transport selection priority:
  * 1. SSETransport (SSE reads + POST writes) when FANG_USE_CCR_V2 is set
  * 2. HybridTransport (WS reads + POST writes) when FANG_POST_FOR_SESSION_INGRESS_V2 is set
- * 3. WebSocketTransport (WS reads + WS writes) â€” default
+ * 3. WebSocketTransport (WS reads + WS writes) — default
  */
 export function getTransportForUrl(
   url: URL,

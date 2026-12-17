@@ -176,12 +176,12 @@ async function getFileIdentity(filePath: string): Promise<string | null> {
  *
  * Normally the walk stops at the nearest `.git` above `cwd`. But if the Bash
  * tool has cd'd into a nested git repo inside the session's project (submodule,
- * vendored dep with its own `.git`), that nested root isn't the right boundary â€”
+ * vendored dep with its own `.git`), that nested root isn't the right boundary —
  * stopping there makes the parent project's `.fang/` unreachable (#31905).
  *
  * The boundary is widened to the session's git root only when BOTH:
  *   - the nearest `.git` from cwd belongs to a *different* canonical repo
- *     (submodule/vendored clone â€” not a worktree, which resolves back to main)
+ *     (submodule/vendored clone — not a worktree, which resolves back to main)
  *   - that nearest `.git` sits *inside* the session's project tree
  *
  * Worktrees (under `.fang/worktrees/`) stay on the old behavior: their `.git`
@@ -212,7 +212,7 @@ function resolveStopBoundary(cwd: string): string | null {
     nCwdGitRoot !== nSessionRoot &&
     nCwdGitRoot.startsWith(nSessionRoot + sep)
   ) {
-    // Nested repo inside the project â€” skip past it, stop at the project's root.
+    // Nested repo inside the project — skip past it, stop at the project's root.
     return sessionGitRoot
   }
   // Sibling repo or elsewhere. Stop at nearest .git (old behavior).
@@ -254,7 +254,7 @@ export function getProjectDirsUpToHome(
     // Filter to existing dirs. This is a perf filter (avoids spawning
     // ripgrep on non-existent dirs downstream) and the worktree fallback
     // in loadMarkdownFilesForSubdir relies on it. statSync + explicit error
-    // handling instead of existsSync â€” re-throws unexpected errors rather
+    // handling instead of existsSync — re-throws unexpected errors rather
     // than silently swallowing them. Downstream loadMarkdownFiles handles
     // the TOCTOU window (dir disappearing before read) gracefully.
     try {
@@ -289,6 +289,16 @@ export function getProjectDirsUpToHome(
 }
 
 /**
+ * The project root Fang treats as the boundary for configuration discovery.
+ * Mirrors the stopping point of getProjectDirsUpToHome: the git root (or the
+ * narrowed boundary from resolveStopBoundary), falling back to cwd outside a
+ * git repository.
+ */
+export function getProjectConfigRoot(cwd: string): string {
+  return resolveStopBoundary(cwd) ?? resolve(cwd)
+}
+
+/**
  * Loads markdown files from managed, user, and project directories
  * @param subdir Subdirectory (eg. "agents" or "commands")
  * @param cwd Current working directory for project directory traversal
@@ -311,7 +321,7 @@ export const loadMarkdownFilesForSubdir = memoize(
     //
     // Only add the main repo's copy when the worktree root's .fang/<subdir>
     // is absent. A standard `git worktree add` checks out the full tree, so the
-    // worktree already has identical .fang/<subdir> content â€” loading the main
+    // worktree already has identical .fang/<subdir> content — loading the main
     // repo's copy too would duplicate every command/agent/skill
     // (anthropics/fang-code#29599, #28182, #26992).
     //

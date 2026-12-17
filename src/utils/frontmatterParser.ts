@@ -5,7 +5,7 @@
 
 import { logForDebugging } from './debug.js'
 import type { HooksSettings } from './settings/types.js'
-import { parseYaml } from './yaml.js'
+import { parseYaml, readYamlScalarText } from './yaml.js'
 
 export type FrontmatterData = {
   // YAML can return null for keys with no value (e.g., "key:" with nothing after)
@@ -123,6 +123,18 @@ function quoteProblematicValues(frontmatterText: string): string {
 export const FRONTMATTER_REGEX = /^---\s*\n([\s\S]*?)---\s*\n?/
 
 /**
+ * Keep a version field's spelling: YAML reads `1.10` as the number `1.1`,
+ * but a version's text is its meaning.
+ */
+function withVersionText(
+  frontmatter: FrontmatterData,
+  frontmatterText: string,
+): FrontmatterData {
+  const version = readYamlScalarText(frontmatterText, 'version')
+  return version === undefined ? frontmatter : { ...frontmatter, version }
+}
+
+/**
  * Parses markdown content to extract frontmatter and content
  * @param markdown The raw markdown content
  * @returns Object containing parsed frontmatter and content without frontmatter
@@ -148,7 +160,7 @@ export function parseFrontmatter(
   try {
     const parsed = parseYaml(frontmatterText) as FrontmatterData | null
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      frontmatter = parsed
+      frontmatter = withVersionText(parsed, frontmatterText)
     }
   } catch {
     // YAML parsing failed - try again after quoting problematic values
@@ -156,7 +168,7 @@ export function parseFrontmatter(
       const quotedText = quoteProblematicValues(frontmatterText)
       const parsed = parseYaml(quotedText) as FrontmatterData | null
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        frontmatter = parsed
+        frontmatter = withVersionText(parsed, frontmatterText)
       }
     } catch (retryError) {
       // Still failed - log for debugging so users can diagnose broken frontmatter

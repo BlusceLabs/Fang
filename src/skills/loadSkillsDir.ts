@@ -49,6 +49,7 @@ import { isPathGitignored } from '../utils/git/gitignore.js'
 import { logError } from '../utils/log.js'
 import {
   extractDescriptionFromMarkdown,
+  getProjectConfigRoot,
   getProjectDirsUpToHome,
   loadMarkdownFilesForSubdir,
   type MarkdownFile,
@@ -368,8 +369,8 @@ export function createSkillCommand({
         getSessionId(),
       )
 
-      // Security: MCP skills are remote and untrusted â€” never execute inline
-      // shell commands (!`â€¦` / ```! â€¦ ```) from their markdown body.
+      // Security: MCP skills are remote and untrusted — never execute inline
+      // shell commands (!`…` / ```! … ```) from their markdown body.
       // ${FANG_SKILL_DIR} is meaningless for MCP skills anyway.
       if (loadedFrom !== 'mcp') {
         finalContent = await executeShellCommandsInPrompt(
@@ -639,7 +640,13 @@ export const getSkillDirCommands = memoize(
   async (cwd: string): Promise<Command[]> => {
     const userSkillsDir = join(getFangConfigHomeDir(), 'skills')
     const managedSkillsDir = join(getManagedFilePath(), '.fang', 'skills')
-    const projectSkillsDirs = getProjectDirsUpToHome('skills', cwd)
+    // Repo-root `skills/` convention: <project root>/skills is loaded after
+    // the .fang/skills dirs so explicitly configured skills take precedence.
+    const rootSkillsDir = join(getProjectConfigRoot(cwd), 'skills')
+    const projectSkillsDirs = [
+      ...getProjectDirsUpToHome('skills', cwd),
+      rootSkillsDir,
+    ]
 
     logForDebugging(
       `Loading skills from: managed=${managedSkillsDir}, user=${userSkillsDir}, project=[${projectSkillsDirs.join(', ')}]`,
@@ -653,7 +660,7 @@ export const getSkillDirCommands = memoize(
 
     // --bare: skip auto-discovery (managed/user/project dir walks + legacy
     // commands-dir). Load ONLY explicit --add-dir paths. Bundled skills
-    // register separately. skillsLocked still applies â€” --bare is not a
+    // register separately. skillsLocked still applies — --bare is not a
     // policy bypass.
     if (isBareMode()) {
       if (additionalDirs.length === 0 || !projectSettingsEnabled) {
@@ -670,12 +677,12 @@ export const getSkillDirCommands = memoize(
           ),
         ),
       )
-      // No dedup needed â€” explicit dirs, user controls uniqueness.
+      // No dedup needed — explicit dirs, user controls uniqueness.
       return additionalSkillsNested.flat().map(s => s.skill)
     }
 
     // Load from /skills/ directories, additional dirs, and legacy /commands/ in parallel
-    // (all independent â€” different directories, no shared state)
+    // (all independent — different directories, no shared state)
     const [
       managedSkills,
       userSkills,
@@ -708,7 +715,7 @@ export const getSkillDirCommands = memoize(
         : Promise.resolve([]),
       // Legacy commands-as-skills goes through markdownConfigLoader with
       // subdir='commands', which our agents-only guard there skips. Block
-      // here when skills are locked â€” these ARE skills, regardless of the
+      // here when skills are locked — these ARE skills, regardless of the
       // directory they load from.
       skillsLocked ? Promise.resolve([]) : loadSkillsFromCommandsDir(cwd),
     ])
@@ -839,7 +846,7 @@ const skillsLoaded = createSignal()
 export function onDynamicSkillsLoaded(callback: () => void): () => void {
   // Wrap at subscribe time so a throwing listener is logged and skipped
   // rather than aborting skillsLoaded.emit() and breaking skill loading.
-  // Same callSafe pattern as growthbook.ts â€” createSignal.emit() has no
+  // Same callSafe pattern as growthbook.ts — createSignal.emit() has no
   // per-listener try/catch.
   return skillsLoaded.subscribe(() => {
     try {
@@ -876,7 +883,7 @@ export async function discoverSkillDirsForPaths(
     while (currentDir.startsWith(resolvedCwd + pathSep)) {
       const skillDir = join(currentDir, '.fang', 'skills')
 
-      // Skip if we've already checked this path (hit or miss) â€” avoids
+      // Skip if we've already checked this path (hit or miss) — avoids
       // repeating the same failed stat on every Read/Write/Edit call when
       // the directory doesn't exist (the common case).
       if (!dynamicSkillDirs.has(skillDir)) {
@@ -884,10 +891,10 @@ export async function discoverSkillDirsForPaths(
         try {
           await fs.stat(skillDir)
           // Skills dir exists. Before loading, check if the containing dir
-          // is gitignored â€” blocks e.g. node_modules/pkg/.fang/skills from
+          // is gitignored — blocks e.g. node_modules/pkg/.fang/skills from
           // loading silently. `git check-ignore` handles nested .gitignore,
           // .git/info/exclude, and global gitignore. Fails open outside a
-          // git repo (exit 128 â†’ false); the invocation-time trust dialog
+          // git repo (exit 128 → false); the invocation-time trust dialog
           // is the actual security boundary.
           if (await isPathGitignored(currentDir, resolvedCwd)) {
             logForDebugging(
@@ -897,7 +904,7 @@ export async function discoverSkillDirsForPaths(
           }
           newDirs.push(skillDir)
         } catch {
-          // Directory doesn't exist â€” already recorded above, continue
+          // Directory doesn't exist — already recorded above, continue
         }
       }
 

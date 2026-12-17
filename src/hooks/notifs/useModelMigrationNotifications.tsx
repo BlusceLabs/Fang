@@ -7,7 +7,7 @@ import { useStartupNotification } from './useStartupNotification.js';
 // a notification if the write happened within the last 3s (i.e. this launch).
 // Future model migrations: add an entry to MIGRATIONS below.
 const MIGRATIONS: ((c: GlobalConfig) => Notification | undefined)[] = [
-// Sonnet 4.5 â†’ 4.6 (pro/max/team premium)
+// Sonnet 4.5 → 4.6 (pro/max/team premium)
 c => {
   if (!recent(c.sonnet45To46MigrationTimestamp)) return;
   return {
@@ -18,7 +18,7 @@ c => {
     timeoutMs: 3000
   };
 },
-// Opus Pro â†’ default, or pinned 4.0/4.1 â†’ opus alias. Both land on the
+// Opus Pro → default, or pinned 4.0/4.1 → opus alias. Both land on the
 // current Opus default (4.6 for 1P).
 c => {
   const isLegacyRemap = Boolean(c.legacyOpusMigrationTimestamp);
@@ -26,7 +26,7 @@ c => {
   if (!recent(ts)) return;
   return {
     key: 'opus-pro-update',
-    text: isLegacyRemap ? 'Model updated to Opus 4.6 Â· Set FANG_DISABLE_LEGACY_MODEL_REMAP=1 to opt out' : 'Model updated to Opus 4.6',
+    text: isLegacyRemap ? 'Model updated to Opus 4.6 · Set FANG_DISABLE_LEGACY_MODEL_REMAP=1 to opt out' : 'Model updated to Opus 4.6',
     color: 'suggestion',
     priority: 'high',
     timeoutMs: isLegacyRemap ? 8000 : 3000

@@ -48,7 +48,7 @@ export async function installPluginsForHeadless(): Promise<boolean> {
 
   // Register seed marketplaces (FANG_PLUGIN_SEED_DIR) before diffing.
   // Idempotent; no-op if seed not configured. Without this, findMissingMarketplaces
-  // would see seed entries as missing â†’ clone â†’ defeats seed's purpose.
+  // would see seed entries as missing → clone → defeats seed's purpose.
   //
   // If registration changed state, clear caches so the early plugin-load pass
   // (which runs during CLI startup before this function) doesn't keep stale
@@ -69,7 +69,7 @@ export async function installPluginsForHeadless(): Promise<boolean> {
 
   // Declared now includes an implicit fang-plugins-official entry when any
   // enabled plugin references it (see getDeclaredMarketplaces). This routes
-  // the official marketplace through the same reconciler path as any other â€”
+  // the official marketplace through the same reconciler path as any other —
   // which composes correctly with FANG_PLUGIN_SEED_DIR: seed registers
   // it in known_marketplaces.json, reconciler diff sees it as upToDate, no clone.
   const declaredCount = Object.keys(getDeclaredMarketplaces()).length
@@ -80,7 +80,7 @@ export async function installPluginsForHeadless(): Promise<boolean> {
   }
 
   // Initialize from seedChanged so the caller (print.ts) calls
-  // refreshPluginState() â†’ clearCommandsCache/clearAgentDefinitionsCache
+  // refreshPluginState() → clearCommandsCache/clearAgentDefinitionsCache
   // when seed registration added marketplaces. Without this, the caller
   // only refreshes when an actual plugin install happened.
   let pluginsChanged = seedChanged
@@ -129,8 +129,8 @@ export async function installPluginsForHeadless(): Promise<boolean> {
         reconcileResult.installed.length + reconcileResult.updated.length
 
       // Clear caches so newly-installed marketplace plugins are discoverable.
-      // Plugin caching is the loader's job â€” after caches clear, the caller's
-      // refreshPluginState() â†’ loadAllPlugins() will cache any missing plugins
+      // Plugin caching is the loader's job — after caches clear, the caller's
+      // refreshPluginState() → loadAllPlugins() will cache any missing plugins
       // from the newly-materialized marketplaces.
       if (marketplacesChanged > 0) {
         clearMarketplacesCache()

@@ -18,12 +18,31 @@
 
 set -euo pipefail
 
+usage() {
+    cat <<'EOF'
+Fang setup - prepare a fresh checkout.
+
+Usage: scripts/setup.sh [options]
+
+Options:
+  --install-only   Install dependencies and exit (skips the native helper)
+  --skip-native    Install dependencies but skip the optional Rust helper
+  -h, --help       Show this help
+
+Requires bun on PATH (https://bun.sh). Dependencies come from bun.lock with
+`bun install --frozen-lockfile`; the optional native helper needs cargo.
+EOF
+}
+
 # Installers and CI install directly and never select setup options.
 install_only=false
+skip_native=false
 for option in "$@"; do
     case "$option" in
         --install-only) install_only=true ;;
-        *) printf 'Unknown setup option: %s\n' "$option" >&2; exit 2 ;;
+        --skip-native) skip_native=true ;;
+        -h|--help) usage; exit 0 ;;
+        *) printf 'Unknown setup option: %s\n\n' "$option" >&2; usage >&2; exit 2 ;;
     esac
 done
 
@@ -70,6 +89,12 @@ target="$os-$arch"
 pinned_bun="$(sed -n 's/.*"packageManager"[[:space:]]*:[[:space:]]*"bun@\([^"]*\)".*/\1/p' package.json | head -n 1)"
 [ -n "$pinned_bun" ] || { echo -e "${RED}✗${NC} no bun pin in package.json" >&2; exit 1; }
 
+if ! command -v bun >/dev/null 2>&1; then
+    echo -e "${RED}✗${NC} bun not found on PATH" >&2
+    echo "  Install Bun from https://bun.sh, then re-run setup." >&2
+    exit 1
+fi
+
 running_bun="$(bun --version)"
 # Windows executables print CRLF and command substitution only strips the LF.
 running_bun="${running_bun%$'\r'}"
@@ -101,13 +126,28 @@ fi
 # Optional native helper
 # ============================================================================
 
-if command -v cargo >/dev/null 2>&1; then
+if [ "$skip_native" = true ]; then
+    echo -e "${CYAN}→${NC} Skipping the native helper (--skip-native)."
+elif command -v cargo >/dev/null 2>&1; then
     echo -e "${CYAN}→${NC} Building the optional native helper..."
     if ! bash "$SCRIPT_DIR/build-rust.sh"; then
         echo -e "${YELLOW}!${NC} Native build failed - the TypeScript fallback will be used."
     fi
 else
     echo -e "${CYAN}→${NC} cargo not found - skipping native build (the TypeScript fallback will be used)."
+fi
+
+# The FFI bridge loads target/release first, then target/debug; report what the
+# CLI will actually find so a skipped or failed build is visible here.
+case "$os" in
+    linux) native_lib="$ROOT/crates/fang-utils/target/release/libfang_utils.so" ;;
+    darwin) native_lib="$ROOT/crates/fang-utils/target/release/libfang_utils.dylib" ;;
+    win32) native_lib="$ROOT/crates/fang-utils/target/release/fang_utils.dll" ;;
+esac
+if [ -f "$native_lib" ]; then
+    echo -e "${GREEN}✓${NC} Native helper available ($native_lib)"
+else
+    echo -e "${CYAN}→${NC} Native helper not built - Fang will use the TypeScript fallback."
 fi
 
 # ============================================================================

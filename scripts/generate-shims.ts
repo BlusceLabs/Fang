@@ -7,38 +7,76 @@
  *
  *   bun scripts/generate-shims.ts [--check]
  *
- * --check exits non-zero if any shim is missing or out of date (CI-friendly).
+ * --check exits non-zero if any shim is missing, out of date, or past its
+ * removeAfter version (CI-friendly).
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs'
 import { dirname, join, relative } from 'path'
-import { SHIMMED_MODULES, shimSource } from '../src/compat/shims.js'
+import {
+  SHIMMED_MODULES,
+  shimIsExpired,
+  shimSource,
+} from '../src/compat/shims.js'
 
 const root = join(import.meta.dir, '..')
 const srcDir = join(root, 'src')
 const check = process.argv.includes('--check')
 
+/** Specifier for compat/deprecation.js as written from a shim at `shimPath`. */
+function deprecationSpecifier(shimPath: string): string {
+  const target = relative(dirname(shimPath), join(srcDir, 'compat', 'deprecation.ts'))
+    .replace(/\\/g, '/')
+    .replace(/\.ts$/, '.js')
+  return target.startsWith('.') ? target : `./${target}`
+}
+const version = (
+  JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
+    version: string
+  }
+).version
+
 let stale = 0
 const entries = Object.entries(SHIMMED_MODULES)
 for (const [oldPath, entry] of entries) {
-  const shimFile = join(srcDir, oldPath)
-  const targetFile = join(srcDir, entry.target)
-  if (!existsSync(targetFile)) {
-    console.error(`shim target does not exist: ${entry.target} (for ${oldPath})`)
+  if (shimIsExpired(entry, version)) {
+    console.error(
+      `expired: ${oldPath} (removeAfter ${entry.removeAfter}, version ${version}) - delete the entry and the shim`,
+    )
     stale++
     continue
   }
 
-  // Specifier as written from the shim's directory, keeping the .js suffix
-  // used by the codebase's ESM imports.
-  const relativeTarget = relative(dirname(shimFile), targetFile)
-    .replace(/\\/g, '/')
-    .replace(/\.tsx?$/, '.js')
-  const specifier = relativeTarget.startsWith('.')
-    ? relativeTarget
-    : `./${relativeTarget}`
-  const source = shimSource(oldPath, entry, specifier)
+  const shimFile = join(srcDir, oldPath)
+  const relativeTargets: string[] = []
+  let missing = false
+  for (const source of entry.sources) {
+    const targetFile = join(srcDir, source.from)
+    if (!existsSync(targetFile)) {
+      console.error(`shim target does not exist: ${source.from} (for ${oldPath})`)
+      missing = true
+      break
+    }
+    // Specifier as written from the shim's directory, keeping the .js suffix
+    // used by the codebase's ESM imports.
+    const relativeTarget = relative(dirname(shimFile), targetFile)
+      .replace(/\\/g, '/')
+      .replace(/\.tsx?$/, '.js')
+    relativeTargets.push(
+      relativeTarget.startsWith('.') ? relativeTarget : `./${relativeTarget}`,
+    )
+  }
+  if (missing) {
+    stale++
+    continue
+  }
 
+  const source = shimSource(
+    oldPath,
+    entry,
+    relativeTargets,
+    deprecationSpecifier(join(srcDir, oldPath)),
+  )
   const current = existsSync(shimFile)
     ? readFileSync(shimFile, 'utf8')
     : undefined
@@ -51,13 +89,15 @@ for (const [oldPath, entry] of entries) {
   }
   mkdirSync(dirname(shimFile), { recursive: true })
   writeFileSync(shimFile, source, 'utf8')
-  console.log(`wrote ${oldPath} -> ${entry.target}`)
+  console.log(
+    `wrote ${oldPath} -> ${entry.sources.map(source => source.from).join(', ')}`,
+  )
 }
 
 console.log(
   check
     ? stale > 0
-      ? `${stale} shim(s) need regeneration`
+      ? `${stale} shim(s) need attention`
       : `all ${entries.length} shim(s) up to date`
     : `done (${entries.length} shim(s))`,
 )

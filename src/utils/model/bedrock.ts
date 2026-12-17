@@ -213,11 +213,11 @@ export type BedrockRegionPrefix = (typeof BEDROCK_REGION_PREFIXES)[number]
  * Extract the region prefix from a Bedrock cross-region inference model ID.
  * Handles both plain model IDs and full ARN format.
  * For example:
- * - "eu.anthropic.fang-sonnet-4-5-20250929-v1:0" â†’ "eu"
- * - "us.anthropic.fang-3-7-sonnet-20250219-v1:0" â†’ "us"
- * - "arn:aws:bedrock:ap-northeast-2:123:inference-profile/global.anthropic.fang-opus-4-6-v1" â†’ "global"
- * - "anthropic.fang-3-5-sonnet-20241022-v2:0" â†’ undefined (foundation model)
- * - "fang-sonnet-4-5-20250929" â†’ undefined (first-party format)
+ * - "eu.anthropic.fang-sonnet-4-5-20250929-v1:0" → "eu"
+ * - "us.anthropic.fang-3-7-sonnet-20250219-v1:0" → "us"
+ * - "arn:aws:bedrock:ap-northeast-2:123:inference-profile/global.anthropic.fang-opus-4-6-v1" → "global"
+ * - "anthropic.fang-3-5-sonnet-20241022-v2:0" → undefined (foundation model)
+ * - "fang-sonnet-4-5-20250929" → undefined (first-party format)
  */
 export function getBedrockRegionPrefix(
   modelId: string,
@@ -241,9 +241,9 @@ export function getBedrockRegionPrefix(
  * If the model is not a Bedrock model, it will be returned as-is.
  *
  * For example:
- * - applyBedrockRegionPrefix("us.anthropic.fang-sonnet-4-5-v1:0", "eu") â†’ "eu.anthropic.fang-sonnet-4-5-v1:0"
- * - applyBedrockRegionPrefix("anthropic.fang-sonnet-4-5-v1:0", "eu") â†’ "eu.anthropic.fang-sonnet-4-5-v1:0"
- * - applyBedrockRegionPrefix("fang-sonnet-4-5-20250929", "eu") â†’ "fang-sonnet-4-5-20250929" (not a Bedrock model)
+ * - applyBedrockRegionPrefix("us.anthropic.fang-sonnet-4-5-v1:0", "eu") → "eu.anthropic.fang-sonnet-4-5-v1:0"
+ * - applyBedrockRegionPrefix("anthropic.fang-sonnet-4-5-v1:0", "eu") → "eu.anthropic.fang-sonnet-4-5-v1:0"
+ * - applyBedrockRegionPrefix("fang-sonnet-4-5-20250929", "eu") → "fang-sonnet-4-5-20250929" (not a Bedrock model)
  */
 export function applyBedrockRegionPrefix(
   modelId: string,

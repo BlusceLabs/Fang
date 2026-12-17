@@ -30,7 +30,7 @@ if (process.env.FANG_REMOTE === 'true') {
 
 // Harness-science L0 ablation baseline. Inlined here (not init.ts) because
 // BashTool/AgentTool/PowerShellTool capture DISABLE_BACKGROUND_TASKS into
-// module-level consts at import time â€” init() runs too late. feature() gate
+// module-level consts at import time — init() runs too late. feature() gate
 // DCEs this entire block from external builds.
 // eslint-disable-next-line custom-rules/no-top-level-side-effects, custom-rules/no-process-env-top-level
 if (feature('ABLATION_BASELINE') && process.env.FANG_ABLATION_BASELINE) {
@@ -114,9 +114,9 @@ async function main(): Promise<void> {
     return
   }
 
-  // Fast-path for `--daemon-worker=<kind>` (internal â€” supervisor spawns this).
+  // Fast-path for `--daemon-worker=<kind>` (internal — supervisor spawns this).
   // Must come before the daemon subcommand check: spawned per-worker, so
-  // perf-sensitive. No enableConfigs(), no analytics sinks at this layer â€”
+  // perf-sensitive. No enableConfigs(), no analytics sinks at this layer —
   // workers are lean. If a worker kind needs configs/auth (assistant will),
   // it calls them inside its run() fn.
   if (feature('DAEMON') && args[0] === '--daemon-worker') {
@@ -148,7 +148,7 @@ async function main(): Promise<void> {
     const { bridgeMain } = await import('../bridge/bridgeMain.js')
     const { exitWithError } = await import('../utils/process.js')
 
-    // Auth check must come before the GrowthBook gate check â€” without auth,
+    // Auth check must come before the GrowthBook gate check — without auth,
     // GrowthBook has no user context and would return a stale/default false.
     // getBridgeDisabledReason awaits GB init, so the returned value is fresh
     // (not the stale disk cache), but init still needs auth headers to work.
@@ -235,7 +235,7 @@ async function main(): Promise<void> {
     profileCheckpoint('cli_templates_path')
     const { templatesMain } = await import('../cli/handlers/templateJobs.js')
     await templatesMain(args)
-    // process.exit (not return) â€” mountFleetView's Ink TUI can leave event
+    // process.exit (not return) — mountFleetView's Ink TUI can leave event
     // loop handles that prevent natural exit.
     // eslint-disable-next-line custom-rules/no-process-exit
     process.exit(0)

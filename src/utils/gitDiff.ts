@@ -195,7 +195,7 @@ export function parseGitNumstat(stdout: string): NumstatResult {
  * Applies limits:
  * - MAX_FILES: stop after this many files
  * - Files >1MB: skipped entirely (not in result map)
- * - Files â‰¤1MB: parsed but limited to MAX_LINES_PER_FILE lines
+ * - Files ≤1MB: parsed but limited to MAX_LINES_PER_FILE lines
  */
 export function parseGitDiff(
   stdout: string,

@@ -75,7 +75,7 @@ async function resolveOne(att: InboundAttachment): Promise<string | undefined> {
   let data: Buffer
   try {
     // getOauthConfig() (via getBridgeBaseUrl) throws on a non-allowlisted
-    // FANG_CUSTOM_OAUTH_URL â€” keep it inside the try so a bad
+    // FANG_CUSTOM_OAUTH_URL — keep it inside the try so a bad
     // FedStart URL degrades to "no @path" instead of crashing print.ts's
     // reader loop (which has no catch around the await).
     const url = `${getBridgeBaseUrl()}/api/oauth/files/${encodeURIComponent(att.file_uuid)}/content`
@@ -96,7 +96,7 @@ async function resolveOne(att: InboundAttachment): Promise<string | undefined> {
   }
 
   // uuid-prefix makes collisions impossible across messages and within one
-  // (same filename, different files). 8 chars is enough â€” this isn't security.
+  // (same filename, different files). 8 chars is enough — this isn't security.
   const safeName = sanitizeFileName(att.file_name)
   const prefix = (
     att.file_uuid.slice(0, 8) || randomUUID().slice(0, 8)
@@ -112,7 +112,7 @@ async function resolveOne(att: InboundAttachment): Promise<string | undefined> {
     return undefined
   }
 
-  debug(`resolved ${att.file_uuid} â†’ ${outPath} (${data.length} bytes)`)
+  debug(`resolved ${att.file_uuid} → ${outPath} (${data.length} bytes)`)
   return outPath
 }
 
@@ -128,14 +128,14 @@ export async function resolveInboundAttachments(
   const paths = await Promise.all(attachments.map(resolveOne))
   const ok = paths.filter((p): p is string => p !== undefined)
   if (ok.length === 0) return ''
-  // Quoted form â€” extractAtMentionedFiles truncates unquoted @refs at the
+  // Quoted form — extractAtMentionedFiles truncates unquoted @refs at the
   // first space, which breaks any home dir with spaces (/Users/John Smith/).
   return ok.map(p => `@"${p}"`).join(' ') + ' '
 }
 
 /**
  * Prepend @path refs to content, whichever form it's in.
- * Targets the LAST text block â€” processUserInputBase reads inputString
+ * Targets the LAST text block — processUserInputBase reads inputString
  * from processedBlocks[processedBlocks.length - 1], so putting refs in
  * block[0] means they're silently ignored for [text, image] content.
  */
@@ -156,13 +156,13 @@ export function prependPathRefs(
       ]
     }
   }
-  // No text block â€” append one at the end so it's last.
+  // No text block — append one at the end so it's last.
   return [...content, { type: 'text', text: prefix.trimEnd() }]
 }
 
 /**
  * Convenience: extract + resolve + prepend. No-op when the message has no
- * file_attachments field (fast path â€” no network, returns same reference).
+ * file_attachments field (fast path — no network, returns same reference).
  */
 export async function resolveAndPrepend(
   msg: unknown,

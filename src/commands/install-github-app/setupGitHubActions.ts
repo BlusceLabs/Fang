@@ -99,9 +99,9 @@ async function createWorkflowFile(
 
     const helpText =
       '\n\nNeed help? Common issues:\n' +
-      'Â· Permission denied â†’ Run: gh auth refresh -h github.com -s repo,workflow\n' +
-      'Â· Not authorized â†’ Ensure you have admin access to the repository\n' +
-      'Â· For manual setup â†’ Visit: https://github.com/anthropics/claude-code-action'
+      '· Permission denied → Run: gh auth refresh -h github.com -s repo,workflow\n' +
+      '· Not authorized → Ensure you have admin access to the repository\n' +
+      '· For manual setup → Visit: https://github.com/anthropics/claude-code-action'
 
     throw new Error(
       `Failed to create workflow file ${workflowPath}: ${createFileResult.stderr}${helpText}`,
@@ -272,9 +272,9 @@ export async function setupGitHubActions(
 
         const helpText =
           '\n\nNeed help? Common issues:\n' +
-          'Â· Permission denied â†’ Run: gh auth refresh -h github.com -s repo\n' +
-          'Â· Not authorized â†’ Ensure you have admin access to the repository\n' +
-          'Â· For manual setup â†’ Visit: https://github.com/anthropics/claude-code-action'
+          '· Permission denied → Run: gh auth refresh -h github.com -s repo\n' +
+          '· Not authorized → Ensure you have admin access to the repository\n' +
+          '· For manual setup → Visit: https://github.com/anthropics/claude-code-action'
 
         throw new Error(
           `Failed to set API key secret: ${setSecretResult.stderr || 'Unknown error'}${helpText}`,

@@ -18,6 +18,11 @@ import { dirname, join } from 'path'
 import { getFangConfigHomeDir } from '../utils/envUtils.js'
 import { isProcessRunning } from '../utils/genericProcessUtils.js'
 import { jsonParse, jsonStringify } from '../utils/slowOperations.js'
+import { STARTUP_LEASE_FILE_ENV } from '../utils/startupProgress.js'
+import {
+  resolveStartupWatchdogConfig,
+  watchWorkerStartup,
+} from './startupWatchdog.js'
 import { listWorkerKinds } from './workerRegistry.js'
 
 /** Shape of daemon.json (all fields optional). */
@@ -142,11 +147,33 @@ async function startDaemon(): Promise<void> {
   const children = new Map<string, WorkerState>()
 
   const spawnWorker = (kind: string): ChildProcess => {
+    // The startup watchdog leases through a file the worker can write before
+    // it loads the app; the supervisor watches for readiness or expiry.
+    const leaseDir = join(configDir(), 'daemon')
+    mkdirSync(leaseDir, { recursive: true })
+    const leaseFile = join(
+      leaseDir,
+      `startup-${kind}-${process.pid}-${Date.now()}.lease`,
+    )
     const child = spawn(process.execPath, [entry, '--daemon-worker', kind], {
       cwd: config.cwd ?? process.cwd(),
-      env: { ...process.env, FANG_SESSION_KIND: 'daemon-worker' },
+      env: {
+        ...process.env,
+        FANG_SESSION_KIND: 'daemon-worker',
+        [STARTUP_LEASE_FILE_ENV]: leaseFile,
+      },
       stdio: ['ignore', 'pipe', 'pipe'],
     })
+    const watchdog = resolveStartupWatchdogConfig()
+    if (watchdog.enabled) {
+      watchWorkerStartup(child, leaseFile, {
+        timeoutMs: watchdog.timeoutMs,
+        onExpire: detail =>
+          appendLog(
+            `[${kind}] startup watchdog fired: ${detail}; killing worker for restart`,
+          ),
+      })
+    }
     child.stdout?.on('data', (chunk: Buffer) => {
       appendLog(`[${kind}] ${chunk.toString('utf8').trimEnd()}`)
     })
@@ -210,7 +237,7 @@ async function stopDaemon(): Promise<void> {
     return
   }
 
-  process.stderr.write(`Stopping daemon (pid ${info.pid})â€¦\n`)
+  process.stderr.write(`Stopping daemon (pid ${info.pid})…\n`)
   try {
     process.kill(info.pid, 'SIGTERM')
   } catch {

@@ -97,7 +97,7 @@ export async function installOAuthTokens(tokens: OAuthTokens): Promise<void> {
       logForDebugging(String(err), { level: 'error' }),
     )
   } else {
-    // API key creation is critical for Console users â€” let it throw.
+    // API key creation is critical for Console users — let it throw.
     const apiKey = await createAndStoreApiKey(tokens.accessToken)
     if (!apiKey) {
       throw new Error(
@@ -128,7 +128,7 @@ export async function authLogin({
   }
 
   const settings = getInitialSettings()
-  // forceLoginMethod is a hard constraint (enterprise setting) â€” matches ConsoleOAuthFlow behavior.
+  // forceLoginMethod is a hard constraint (enterprise setting) — matches ConsoleOAuthFlow behavior.
   // Without it, --console selects Console; --fangai (or no flag) selects fang.ai.
   const loginWithFangAi = settings.forceLoginMethod
     ? settings.forceLoginMethod === 'claudeai'
@@ -163,7 +163,7 @@ export async function authLogin({
         process.exit(1)
       }
 
-      // Mark onboarding complete â€” interactive paths handle this via
+      // Mark onboarding complete — interactive paths handle this via
       // the Onboarding component, but the env var path skips it.
       saveGlobalConfig(current => {
         if (current.hasCompletedOnboarding) return current
@@ -194,7 +194,7 @@ export async function authLogin({
 
     const result = await oauthService.startOAuthFlow(
       async url => {
-        process.stdout.write('Opening browser to sign inâ€¦\n')
+        process.stdout.write('Opening browser to sign in…\n')
         process.stdout.write(`If the browser didn't open, visit: ${url}\n`)
       },
       {

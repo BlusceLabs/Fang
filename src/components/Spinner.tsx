@@ -123,21 +123,21 @@ type Props = {
 // violate Rules of Hooks (the inner variant calls ~10 more hooks).
 export function SpinnerWithVerb(props: Props): React.ReactNode {
   const isBriefOnly = useAppState(s => s.isBriefOnly)
-  // REPL overrides isBriefOnlyâ†’false when viewing a teammate transcript
+  // REPL overrides isBriefOnly→false when viewing a teammate transcript
   // (see isBriefOnly={viewedTeammateTask ? false : isBriefOnly}). That
-  // prop isn't threaded here, so replicate the gate from the store â€”
+  // prop isn't threaded here, so replicate the gate from the store —
   // teammate view needs the real spinner (which shows teammate status).
   const viewingAgentTaskId = useAppState(s => s.viewingAgentTaskId)
-  // Hoisted to mount-time â€” this component re-renders at animation framerate.
+  // Hoisted to mount-time — this component re-renders at animation framerate.
   const briefEnvEnabled =
     feature('KAIROS') || feature('KAIROS_BRIEF')
       ? // biome-ignore lint/correctness/useHookAtTopLevel: feature() is a compile-time constant
         useMemo(() => isEnvTruthy(process.env.FANG_BRIEF), [])
       : false
 
-  // Runtime gate mirrors isBriefEnabled() but inlined â€” importing from
+  // Runtime gate mirrors isBriefEnabled() but inlined — importing from
   // BriefTool.ts would leak tool-name strings into external builds. Single
-  // spinner instance â†’ hooks stay unconditional (two subs, negligible).
+  // spinner instance → hooks stay unconditional (two subs, negligible).
   if (
     (feature('KAIROS') || feature('KAIROS_BRIEF')) &&
     (getKairosActive() ||
@@ -175,7 +175,7 @@ function SpinnerWithVerbInner({
   const reducedMotion = settings.prefersReducedMotion ?? false
 
   // NOTE: useAnimationFrame(50) lives in SpinnerAnimationRow, not here.
-  // This component only re-renders when props or app state change â€”
+  // This component only re-renders when props or app state change —
   // it is no longer on the 50ms clock. All `time`-derived values
   // (frame, glimmer, stalled intensity, token counter, thinking shimmer,
   // elapsed-time timer) are computed inside the child.
@@ -259,7 +259,7 @@ function SpinnerWithVerbInner({
     foregroundedTeammate && !foregroundedTeammate.isIdle
       ? (foregroundedTeammate.spinnerVerb ?? randomVerb)
       : leaderVerb
-  const message = effectiveVerb + 'â€¦'
+  const message = effectiveVerb + '…'
 
   // Track CLI activity when spinner is active
   useEffect(() => {
@@ -293,7 +293,7 @@ function SpinnerWithVerbInner({
     }
   }
 
-  // Stale read of the refs for showBtwTip below â€” we're off the 50ms clock
+  // Stale read of the refs for showBtwTip below — we're off the 50ms clock
   // so this only updates when props/app state change, which is sufficient for
   // a coarse 30s threshold.
   const elapsedSnapshot =
@@ -303,7 +303,7 @@ function SpinnerWithVerbInner({
         totalPausedMsRef.current
       : Date.now() - loadingStartTimeRef.current - totalPausedMsRef.current
 
-  // Leader token count for TeammateSpinnerTree â€” read raw (non-animated) from
+  // Leader token count for TeammateSpinnerTree — read raw (non-animated) from
   // the ref. The tree is only shown when teammates are running; teammate
   // progress updates to s.tasks trigger re-renders that keep this fresh.
   const leaderTokenCount = Math.round(responseLengthRef.current / 4)
@@ -314,7 +314,7 @@ function SpinnerWithVerbInner({
   const shimmerColor = overrideShimmerColor ?? defaultShimmerColor
 
   // Compute TTFT string here (off the 50ms animation clock) and pass to
-  // SpinnerAnimationRow so it folds into the `(thought for Ns Â· ...)` status
+  // SpinnerAnimationRow so it folds into the `(thought for Ns · ...)` status
   // line instead of taking a separate row. apiMetricsRef is a ref so this
   // doesn't trigger re-renders; we pick up updates on the parent's ~25x/turn
   // re-render cadence, same as the old ApiMetricsLine did.
@@ -328,7 +328,7 @@ function SpinnerWithVerbInner({
   }
 
   // When leader is idle but teammates are running (and we're viewing the leader),
-  // show a static dim idle display instead of the animated spinner â€” otherwise
+  // show a static dim idle display instead of the animated spinner — otherwise
   // useStalledAnimation detects no new tokens after 3s and turns the spinner red.
   if (leaderIsIdle && hasRunningTeammates && !foregroundedTeammate) {
     return (
@@ -336,7 +336,7 @@ function SpinnerWithVerbInner({
         <Box flexDirection="row" flexWrap="wrap" marginTop={1} width="100%">
           <Text dimColor>
             {TEARDROP_ASTERISK} Idle
-            {!allIdle && ' Â· teammates running'}
+            {!allIdle && ' · teammates running'}
           </Text>
         </Box>
         {showSpinnerTree && (
@@ -393,7 +393,7 @@ function SpinnerWithVerbInner({
         ? "Use /btw to ask a quick side question without interrupting Fang's current work"
         : spinnerTip
 
-  // Budget text (ant-only) â€” shown above the tip line
+  // Budget text (ant-only) — shown above the tip line
   let budgetText: string | null = null
   if (feature('TOKEN_BUDGET')) {
     const budget = getCurrentTurnTokenBudget()
@@ -485,7 +485,7 @@ function SpinnerWithVerbInner({
 // Brief/assistant mode spinner: single status line. PromptInput drops its
 // own marginTop when isBriefOnly is active, so this component owns the
 // 2-row footprint between messages and input. Footprint is [blank, content]
-// â€” one blank row above (breathing room under the messages list), spinner
+// — one blank row above (breathing room under the messages list), spinner
 // flush against the input bar. PromptInput's absolute-positioned
 // Notifications overlay compensates with marginTop=-2 in brief mode
 // (PromptInput.tsx:~2928) so it floats into the blank row above the
@@ -516,7 +516,7 @@ function BriefSpinner({
   }, [mode])
 
   // Drive both dot cycle and shimmer from the shared clock. The viewport
-  // ref is unused â€” the spinner unmounts on turn end so viewport-based
+  // ref is unused — the spinner unmounts on turn end so viewport-based
   // pausing isn't needed.
   const [, time] = useAnimationFrame(reducedMotion ? null : 120)
 
@@ -529,7 +529,7 @@ function BriefSpinner({
       s.remoteBackgroundTaskCount,
   )
 
-  // Connection trouble overrides the verb â€” `fang assistant` is a pure viewer,
+  // Connection trouble overrides the verb — `fang assistant` is a pure viewer,
   // nothing useful is happening while the WS is down.
   const showConnWarning =
     connStatus === 'reconnecting' || connStatus === 'disconnected'
@@ -539,7 +539,7 @@ function BriefSpinner({
   // Dots padded to a fixed 3 columns so the right-aligned count doesn't
   // jitter as the cycle advances.
   const dotFrame = Math.floor(time / 300) % 3
-  const dots = reducedMotion ? 'â€¦  ' : '.'.repeat(dotFrame + 1).padEnd(3)
+  const dots = reducedMotion ? '…  ' : '.'.repeat(dotFrame + 1).padEnd(3)
 
   // Shimmer: reverse-sweep highlight across the verb. Skip for connection
   // warnings (shimmer reads as "working"; Reconnecting/Disconnected is not).
@@ -552,7 +552,7 @@ function BriefSpinner({
 
   const { columns } = useTerminalSize()
   const rightText = runningCount > 0 ? `${runningCount} in background` : ''
-  // Manual right-align via space padding â€” flexGrow spacers inside
+  // Manual right-align via space padding — flexGrow spacers inside
   // FullscreenLayout's `main` slot don't resolve a width and caused the
   // diff engine to miss dot-frame updates.
   const leftWidth = (showConnWarning ? stringWidth(connText) : verbWidth) + 3
@@ -596,7 +596,7 @@ export function BriefIdleStatus(): React.ReactNode {
   const showConnWarning =
     connStatus === 'reconnecting' || connStatus === 'disconnected'
   const connText =
-    connStatus === 'reconnecting' ? 'Reconnectingâ€¦' : 'Disconnected'
+    connStatus === 'reconnecting' ? 'Reconnecting…' : 'Disconnected'
   const leftText = showConnWarning ? connText : ''
   const rightText = runningCount > 0 ? `${runningCount} in background` : ''
 
@@ -630,7 +630,7 @@ export function Spinner(): React.ReactNode {
   if (reducedMotion) {
     return (
       <Box ref={ref} flexWrap="wrap" height={1} width={2}>
-        <Text color="text">â—</Text>
+        <Text color="text">●</Text>
       </Box>
     )
   }

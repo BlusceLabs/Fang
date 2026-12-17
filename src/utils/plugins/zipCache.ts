@@ -15,18 +15,18 @@
  *
  * Directory structure of the zip cache:
  * /mnt/plugins-cache/
- *   â”œâ”€â”€ known_marketplaces.json
- *   â”œâ”€â”€ installed_plugins.json
- *   â”œâ”€â”€ marketplaces/
- *   â”‚   â”œâ”€â”€ official-marketplace.json
- *   â”‚   â””â”€â”€ company-marketplace.json
- *   â””â”€â”€ plugins/
- *       â”œâ”€â”€ official-marketplace/
- *       â”‚   â””â”€â”€ plugin-a/
- *       â”‚       â””â”€â”€ 1.0.0.zip
- *       â””â”€â”€ company-marketplace/
- *           â””â”€â”€ plugin-b/
- *               â””â”€â”€ 2.1.3.zip
+ *   ├── known_marketplaces.json
+ *   ├── installed_plugins.json
+ *   ├── marketplaces/
+ *   │   ├── official-marketplace.json
+ *   │   └── company-marketplace.json
+ *   └── plugins/
+ *       ├── official-marketplace/
+ *       │   └── plugin-a/
+ *       │       └── 1.0.0.zip
+ *       └── company-marketplace/
+ *           └── plugin-b/
+ *               └── 2.1.3.zip
  */
 
 import { randomBytes } from 'crypto'
@@ -208,7 +208,7 @@ type ZipEntry = [Uint8Array, { os: number; attrs: number }]
  * Create a ZIP archive from a directory.
  * Resolves symlinks to actual file contents (replaces symlinks with real data).
  * Stores Unix mode bits in external_attr so extractZipToDirectory can restore
- * +x â€” otherwise the round-trip (git clone â†’ zip â†’ extract) loses exec bits.
+ * +x — otherwise the round-trip (git clone → zip → extract) loses exec bits.
  *
  * @param sourceDir - Directory to zip
  * @returns ZIP file as Uint8Array
@@ -247,7 +247,7 @@ async function collectFilesForZip(
   }
 
   // Track visited directories by dev+ino to detect symlink cycles.
-  // bigint: true is required â€” on Windows NTFS, the file index packs a 16-bit
+  // bigint: true is required — on Windows NTFS, the file index packs a 16-bit
   // sequence number into the high bits. Once that sequence exceeds ~32 (very
   // common on a busy CI runner that churns through temp files), the value
   // exceeds Number.MAX_SAFE_INTEGER and two adjacent directories round to the
@@ -296,7 +296,7 @@ async function collectFilesForZip(
         if (targetStat.isDirectory()) {
           continue
         }
-        // Symlinked file â€” read its contents below
+        // Symlinked file — read its contents below
         fileStat = targetStat
       } catch {
         continue // broken symlink
@@ -308,7 +308,7 @@ async function collectFilesForZip(
     } else if (fileStat.isFile()) {
       try {
         const content = await readFile(fullPath)
-        // os=3 (Unix) + st_mode in high 16 bits of external_attr â€” this is
+        // os=3 (Unix) + st_mode in high 16 bits of external_attr — this is
         // what parseZipModes reads back on extraction. fileStat is already
         // in hand from the lstat/stat above, so no extra syscall.
         files[relPath] = [
@@ -334,7 +334,7 @@ export async function extractZipToDirectory(
 ): Promise<void> {
   const zipBuf = await getFsImplementation().readFileBytes(zipPath)
   const files = await unzipFile(zipBuf)
-  // fflate doesn't surface external_attr â€” parse the central directory so
+  // fflate doesn't surface external_attr — parse the central directory so
   // exec bits survive extraction (hooks/scripts need +x to run via `sh -c`).
   const modes = parseZipModes(zipBuf)
 
@@ -352,7 +352,7 @@ export async function extractZipToDirectory(
     await writeFile(fullPath, data)
     const mode = modes[relPath]
     if (mode && mode & 0o111) {
-      // Swallow EPERM/ENOTSUP (NFS root_squash, some FUSE mounts) â€” losing +x
+      // Swallow EPERM/ENOTSUP (NFS root_squash, some FUSE mounts) — losing +x
       // is the pre-PR behavior and better than aborting mid-extraction.
       await chmod(fullPath, mode & 0o777).catch(() => {})
     }
@@ -364,7 +364,7 @@ export async function extractZipToDirectory(
 }
 
 /**
- * Convert a plugin directory to a ZIP in-place: zip â†’ atomic write â†’ delete dir.
+ * Convert a plugin directory to a ZIP in-place: zip → atomic write → delete dir.
  * Both call sites (cacheAndRegisterPlugin, copyPluginToVersionedCache) need the
  * same sequence; getting it wrong (non-atomic write, forgetting rm) corrupts cache.
  */
@@ -391,12 +391,12 @@ export function getMarketplaceJsonRelativePath(
 /**
  * Check if a marketplace source type is supported by zip cache mode.
  *
- * Supported sources write to `join(cacheDir, name)` â€” syncMarketplacesToZipCache
+ * Supported sources write to `join(cacheDir, name)` — syncMarketplacesToZipCache
  * reads marketplace.json from that installLocation, source-type-agnostic.
  * - github/git/url: clone to temp, rename into cacheDir
  * - settings: write synthetic marketplace.json directly to cacheDir (no fetch)
  *
- * Excluded: file/directory (installLocation is the user's path OUTSIDE cacheDir â€”
+ * Excluded: file/directory (installLocation is the user's path OUTSIDE cacheDir —
  * nonsensical in ephemeral containers), npm (node_modules bloat on Filestore mount).
  */
 export function isMarketplaceSourceSupportedByZipCache(

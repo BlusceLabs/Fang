@@ -95,7 +95,7 @@ export function renderToolUseMessage(
       const label = extractBashCommentLabel(command)
       if (label) {
         return label.length > MAX_COMMAND_DISPLAY_CHARS
-          ? label.slice(0, MAX_COMMAND_DISPLAY_CHARS) + 'â€¦'
+          ? label.slice(0, MAX_COMMAND_DISPLAY_CHARS) + '…'
           : label
       }
     }
@@ -116,7 +116,7 @@ export function renderToolUseMessage(
         truncated = truncated.slice(0, MAX_COMMAND_DISPLAY_CHARS)
       }
 
-      return <Text>{truncated.trim()}â€¦</Text>
+      return <Text>{truncated.trim()}…</Text>
     }
   }
 
@@ -142,7 +142,7 @@ export function renderToolUseProgressMessage(
   if (!lastProgress || !lastProgress.data) {
     return (
       <MessageResponse height={1}>
-        <Text dimColor>Runningâ€¦</Text>
+        <Text dimColor>Running…</Text>
       </MessageResponse>
     )
   }
@@ -166,7 +166,7 @@ export function renderToolUseProgressMessage(
 export function renderToolUseQueuedMessage(): React.ReactNode {
   return (
     <MessageResponse height={1}>
-      <Text dimColor>Waitingâ€¦</Text>
+      <Text dimColor>Waiting…</Text>
     </MessageResponse>
   )
 }

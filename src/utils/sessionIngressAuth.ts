@@ -24,7 +24,7 @@ function getTokenFromFileDescriptor(): string | null {
 
   const fdEnv = process.env.FANG_WEBSOCKET_AUTH_FILE_DESCRIPTOR
   if (!fdEnv) {
-    // No FD env var Ã¢â‚¬â€ either we're not in CCR, or we're a subprocess whose
+    // No FD env var — either we're not in CCR, or we're a subprocess whose
     // parent stripped the (useless) FD env var. Try the well-known file.
     const path =
       process.env.FANG_SESSION_INGRESS_TOKEN_FILE ??
@@ -74,7 +74,7 @@ function getTokenFromFileDescriptor(): string | null {
       `Failed to read token from file descriptor ${fd}: ${errorMessage(error)}`,
       { level: 'error' },
     )
-    // FD env var was set but read failed Ã¢â‚¬â€ typically a subprocess that
+    // FD env var was set but read failed — typically a subprocess that
     // inherited the env var but not the FD (ENXIO). Try the well-known file.
     const path =
       process.env.FANG_SESSION_INGRESS_TOKEN_FILE ??
@@ -89,12 +89,12 @@ function getTokenFromFileDescriptor(): string | null {
  * Get session ingress authentication token.
  *
  * Priority order:
- *  1. Environment variable (FANG_SESSION_ACCESS_TOKEN) Ã¢â‚¬â€ set at spawn time,
+ *  1. Environment variable (FANG_SESSION_ACCESS_TOKEN) — set at spawn time,
  *     updated in-process via updateSessionIngressAuthToken or
  *     update_environment_variables stdin message from the parent bridge process.
- *  2. File descriptor (legacy path) Ã¢â‚¬â€ FANG_WEBSOCKET_AUTH_FILE_DESCRIPTOR,
+ *  2. File descriptor (legacy path) — FANG_WEBSOCKET_AUTH_FILE_DESCRIPTOR,
  *     read once and cached.
- *  3. Well-known file Ã¢â‚¬â€ FANG_SESSION_INGRESS_TOKEN_FILE env var path, or
+ *  3. Well-known file — FANG_SESSION_INGRESS_TOKEN_FILE env var path, or
  *     /home/fang/.fang/remote/.session_ingress_token. Covers subprocesses
  *     that can't inherit the FD.
  */

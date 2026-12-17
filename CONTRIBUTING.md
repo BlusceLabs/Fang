@@ -43,5 +43,12 @@ bun run typecheck   # required before opening a pull request
 bun run dev         # run the CLI from source
 ```
 
+`bun install` points git at the checked-in hooks in `.githooks/` (pre-commit:
+generated-shim check and rustfmt on staged files; pre-push: typecheck and
+`bun run check`). Set `FANG_SKIP_HOOKS=1` to bypass them.
+
+`bun run sandbox -- <command>` runs a command against a throwaway Fang home
+(`--keep` preserves it), so experiments never touch your real `~/.fang`.
+
 There is no test suite in this checkout yet, so `bun run typecheck` is the gate. Match the
 style of the surrounding code and update documentation when behavior changes.

@@ -248,7 +248,7 @@ export const inputSchema = lazySchema(() => {
   // "schema shows a no-op param" (gate flips on mid-session: param ignored
   // by forceAsync) or "schema hides a param that would've worked" (gate
   // flips off mid-session: everything still runs async via memoized
-  // forceAsync). No Zod rejection, no crash Ã¢â‚¬â€ unlike requiredÃ¢â€ â€™optional.
+  // forceAsync). No Zod rejection, no crash — unlike required→optional.
   return isBackgroundTasksDisabled || isForkSubagentEnabled()
     ? schema.omit({ run_in_background: true })
     : schema
@@ -316,7 +316,7 @@ type TeammateSpawnedOutput = {
 
 // Combined output type including both public and internal types
 // Note: TeammateSpawnedOutput type is fine - TypeScript types are erased at compile time
-// Private type for remote-launched results Ã¢â‚¬â€ excluded from exported schema
+// Private type for remote-launched results — excluded from exported schema
 // like TeammateSpawnedOutput for dead code elimination purposes. Exported
 // for UI.tsx to do proper discriminated-union narrowing instead of ad-hoc casts.
 export type RemoteLaunchedOutput = {
@@ -424,12 +424,12 @@ export const AgentTool = buildTool({
     }
 
     // Teammates (in-process or tmux) passing `name` would trigger spawnTeammate()
-    // below, but TeamFile.members is a flat array with one leadAgentId Ã¢â‚¬â€ nested
+    // below, but TeamFile.members is a flat array with one leadAgentId — nested
     // teammates land in the roster with no provenance and confuse the lead.
     const teamName = resolveTeamName({ team_name }, appState)
     if (isTeammate() && teamName && name) {
       throw new Error(
-        'Teammates cannot spawn other teammates Ã¢â‚¬â€ the team roster is flat. To spawn a subagent instead, omit the `name` parameter.',
+        'Teammates cannot spawn other teammates — the team roster is flat. To spawn a subagent instead, omit the `name` parameter.',
       )
     }
     // In-process teammates cannot spawn background agents (their lifecycle is
@@ -493,7 +493,7 @@ export const AgentTool = buildTool({
     if (isForkPath) {
       // Recursive fork guard: fork children keep the Agent tool in their
       // pool for cache-identical tool defs, so reject fork attempts at call
-      // time. Primary check is querySource (compaction-resistant Ã¢â‚¬â€ set on
+      // time. Primary check is querySource (compaction-resistant — set on
       // context.options at spawn time, survives autocompact's message
       // rewrite). Message-scan fallback catches any path where querySource
       // wasn't threaded.
@@ -558,7 +558,7 @@ export const AgentTool = buildTool({
       )
     }
 
-    // Capture for type narrowing Ã¢â‚¬â€ `let selectedAgent` prevents TS from
+    // Capture for type narrowing — `let selectedAgent` prevents TS from
     // narrowing property types across the if-else assignment above.
     const requiredMcpServers = selectedAgent.requiredMcpServers
 
@@ -587,7 +587,7 @@ export const AgentTool = buildTool({
           currentAppState = toolUseContext.getAppState()
 
           // Early exit: if any required server has already failed, no point
-          // waiting for other pending servers Ã¢â‚¬â€ the check will fail regardless.
+          // waiting for other pending servers — the check will fail regardless.
           const hasFailedRequiredServer = currentAppState.mcp.clients.some(
             c =>
               c.type === 'failed' &&
@@ -669,7 +669,7 @@ export const AgentTool = buildTool({
     // Resolve effective isolation mode (explicit param overrides agent def)
     const effectiveIsolation = isolation ?? selectedAgent.isolation
 
-    // Remote isolation: delegate to CCR. Gated ant-only Ã¢â‚¬â€ the guard enables
+    // Remote isolation: delegate to CCR. Gated ant-only — the guard enables
     // dead code elimination of the entire block for external builds.
     if (process.env.USER_TYPE === 'ant' && effectiveIsolation === 'remote') {
       const eligibility = await checkRemoteAgentEligibility()
@@ -815,11 +815,11 @@ export const AgentTool = buildTool({
       : false
 
     // Fork subagent experiment: force ALL spawns async for a unified
-    // <task-notification> interaction model (not just fork spawns Ã¢â‚¬â€ all of them).
+    // <task-notification> interaction model (not just fork spawns — all of them).
     const forceAsync = isForkSubagentEnabled()
 
     // Assistant mode: force all agents async. Synchronous subagents hold the
-    // main loop's turn open until they complete Ã¢â‚¬â€ the daemon's inputQueue
+    // main loop's turn open until they complete — the daemon's inputQueue
     // backs up, and the first overdue cron catch-up on spawn becomes N
     // serial subagent turns blocking all user input. Same gate as
     // executeForkedSlashCommand's fire-and-forget path; the
@@ -931,7 +931,7 @@ export const AgentTool = buildTool({
       if (!worktreeInfo) return {}
       const { worktreePath, worktreeBranch, headCommit, gitRoot, hookBased } =
         worktreeInfo
-      // Null out to make idempotent Ã¢â‚¬â€ guards against double-call if code
+      // Null out to make idempotent — guards against double-call if code
       // between cleanup and end of try throws into catch
       worktreeInfo = null
       if (hookBased) {
@@ -973,8 +973,8 @@ export const AgentTool = buildTool({
         toolUseId: toolUseContext.toolUseId,
       })
 
-      // Register name Ã¢â€ â€™ agentId for SendMessage routing. Post-registerAsyncAgent
-      // so we don't leave a stale entry if spawn fails. Sync agents skipped Ã¢â‚¬â€
+      // Register name → agentId for SendMessage routing. Post-registerAsyncAgent
+      // so we don't leave a stale entry if spawn fails. Sync agents skipped —
       // coordinator is blocked, so SendMessage routing doesn't apply.
       if (name) {
         rootSetAppState(prev => {
@@ -1000,7 +1000,7 @@ export const AgentTool = buildTool({
 
       // Workload propagation: handlePromptSubmit wraps the entire turn in
       // runWithWorkload (AsyncLocalStorage). ALS context is captured at
-      // invocation time Ã¢â‚¬â€ when this `void` fires Ã¢â‚¬â€ and survives every await
+      // invocation time — when this `void` fires — and survives every await
       // inside. No capture/restore needed; the detached closure sees the
       // parent turn's workload automatically, isolated from its finally.
       void runWithAgentContext(asyncAgentContext, () =>
@@ -1103,7 +1103,7 @@ export const AgentTool = buildTool({
           // Register as foreground task immediately so it can be backgrounded at any time
           // Skip registration if background tasks are disabled
           let foregroundTaskId: string | undefined
-          // Create the background race promise once outside the loop Ã¢â‚¬â€ otherwise
+          // Create the background race promise once outside the loop — otherwise
           // each iteration adds a new .then() reaction to the same pending
           // promise, accumulating callbacks for the lifetime of the agent.
           let backgroundPromise: Promise<{ type: 'background' }> | undefined
@@ -1129,7 +1129,7 @@ export const AgentTool = buildTool({
           let backgroundHintShown = false
           // Track if the agent was backgrounded (cleanup handled by backgrounded finally)
           let wasBackgrounded = false
-          // Per-scope stop function Ã¢â‚¬â€ NOT shared with the backgrounded closure.
+          // Per-scope stop function — NOT shared with the backgrounded closure.
           // idempotent: startAgentSummarization's stop() checks `stopped` flag.
           let stopForegroundSummarization: (() => void) | undefined
           // const capture for sound type narrowing inside the callback below
@@ -1298,7 +1298,7 @@ export const AgentTool = buildTool({
 
                       // Mark task completed FIRST so TaskOutput(block=true)
                       // unblocks immediately. classifyHandoffIfNeeded and
-                      // cleanupWorktreeIfNeeded can hang Ã¢â‚¬â€ they must not gate
+                      // cleanupWorktreeIfNeeded can hang — they must not gate
                       // the status transition (gh-20236).
                       completeAsyncAgent(agentResult, rootSetAppState)
 
@@ -1546,7 +1546,7 @@ export const AgentTool = buildTool({
               toolUseContext.setToolJSX(null)
             }
 
-            // Stop foreground summarization. Idempotent Ã¢â‚¬â€ if already stopped at
+            // Stop foreground summarization. Idempotent — if already stopped at
             // the backgrounding transition, this is a no-op. The backgrounded
             // closure owns a separate stop function (stopBackgroundedSummarization).
             stopForegroundSummarization?.()
@@ -1555,7 +1555,7 @@ export const AgentTool = buildTool({
             if (foregroundTaskId) {
               unregisterAgentForeground(foregroundTaskId, rootSetAppState)
               // Notify SDK consumers (e.g. VS Code subagent panel) that this
-              // foreground agent is done. Goes through drainSdkEvents() Ã¢â‚¬â€ does
+              // foreground agent is done. Goes through drainSdkEvents() — does
               // NOT trigger the print.ts XML task_notification parser or the LLM loop.
               if (!wasBackgrounded) {
                 const progress = getProgressUpdate(syncTracker)
@@ -1584,7 +1584,7 @@ export const AgentTool = buildTool({
             clearInvokedSkillsForAgent(syncAgentId)
 
             // Clean up dumpState entry for this agent to prevent unbounded growth
-            // Skip if backgrounded Ã¢â‚¬â€ the backgrounded agent's finally handles cleanup
+            // Skip if backgrounded — the backgrounded agent's finally handles cleanup
             if (!wasBackgrounded) {
               clearDumpState(syncAgentId)
             }
@@ -1593,7 +1593,7 @@ export const AgentTool = buildTool({
             cancelAutoBackground?.()
 
             // Clean up worktree if applicable (in finally to handle abort/error paths)
-            // Skip if backgrounded Ã¢â‚¬â€ the background continuation is still running in it
+            // Skip if backgrounded — the background continuation is still running in it
             if (!wasBackgrounded) {
               worktreeResult = await cleanupWorktreeIfNeeded()
             }
@@ -1755,8 +1755,8 @@ The agent is now running and will receive instructions via mailbox.`,
     if (data.status === 'async_launched') {
       const prefix = `Async agent launched successfully.\nagentId: ${data.agentId} (internal ID - do not mention to user. Use SendMessage with to: '${data.agentId}' to continue this agent.)\nThe agent is working in the background. You will be notified automatically when it completes.`
       const instructions = data.canReadOutputFile
-        ? `Do not duplicate this agent's work Ã¢â‚¬â€ avoid working with the same files or topics it is using. Work on non-overlapping tasks, or briefly tell the user what you launched and end your response.\noutput_file: ${data.outputFile}\nIf asked, you can check progress before completion by using ${FILE_READ_TOOL_NAME} or ${BASH_TOOL_NAME} tail on the output file.`
-        : `Briefly tell the user what you launched and end your response. Do not generate any other text Ã¢â‚¬â€ agent results will arrive in a subsequent message.`
+        ? `Do not duplicate this agent's work — avoid working with the same files or topics it is using. Work on non-overlapping tasks, or briefly tell the user what you launched and end your response.\noutput_file: ${data.outputFile}\nIf asked, you can check progress before completion by using ${FILE_READ_TOOL_NAME} or ${BASH_TOOL_NAME} tail on the output file.`
+        : `Briefly tell the user what you launched and end your response. Do not generate any other text — agent results will arrive in a subsequent message.`
       const text = `${prefix}\n${instructions}`
       return {
         tool_use_id: toolUseID,
@@ -1775,7 +1775,7 @@ The agent is now running and will receive instructions via mailbox.`,
         ? `\nworktreePath: ${worktreeData.worktreePath}\nworktreeBranch: ${worktreeData.worktreeBranch}`
         : ''
       // If the subagent completes with no content, the tool_result is just the
-      // agentId/usage trailer below Ã¢â‚¬â€ a metadata-only block at the prompt tail.
+      // agentId/usage trailer below — a metadata-only block at the prompt tail.
       // Some models read that as "nothing to act on" and end their turn
       // immediately. Say so explicitly so the parent has something to react to.
       const contentOrMarker =
@@ -1788,10 +1788,10 @@ The agent is now running and will receive instructions via mailbox.`,
               },
             ]
       // One-shot built-ins (Explore, Plan) are never continued via SendMessage
-      // Ã¢â‚¬â€ the agentId hint and <usage> block are dead weight (~135 chars Ãƒâ€”
-      // 34M Explore runs/week Ã¢â€°Ë† 1-2 Gtok/week). Telemetry doesn't parse this
+      // — the agentId hint and <usage> block are dead weight (~135 chars ×
+      // 34M Explore runs/week ≈ 1-2 Gtok/week). Telemetry doesn't parse this
       // block (it uses logEvent in finalizeAgentTool), so dropping is safe.
-      // agentType is optional for resume compat Ã¢â‚¬â€ missing means show trailer.
+      // agentType is optional for resume compat — missing means show trailer.
       if (
         data.agentType &&
         ONE_SHOT_BUILTIN_AGENT_TYPES.has(data.agentType) &&

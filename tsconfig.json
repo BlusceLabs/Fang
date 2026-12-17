@@ -9,6 +9,13 @@
     "types": ["bun-types"],
     "jsx": "react-jsx",
     "strict": true,
+    // Lint policy adapted from the shared Oxlint config:
+    // - verbatimModuleSyntax stands in for typescript/consistent-type-imports
+    // - noFallthroughCasesInSwitch stands in for no-fallthrough
+    // Deferred with pre-existing hits: noUnusedLocals/noUnusedParameters (139),
+    // noImplicitReturns (26).
+    "verbatimModuleSyntax": true,
+    "noFallthroughCasesInSwitch": true,
     "noEmit": true,
     "skipLibCheck": true,
     "esModuleInterop": true,

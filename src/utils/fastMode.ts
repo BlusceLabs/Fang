@@ -61,7 +61,7 @@ function getDisabledReasonMessage(
       return 'Fast mode has been disabled by your organization'
     case 'extra_usage_disabled':
       // Only OAuth users can have extra_usage_disabled; console users don't have this concept
-      return 'Fast mode requires extra usage billing Ã‚Â· /extra-usage to enable'
+      return 'Fast mode requires extra usage billing · /extra-usage to enable'
     case 'network_error':
       return 'Fast mode unavailable due to network connectivity issues'
     case 'unknown':
@@ -90,11 +90,11 @@ export function getFastModeUnavailableReason(): string | null {
     !isInBundledMode() &&
     getFeatureValue_CACHED_MAY_BE_STALE('tengu_marble_sandcastle', false)
   ) {
-    return 'Fast mode requires the native binary Ã‚Â· Install from: https://claude.com/product/claude-code'
+    return 'Fast mode requires the native binary · Install from: https://claude.com/product/claude-code'
   }
 
   // Not available in the SDK unless explicitly opted in via --settings.
-  // Assistant daemon mode is exempt Ã¢â‚¬â€ it's first-party orchestration, and
+  // Assistant daemon mode is exempt — it's first-party orchestration, and
   // kairosActive is set before this check runs (main.tsx:~1626 vs ~3249).
   if (
     getIsNonInteractiveSession() &&
@@ -263,23 +263,23 @@ export const onFastModeOverageRejection = overageRejection.subscribe
 function getOverageDisabledMessage(reason: string | null): string {
   switch (reason) {
     case 'out_of_credits':
-      return 'Fast mode disabled Ã‚Â· extra usage credits exhausted'
+      return 'Fast mode disabled · extra usage credits exhausted'
     case 'org_level_disabled':
     case 'org_service_level_disabled':
-      return 'Fast mode disabled Ã‚Â· extra usage disabled by your organization'
+      return 'Fast mode disabled · extra usage disabled by your organization'
     case 'org_level_disabled_until':
-      return 'Fast mode disabled Ã‚Â· extra usage spending cap reached'
+      return 'Fast mode disabled · extra usage spending cap reached'
     case 'member_level_disabled':
-      return 'Fast mode disabled Ã‚Â· extra usage disabled for your account'
+      return 'Fast mode disabled · extra usage disabled for your account'
     case 'seat_tier_level_disabled':
     case 'seat_tier_zero_credit_limit':
     case 'member_zero_credit_limit':
-      return 'Fast mode disabled Ã‚Â· extra usage not available for your plan'
+      return 'Fast mode disabled · extra usage not available for your plan'
     case 'overage_not_provisioned':
     case 'no_limits_configured':
-      return 'Fast mode requires extra usage billing Ã‚Â· /extra-usage to enable'
+      return 'Fast mode requires extra usage billing · /extra-usage to enable'
     default:
-      return 'Fast mode disabled Ã‚Â· extra usage not available'
+      return 'Fast mode disabled · extra usage not available'
   }
 }
 
@@ -295,7 +295,7 @@ function isOutOfCreditsReason(reason: string | null): boolean {
 export function handleFastModeOverageRejection(reason: string | null): void {
   const message = getOverageDisabledMessage(reason)
   logForDebugging(
-    `Fast mode overage rejection: ${reason ?? 'unknown'} Ã¢â‚¬â€ ${message}`,
+    `Fast mode overage rejection: ${reason ?? 'unknown'} — ${message}`,
   )
   logEvent('tengu_fast_mode_overage_rejected', {
     overage_disabled_reason: (reason ??
@@ -344,7 +344,7 @@ export type FastModeDisabledReason =
   | 'unknown'
 
 // In-memory cache of the fast mode status from the API.
-// Distinct from the user's fastMode app state Ã¢â‚¬â€ this represents
+// Distinct from the user's fastMode app state — this represents
 // whether the org *allows* fast mode and why it may be disabled.
 // Modeled as a discriminated union so the invalid state
 // (disabled without a reason) is unrepresentable.
@@ -421,7 +421,7 @@ export async function prefetchFastModeStatus(): Promise<void> {
     return inflightPrefetch
   }
 
-  // Service key OAuth sessions lack user:profile scope Ã¢â€ â€™ endpoint 403s.
+  // Service key OAuth sessions lack user:profile scope → endpoint 403s.
   // Resolve orgStatus from cache and bail before burning the throttle window.
   // API key auth is unaffected.
   const apiKey = getAnthropicApiKey()

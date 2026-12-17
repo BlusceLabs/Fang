@@ -1,5 +1,5 @@
 /**
- * CCR upstreamproxy â€” container-side wiring.
+ * CCR upstreamproxy — container-side wiring.
  *
  * When running inside a CCR session container with upstreamproxy configured,
  * this module:
@@ -7,7 +7,7 @@
  *   2. Sets prctl(PR_SET_DUMPABLE, 0) to block same-UID ptrace of the heap
  *   3. Downloads the upstreamproxy CA cert and concatenates it with the
  *      system bundle so curl/gh/python trust the MITM proxy
- *   4. Starts a local CONNECTâ†’WebSocket relay (see relay.ts)
+ *   4. Starts a local CONNECT→WebSocket relay (see relay.ts)
  *   5. Unlinks the token file (token stays heap-only; file is gone before
  *      the agent loop can see it, but only after the relay is confirmed up
  *      so a supervisor restart can retry)
@@ -16,7 +16,7 @@
  * Every step fails open: any error logs a warning and disables the proxy.
  * A broken proxy setup must never break an otherwise-working session.
  *
- * Design doc: api-go/ccr/docs/plans/CCR_AUTH_DESIGN.md Â§ "Week-1 pilot scope".
+ * Design doc: api-go/ccr/docs/plans/CCR_AUTH_DESIGN.md § "Week-1 pilot scope".
  */
 
 import { mkdir, readFile, unlink, writeFile } from 'fs/promises'
@@ -45,9 +45,9 @@ const NO_PROXY_LIST = [
   // Anthropic API: no upstream route will ever match, and the MITM breaks
   // non-Bun runtimes (Python httpx/certifi doesn't trust the forged CA).
   // Three forms because NO_PROXY parsing differs across runtimes:
-  //   *.anthropic.com  â€” Bun, curl, Go (glob match)
-  //   .anthropic.com   â€” Python urllib/httpx (suffix match, strips leading dot)
-  //   anthropic.com    â€” apex domain fallback
+  //   *.anthropic.com  — Bun, curl, Go (glob match)
+  //   .anthropic.com   — Python urllib/httpx (suffix match, strips leading dot)
+  //   anthropic.com    — apex domain fallback
   'anthropic.com',
   '.anthropic.com',
   '*.anthropic.com',
@@ -72,7 +72,7 @@ let state: UpstreamProxyState = { enabled: false }
 
 /**
  * Initialize upstreamproxy. Called once from init.ts. Safe to call when the
- * feature is off or the token file is absent â€” returns {enabled: false}.
+ * feature is off or the token file is absent — returns {enabled: false}.
  *
  * Overridable paths are for tests; production uses the defaults.
  */
@@ -259,7 +259,7 @@ async function downloadCaBundle(
   try {
     // eslint-disable-next-line eslint-plugin-n/no-unsupported-features/node-builtins
     const resp = await fetch(`${baseUrl}/v1/code/upstreamproxy/ca-cert`, {
-      // Bun has no default fetch timeout â€” a hung endpoint would block CLI
+      // Bun has no default fetch timeout — a hung endpoint would block CLI
       // startup forever. 5s is generous for a small PEM.
       signal: AbortSignal.timeout(5000),
     })

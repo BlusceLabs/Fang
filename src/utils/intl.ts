@@ -66,14 +66,42 @@ export function getRelativeTimeFormat(
   return rtf
 }
 
-// Timezone is constant for the process lifetime
-let cachedTimeZone: string | null = null
+// Timezone: FANG_TIMEZONE (also settable through settings.env), else the OS
+// zone. Cached per source value, so a changed env re-resolves; a process can
+// never change its OS zone, so that answer is stable.
+let cachedTimeZone: { source: string; zone: string } | null = null
 
-export function getTimeZone(): string {
-  if (!cachedTimeZone) {
-    cachedTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+/** True for an IANA zone name the Intl implementation accepts. */
+export function isValidTimeZone(name: string): boolean {
+  if (!name) return false
+  try {
+    new Intl.DateTimeFormat(undefined, { timeZone: name })
+    return true
+  } catch {
+    return false
   }
-  return cachedTimeZone
+}
+
+/**
+ * IANA timezone for display: the configured FANG_TIMEZONE when valid, else the
+ * OS zone. An invalid value falls back silently - this module stays
+ * dependency-free so it can't log - and never throws.
+ */
+export function getTimeZone(): string {
+  const source = (process.env.FANG_TIMEZONE ?? '').trim()
+  if (cachedTimeZone?.source === source) {
+    return cachedTimeZone.zone
+  }
+  const zone = isValidTimeZone(source)
+    ? source
+    : Intl.DateTimeFormat().resolvedOptions().timeZone
+  cachedTimeZone = { source, zone }
+  return zone
+}
+
+/** Clear the timezone cache so the next call re-resolves (after an env change). */
+export function resetTimeZoneCache(): void {
+  cachedTimeZone = null
 }
 
 // System locale language subtag (e.g. 'en', 'ja') is constant for the process

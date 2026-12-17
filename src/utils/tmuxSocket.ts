@@ -37,7 +37,7 @@ const FANG_SOCKET_PREFIX = 'claude'
 
 /**
  * Executes a tmux command, routing through WSL on Windows.
- * On Windows, tmux only exists inside WSL â€” WSL interop lets the tmux session
+ * On Windows, tmux only exists inside WSL — WSL interop lets the tmux session
  * launch .exe files as native Win32 processes while stdin/stdout flow through
  * the WSL pty.
  */
@@ -48,7 +48,7 @@ async function execTmux(
   if (getPlatform() === 'windows') {
     // -e execs tmux directly without the login shell. Without it, wsl hands the
     // command line to bash which eats `#` as a comment: `display-message -p
-    // #{socket_path},#{pid}` below becomes `display-message -p ` â†’ exit 1 â†’
+    // #{socket_path},#{pid}` below becomes `display-message -p ` → exit 1 →
     // we silently fall back to the guessed path and never learn the real
     // server PID. Same root cause as TungstenTool/utils.ts:execTmuxCommand.
     const result = await execFileNoThrow('wsl', ['-e', TMUX_COMMAND, ...args], {
@@ -276,7 +276,7 @@ async function doInitialize(): Promise<void> {
   // that socket stops servicing requests. Any cli.exe launched inside the pane
   // then hits `UtilAcceptVsock: accept4 failed 110` (ETIMEDOUT). Observed on
   // 2026-03-25: server PID 386 (started alongside /init at WSL boot) inherited
-  // /run/WSL/383_interop â€” init's own socket, which listens but doesn't handle
+  // /run/WSL/383_interop — init's own socket, which listens but doesn't handle
   // interop. /run/WSL/1_interop is a stable symlink WSL maintains to the real
   // handler; pin the server to it so interop survives the spawning wsl.exe.
   const result = await execTmux([

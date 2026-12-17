@@ -31,7 +31,7 @@ let leaderTeamName: string | undefined
 export function setLeaderTeamName(teamName: string): void {
   if (leaderTeamName === teamName) return
   leaderTeamName = teamName
-  // Changing the task list ID is a "tasks updated" event for subscribers â€”
+  // Changing the task list ID is a "tasks updated" event for subscribers —
   // they're now looking at a different directory.
   notifyTasksUpdated()
 }
@@ -62,7 +62,7 @@ export function notifyTasksUpdated(): void {
   try {
     tasksUpdated.emit()
   } catch {
-    // Ignore listener errors â€” task mutations must not fail due to notification issues
+    // Ignore listener errors — task mutations must not fail due to notification issues
   }
 }
 
@@ -97,7 +97,7 @@ const HIGH_WATER_MARK_FILE = '.highwatermark'
 // to achieve the same serialization semantics.
 //
 // Budget sized for ~10+ concurrent swarm agents: each critical section does
-// readdir + NÃ—readFile + writeFile (~50-100ms on slow disks), so the last
+// readdir + N×readFile + writeFile (~50-100ms on slow disks), so the last
 // caller in a 10-way race needs ~900ms. retries=30 gives ~2.6s total wait.
 const LOCK_OPTIONS = {
   retries: {
@@ -374,7 +374,7 @@ export async function updateTask(
 ): Promise<Task | null> {
   const path = getTaskPath(taskListId, taskId)
 
-  // Check existence before locking â€” proper-lockfile throws if the
+  // Check existence before locking — proper-lockfile throws if the
   // target file doesn't exist, and we want a clean null result.
   const taskBeforeLock = await getTask(taskListId, taskId)
   if (!taskBeforeLock) {
@@ -517,7 +517,7 @@ async function ensureTaskListLockFile(taskListId: string): Promise<string> {
   try {
     await writeFile(lockPath, '', { flag: 'wx' })
   } catch {
-    // EEXIST or other â€” file already exists, which is fine.
+    // EEXIST or other — file already exists, which is fine.
   }
   return lockPath
 }
@@ -546,7 +546,7 @@ export async function claimTask(
 ): Promise<ClaimTaskResult> {
   const taskPath = getTaskPath(taskListId, taskId)
 
-  // Check existence before locking â€” proper-lockfile.lock throws if the
+  // Check existence before locking — proper-lockfile.lock throws if the
   // target file doesn't exist, and we want a clean task_not_found result.
   const taskBeforeLock = await getTask(taskListId, taskId)
   if (!taskBeforeLock) {
@@ -593,7 +593,7 @@ export async function claimTask(
       return { success: false, reason: 'blocked', task, blockedByTasks }
     }
 
-    // Claim the task (already holding taskPath lock â€” use unsafe variant)
+    // Claim the task (already holding taskPath lock — use unsafe variant)
     const updated = await updateTaskUnsafe(taskListId, taskId, {
       owner: claimantAgentId,
     })

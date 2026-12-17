@@ -30,12 +30,12 @@ import { isNullRenderingAttachment } from './messages/nullRenderingAttachments.j
 import PromptInputFooterSuggestions from './PromptInput/PromptInputFooterSuggestions.js'
 import type { StickyPrompt } from './VirtualMessageList.js'
 
-/** Rows of transcript context kept visible above the modal pane's â–” divider. */
+/** Rows of transcript context kept visible above the modal pane's ▔ divider. */
 const MODAL_TRANSCRIPT_PEEK = 2
 
 /** Context for scroll-derived chrome (sticky header, pill). StickyTracker
  *  in VirtualMessageList writes via this instead of threading a callback
- *  up through Messages â†’ REPL â†’ FullscreenLayout. The setter is stable so
+ *  up through Messages → REPL → FullscreenLayout. The setter is stable so
  *  consuming this context never causes re-renders. */
 export const ScrollChromeContext = createContext<{
   setStickyPrompt: (p: StickyPrompt | null) => void
@@ -46,16 +46,16 @@ type Props = {
   scrollable: ReactNode
   /** Content pinned to the bottom (spinner, prompt, permissions) */
   bottom: ReactNode
-  /** Content rendered inside the ScrollBox after messages â€” user can scroll
+  /** Content rendered inside the ScrollBox after messages — user can scroll
    *  up to see context while it's showing (used by PermissionRequest). */
   overlay?: ReactNode
   /** Absolute-positioned content anchored at the bottom-right of the
    *  ScrollBox area, floating over scrollback. Rendered inside the flexGrow
    *  region (not the bottom slot) so the overflowY:hidden cap doesn't clip
-   *  it. Fullscreen only â€” used for the companion speech bubble. */
+   *  it. Fullscreen only — used for the companion speech bubble. */
   bottomFloat?: ReactNode
   /** Slash-command dialog content. Rendered in an absolute-positioned
-   *  bottom-anchored pane (â–” divider, paddingX=2) that paints over the
+   *  bottom-anchored pane (▔ divider, paddingX=2) that paints over the
    *  ScrollBox AND bottom slot. Provides ModalContext so Pane/Dialog inside
    *  skip their own frame. Fullscreen only; inline after overlay otherwise. */
   modal?: ReactNode
@@ -73,7 +73,7 @@ type Props = {
   hidePill?: boolean
   /** Force-hide the sticky prompt header (e.g. viewing a teammate task). */
   hideSticky?: boolean
-  /** Count for the pill text. 0 â†’ "Jump to bottom", >0 â†’ "N new messages". */
+  /** Count for the pill text. 0 → "Jump to bottom", >0 → "N new messages". */
   newMessageCount?: number
   /** Called when the user clicks the "N new" pill. */
   onPillClick?: () => void
@@ -82,15 +82,15 @@ type Props = {
 /**
  * Tracks the in-transcript "N new messages" divider position while the
  * user is scrolled up. Snapshots message count AND scrollHeight the first
- * time sticky breaks. scrollHeight â‰ˆ the y-position of the divider in the
+ * time sticky breaks. scrollHeight ≈ the y-position of the divider in the
  * scroll content (it renders right after the last message that existed at
  * snapshot time).
  *
- * `pillVisible` lives in FullscreenLayout (not here) â€” it subscribes
+ * `pillVisible` lives in FullscreenLayout (not here) — it subscribes
  * directly to ScrollBox via useSyncExternalStore with a boolean snapshot
  * against `dividerYRef`, so per-frame scroll never re-renders REPL.
  * `dividerIndex` stays here because REPL needs it for computeUnseenDivider
- * â†’ Messages' divider line; it changes only ~twice/scroll-session
+ * → Messages' divider line; it changes only ~twice/scroll-session
  * (first scroll-away + repin), acceptable REPL re-render cost.
  *
  * `onScrollAway` must be called by every scroll-away action with the
@@ -101,7 +101,7 @@ export function useUnseenDivider(messageCount: number): {
    *  sticky-resume (scroll back to bottom) so the "N new" line doesn't
    *  linger once everything is visible. */
   dividerIndex: number | null
-  /** scrollHeight snapshot at first scroll-away â€” the divider's y-position.
+  /** scrollHeight snapshot at first scroll-away — the divider's y-position.
    *  FullscreenLayout subscribes to ScrollBox and compares viewport bottom
    *  against this for pillVisible. Ref so writes don't re-render REPL. */
   dividerYRef: RefObject<number | null>
@@ -118,18 +118,18 @@ export function useUnseenDivider(messageCount: number): {
   // Ref holds the current count for onScrollAway to snapshot. Written in
   // the render body (not useEffect) so wheel events arriving between a
   // message-append render and its effect flush don't capture a stale
-  // count (off-by-one in the baseline). React Compiler bails out here â€”
+  // count (off-by-one in the baseline). React Compiler bails out here —
   // acceptable for a hook instantiated once in REPL.
   const countRef = useRef(messageCount)
   countRef.current = messageCount
-  // scrollHeight snapshot â€” the divider's y in content coords. Ref-only:
+  // scrollHeight snapshot — the divider's y in content coords. Ref-only:
   // read synchronously in onScrollAway (setState is batched, can't
   // read-then-write in the same callback) AND by FullscreenLayout's
   // pillVisible subscription. null = pinned to bottom.
   const dividerYRef = useRef<number | null>(null)
 
   const onRepin = useCallback(() => {
-    // Don't clear dividerYRef here â€” a trackpad momentum wheel event
+    // Don't clear dividerYRef here — a trackpad momentum wheel event
     // racing in the same stdin batch would see null and re-snapshot,
     // overriding the setDividerIndex(null) below. The useEffect below
     // clears the ref after React commits the null dividerIndex, so the
@@ -138,12 +138,12 @@ export function useUnseenDivider(messageCount: number): {
   }, [])
 
   const onScrollAway = useCallback((handle: ScrollBoxHandle) => {
-    // Nothing below the viewport â†’ nothing to jump to. Covers both:
-    // â€¢ empty/short session: scrollUp calls scrollTo(0) which breaks sticky
+    // Nothing below the viewport → nothing to jump to. Covers both:
+    // • empty/short session: scrollUp calls scrollTo(0) which breaks sticky
     //   even at scrollTop=0 (wheel-up on fresh session showed the pill)
-    // â€¢ click-to-select at bottom: useDragToScroll.check() calls
+    // • click-to-select at bottom: useDragToScroll.check() calls
     //   scrollTo(current) to break sticky so streaming content doesn't shift
-    //   under the selection, then onScroll(false, â€¦) â€” but scrollTop is still
+    //   under the selection, then onScroll(false, …) — but scrollTop is still
     //   at max (Sarah Deaton, #fang-code-feedback 2026-03-15)
     // pendingDelta: scrollBy accumulates without updating scrollTop. Without
     // it, wheeling up from max would see scrollTop==max and suppress the pill.
@@ -153,12 +153,12 @@ export function useUnseenDivider(messageCount: number): {
     )
     if (handle.getScrollTop() + handle.getPendingDelta() >= max) return
     // Snapshot only on the FIRST scroll-away. onScrollAway fires on EVERY
-    // scroll action (not just the initial break from sticky) â€” this guard
+    // scroll action (not just the initial break from sticky) — this guard
     // preserves the original baseline so the count doesn't reset on the
     // second PageUp. Subsequent calls are ref-only no-ops (no REPL re-render).
     if (dividerYRef.current === null) {
       dividerYRef.current = handle.getScrollHeight()
-      // New scroll-away session â†’ move the divider here (replaces old one)
+      // New scroll-away session → move the divider here (replaces old one)
       setDividerIndex(countRef.current)
     }
   }, [])
@@ -167,7 +167,7 @@ export function useUnseenDivider(messageCount: number): {
     if (!handle) return
     // scrollToBottom (not scrollTo(dividerY)): sets stickyScroll=true so
     // useVirtualScroll mounts the tail and render-node-to-output pins
-    // scrollTop=maxScroll. scrollTo sets stickyScroll=false â†’ the clamp
+    // scrollTop=maxScroll. scrollTo sets stickyScroll=false → the clamp
     // (still at top-range bounds before React re-renders) pins scrollTop
     // back, stopping short. The divider stays rendered (dividerIndex
     // unchanged) so users see where new messages started; the clear on
@@ -177,12 +177,12 @@ export function useUnseenDivider(messageCount: number): {
 
   // Sync dividerYRef with dividerIndex. When onRepin fires (submit,
   // scroll-to-bottom), it sets dividerIndex=null but leaves the ref
-  // non-null â€” a wheel event racing in the same stdin batch would
+  // non-null — a wheel event racing in the same stdin batch would
   // otherwise see null and re-snapshot. Deferring the ref clear to
   // useEffect guarantees the ref stays non-null until React has committed
   // the null dividerIndex, blocking the if-null guard in onScrollAway.
   //
-  // Also handles /clear, rewind, teammate-view swap â€” if the count drops
+  // Also handles /clear, rewind, teammate-view swap — if the count drops
   // below the divider index, the divider would point at nothing.
   useEffect(() => {
     if (dividerIndex === null) {
@@ -215,11 +215,11 @@ export function useUnseenDivider(messageCount: number): {
 
 /**
  * Counts assistant turns in messages[dividerIndex..end). A "turn" is what
- * users think of as "a new message from Fang" â€” not raw assistant entries
+ * users think of as "a new message from Fang" — not raw assistant entries
  * (one turn yields multiple entries: tool_use blocks + text blocks). We count
- * non-assistantâ†’assistant transitions, but only for entries that actually
- * carry text â€” tool-use-only entries are skipped (like progress messages)
- * so "âº Searched for 13 patterns, read 6 files" doesn't tick the pill.
+ * non-assistant→assistant transitions, but only for entries that actually
+ * carry text — tool-use-only entries are skipped (like progress messages)
+ * so "⏺ Searched for 13 patterns, read 6 files" doesn't tick the pill.
  */
 export function countUnseenAssistantTurns(
   messages: readonly Message[],
@@ -230,7 +230,7 @@ export function countUnseenAssistantTurns(
   for (let i = dividerIndex; i < messages.length; i++) {
     const m = messages[i]!
     if (m.type === 'progress') continue
-    // Tool-use-only assistant entries aren't "new messages" to the user â€”
+    // Tool-use-only assistant entries aren't "new messages" to the user —
     // skip them the same way we skip progress. prevWasAssistant is NOT
     // updated, so a text block immediately following still counts as the
     // same turn (tool_use + text from one API response = 1).
@@ -256,8 +256,8 @@ export type UnseenDivider = { firstUnseenUuid: Message['uuid']; count: number }
  * Builds the unseenDivider object REPL passes to Messages + the pill.
  * Returns undefined only when no content has arrived past the divider
  * yet (messages[dividerIndex] doesn't exist). Once ANY message arrives
- * â€” including tool_use-only assistant entries and tool_result user entries
- * that countUnseenAssistantTurns skips â€” count floors at 1 so the pill
+ * — including tool_use-only assistant entries and tool_result user entries
+ * that countUnseenAssistantTurns skips — count floors at 1 so the pill
  * flips from "Jump to bottom" to "1 new message". Without the floor,
  * the pill stays "Jump to bottom" through an entire tool-call sequence
  * until Fang's text response lands.
@@ -268,7 +268,7 @@ export function computeUnseenDivider(
 ): UnseenDivider | undefined {
   if (dividerIndex === null) return undefined
   // Skip progress and null-rendering attachments when picking the divider
-  // anchor â€” Messages.tsx filters these out of renderableMessages before the
+  // anchor — Messages.tsx filters these out of renderableMessages before the
   // dividerBeforeIndex search, so their UUID wouldn't be found (CC-724).
   // Hook attachments use randomUUID() so nothing shares their 24-char prefix.
   let anchorIdx = dividerIndex
@@ -315,13 +315,13 @@ export function FullscreenLayout({
   // Scroll-derived chrome state lives HERE, not in REPL. StickyTracker
   // writes via ScrollChromeContext; pillVisible subscribes directly to
   // ScrollBox. Both change rarely (pill flips once per threshold crossing,
-  // sticky changes ~5-20Ã—/transcript) â€” re-rendering FullscreenLayout on
+  // sticky changes ~5-20×/transcript) — re-rendering FullscreenLayout on
   // those is fine; re-rendering the 6966-line REPL + its 22+ useAppState
   // selectors per-scroll-frame was not.
   const [stickyPrompt, setStickyPrompt] = useState<StickyPrompt | null>(null)
   const chromeCtx = useMemo(() => ({ setStickyPrompt }), [])
   // Boolean-quantized scroll subscription. Snapshot is "is viewport bottom
-  // above the divider y?" â€” Object.is on a boolean â†’ FullscreenLayout only
+  // above the divider y?" — Object.is on a boolean → FullscreenLayout only
   // re-renders when the pill should actually flip, not per-frame.
   const subscribe = useCallback(
     (listener: () => void) =>
@@ -336,7 +336,7 @@ export function FullscreenLayout({
       s.getScrollTop() + s.getPendingDelta() + s.getViewportHeight() < dividerY
     )
   })
-  // Wire up hyperlink click handling â€” in fullscreen mode, mouse tracking
+  // Wire up hyperlink click handling — in fullscreen mode, mouse tracking
   // intercepts clicks before the terminal can open OSC 8 links natively.
   useLayoutEffect(() => {
     if (!isFullscreenEnvEnabled()) return
@@ -345,13 +345,13 @@ export function FullscreenLayout({
     ink.onHyperlinkClick = url => {
       // Most OSC 8 links emitted by Fang are file:// URLs from
       // FilePathLink (FileEdit/FileWrite/FileRead tool output). openBrowser
-      // rejects non-http(s) protocols â€” route file: to openPath instead.
+      // rejects non-http(s) protocols — route file: to openPath instead.
       if (url.startsWith('file:')) {
         try {
           void openPath(fileURLToPath(url))
         } catch {
           // Malformed file: URLs (e.g. file://host/path from plain-text
-          // detection) cause fileURLToPath to throw â€” ignore silently.
+          // detection) cause fileURLToPath to throw — ignore silently.
         }
       } else {
         void openBrowser(url)
@@ -363,22 +363,22 @@ export function FullscreenLayout({
   }, [])
 
   if (isFullscreenEnvEnabled()) {
-    // Overlay renders BELOW messages inside the same ScrollBox â€” user can
+    // Overlay renders BELOW messages inside the same ScrollBox — user can
     // scroll up to see prior context while a permission dialog is showing.
     // The ScrollBox never unmounts across overlay transitions, so scroll
     // position is preserved without save/restore. stickyScroll auto-scrolls
     // to the appended overlay when it mounts (if user was already at
     // bottom); REPL re-pins on the overlay appear/dismiss transition for
     // the case where sticky was broken. Tall dialogs (FileEdit diffs) still
-    // get PgUp/PgDn/wheel â€” same scrollRef drives the same ScrollBox.
+    // get PgUp/PgDn/wheel — same scrollRef drives the same ScrollBox.
     // Three sticky states: null (at bottom), {text,scrollTo} (scrolled up,
-    // header shows), 'clicked' (just clicked header â€” hide it so the
-    // content â¯ takes row 0). padCollapsed covers the latter two: once
+    // header shows), 'clicked' (just clicked header — hide it so the
+    // content ❯ takes row 0). padCollapsed covers the latter two: once
     // scrolled away from bottom, padding drops to 0 and stays there until
     // repin. headerVisible is only the middle state. After click:
-    // scrollBox_y=0 (header gone) + padding=0 â†’ viewportTop=0 â†’ â¯ at
+    // scrollBox_y=0 (header gone) + padding=0 → viewportTop=0 → ❯ at
     // row 0. On next scroll the onChange fires with a fresh {text} and
-    // header comes back (viewportTop 0â†’1, a single 1-row shift â€”
+    // header comes back (viewportTop 0→1, a single 1-row shift —
     // acceptable since user explicitly scrolled).
     const sticky = hideSticky ? null : stickyPrompt
     const headerPrompt =
@@ -435,22 +435,22 @@ export function FullscreenLayout({
             }}
           >
             {/* Bottom-anchored, grows upward to fit content. maxHeight keeps a
-                few rows of transcript peek above the â–” divider. Short modals
+                few rows of transcript peek above the ▔ divider. Short modals
                 (/model) sit small at the bottom with lots of transcript above;
                 tall modals (/buddy Card) grow as needed, clipped by overflow.
-                Previously fixed-height (top+bottom anchored) â€” any fixed cap
+                Previously fixed-height (top+bottom anchored) — any fixed cap
                 either clipped tall content or left short content floating in
                 a mostly-empty pane.
 
                 flexShrink=0 on the inner Box is load-bearing: with Shrink=1,
                 yoga squeezes deep children to h=0 when content > maxHeight,
-                and sibling Texts land on the same row â†’ ghost overlap
+                and sibling Texts land on the same row → ghost overlap
                 ("5 serversP servers"). Clipping at the outer Box's maxHeight
                 keeps children at natural size.
 
                 Divider wrapped in flexShrink=0: when the inner box overflows
                 (tall /config option list), yoga shrinks the divider Text to
-                h=0 to absorb the deficit â€” it's the only shrinkable sibling.
+                h=0 to absorb the deficit — it's the only shrinkable sibling.
                 The wrapper keeps it at 1 row; overflow past maxHeight is
                 clipped at the bottom by overflow=hidden instead. */}
             <Box
@@ -464,7 +464,7 @@ export function FullscreenLayout({
               opaque
             >
               <Box flexShrink={0}>
-                <Text color="permission">{'â–”'.repeat(columns)}</Text>
+                <Text color="permission">{'▔'.repeat(columns)}</Text>
               </Box>
               <Box
                 flexDirection="column"
@@ -491,12 +491,12 @@ export function FullscreenLayout({
   )
 }
 
-// Slack-style pill. Absolute overlay at bottom={0} of the scrollwrap â€” floats
+// Slack-style pill. Absolute overlay at bottom={0} of the scrollwrap — floats
 // over the ScrollBox's last content row, only obscuring the centered pill
 // text (the rest of the row shows ScrollBox content). Scroll-smear from
 // DECSTBM shifting the pill's pixels is repaired at the Ink layer
 // (absoluteRectsPrev third-pass in render-node-to-output.ts, #23939). Shows
-// "Jump to bottom" when count is 0 (scrolled away but no new messages yet â€”
+// "Jump to bottom" when count is 0 (scrolled away but no new messages yet —
 // the dead zone where users previously thought chat stalled).
 function NewMessagesPill({
   count,
@@ -539,12 +539,12 @@ function NewMessagesPill({
 // Context breadcrumb: when scrolled up into history, pin the current
 // conversation turn's prompt above the viewport so you know what Fang was
 // responding to. Normal-flow sibling BEFORE the ScrollBox (mirrors the pill
-// below it) â€” shrinks the ScrollBox by exactly 1 row via flex, stays outside
+// below it) — shrinks the ScrollBox by exactly 1 row via flex, stays outside
 // the DECSTBM scroll region. Click jumps back to the prompt.
 //
 // Height is FIXED at 1 row (truncate-end for long prompts). A variable-height
 // header (1 when short, 2 when wrapped) shifts the ScrollBox by 1 row every
-// time the sticky prompt switches during scroll â€” content jumps on screen
+// time the sticky prompt switches during scroll — content jumps on screen
 // even with scrollTop unchanged (the DECSTBM region top shifts with the
 // ScrollBox, and the diff engine sees "everything moved"). Fixed height
 // keeps the ScrollBox anchored; only the header TEXT changes, not its box.
@@ -576,7 +576,7 @@ function StickyPromptHeader({
   )
 }
 
-// Slash-command suggestion overlay â€” see promptOverlayContext.tsx for why
+// Slash-command suggestion overlay — see promptOverlayContext.tsx for why
 // it's portaled. Scroll-smear from floating over the DECSTBM region is
 // repaired at the Ink layer (absoluteRectsPrev in render-node-to-output.ts).
 // The renderer clamps negative y to 0 for absolute elements (see
@@ -608,7 +608,7 @@ function SuggestionsOverlay(): React.ReactNode {
   )
 }
 
-// Dialog portaled from PromptInput (AutoModeOptInDialog) â€” same clip-escape
+// Dialog portaled from PromptInput (AutoModeOptInDialog) — same clip-escape
 // pattern as SuggestionsOverlay. Renders later in tree order so it paints
 // over suggestions if both are ever up (they shouldn't be).
 function DialogOverlay(): React.ReactNode {

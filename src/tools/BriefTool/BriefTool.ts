@@ -31,13 +31,13 @@ const inputSchema = lazySchema(() =>
     status: z
       .enum(['normal', 'proactive'])
       .describe(
-        "Use 'proactive' when you're surfacing something the user hasn't asked for and needs to see now â€” task completion while they're away, a blocker you hit, an unsolicited status update. Use 'normal' when replying to something the user just said.",
+        "Use 'proactive' when you're surfacing something the user hasn't asked for and needs to see now — task completion while they're away, a blocker you hit, an unsolicited status update. Use 'normal' when replying to something the user just said.",
       ),
   }),
 )
 type InputSchema = ReturnType<typeof inputSchema>
 
-// attachments MUST remain optional â€” resumed sessions replay pre-attachment
+// attachments MUST remain optional — resumed sessions replay pre-attachment
 // outputs verbatim and a required field would crash the UI renderer on resume.
 const outputSchema = lazySchema(() =>
   z.object({
@@ -57,7 +57,7 @@ const outputSchema = lazySchema(() =>
       .string()
       .optional()
       .describe(
-        'ISO timestamp captured at tool execution on the emitting process. Optional â€” resumed sessions replay pre-sentAt outputs verbatim.',
+        'ISO timestamp captured at tool execution on the emitting process. Optional — resumed sessions replay pre-sentAt outputs verbatim.',
       ),
   }),
 )
@@ -67,9 +67,9 @@ export type Output = z.infer<OutputSchema>
 const KAIROS_BRIEF_REFRESH_MS = 5 * 60 * 1000
 
 /**
- * Entitlement check â€” is the user ALLOWED to use Brief? Combines build-time
+ * Entitlement check — is the user ALLOWED to use Brief? Combines build-time
  * flags with runtime GB gate + assistant-mode passthrough. No opt-in check
- * here â€” this decides whether opt-in should be HONORED, not whether the user
+ * here — this decides whether opt-in should be HONORED, not whether the user
  * has opted in.
  *
  * Build-time OR-gated on KAIROS || KAIROS_BRIEF (same pattern as
@@ -80,13 +80,13 @@ const KAIROS_BRIEF_REFRESH_MS = 5 * 60 * 1000
  * listing should be honored. Use `isBriefEnabled()` to decide whether the
  * tool is actually active in the current session.
  *
- * FANG_BRIEF env var force-grants entitlement for dev/testing â€”
+ * FANG_BRIEF env var force-grants entitlement for dev/testing —
  * bypasses the GB gate so you can test without being enrolled. Still
  * requires an opt-in action to activate (--brief, defaultView, etc.), but
  * the env var alone also sets userMsgOptIn via maybeActivateBrief().
  */
 export function isBriefEntitled(): boolean {
-  // Positive ternary â€” see docs/feature-gating.md. Negative early-return
+  // Positive ternary — see docs/feature-gating.md. Negative early-return
   // would not eliminate the GB gate string from external builds.
   return feature('KAIROS') || feature('KAIROS_BRIEF')
     ? getKairosActive() ||
@@ -110,13 +110,13 @@ export function isBriefEntitled(): boolean {
  *   - `/brief` slash command (brief.ts)
  *   - `/config` defaultView picker (Config.tsx)
  *   - SendUserMessage in `--tools` / SDK `tools` option (main.tsx)
- *   - FANG_BRIEF env var (maybeActivateBrief â€” dev/testing bypass)
+ *   - FANG_BRIEF env var (maybeActivateBrief — dev/testing bypass)
  * Assistant mode (kairosActive) bypasses opt-in since its system prompt
  * hard-codes "you MUST use SendUserMessage" (systemPrompt.md:14).
  *
- * The GB gate is re-checked here as a kill-switch AND â€” flipping
+ * The GB gate is re-checked here as a kill-switch AND — flipping
  * tengu_kairos_brief off mid-session disables the tool on the next 5-min
- * refresh even for opted-in sessions. No opt-in â†’ always false regardless
+ * refresh even for opted-in sessions. No opt-in → always false regardless
  * of GB (this is the fix for "brief defaults on for enrolled ants").
  *
  * Called from Tool.isEnabled() (lazy, post-init), never at module scope.
@@ -137,7 +137,7 @@ export const BriefTool = buildTool({
   name: BRIEF_TOOL_NAME,
   aliases: [LEGACY_BRIEF_TOOL_NAME],
   searchHint:
-    'send a message to the user â€” your primary visible output channel',
+    'send a message to the user — your primary visible output channel',
   maxResultSizeChars: 100_000,
   userFacingName() {
     return ''

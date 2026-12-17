@@ -36,7 +36,7 @@ type CommandElementType =
 
 /**
  * A child node of a command element (one level deep). Populated for
- * CommandParameterAst â†’ .Argument (colon-bound parameters like
+ * CommandParameterAst → .Argument (colon-bound parameters like
  * `-InputObject:$env:SECRET`). Consumers check `child.type` to classify
  * the bound value (Variable, StringConstant, Other) without parsing text.
  */
@@ -84,7 +84,7 @@ export type ParsedCommandElement = {
   elementTypes?: CommandElementType[]
   /**
    * Child nodes of each argument, aligned with `args[]` (so
-   * `children[i]` â†” `args[i]` â†” `elementTypes[i+1]`). Only populated for
+   * `children[i]` ↔ `args[i]` ↔ `elementTypes[i+1]`). Only populated for
    * Parameter elements with a colon-bound argument. Undefined for elements
    * with no children. Lets consumers check `children[i].some(c => c.type
    * !== 'StringConstant')` instead of parsing the arg text for `:` + `$`.
@@ -176,8 +176,8 @@ export type ParsedPowerShellCommand = {
   originalCommand: string
   /**
    * All .NET type literals found anywhere in the AST (TypeExpressionAst +
-   * TypeConstraintAst). TypeName.FullName â€” the literal text as written, NOT
-   * the resolved .NET type (e.g. [int] â†’ "int", not "System.Int32").
+   * TypeConstraintAst). TypeName.FullName — the literal text as written, NOT
+   * the resolved .NET type (e.g. [int] → "int", not "System.Int32").
    * Consumed by the CLM-allowlist check in powershellSecurity.ts.
    */
   typeLiterals?: string[]
@@ -201,7 +201,7 @@ export type ParsedPowerShellCommand = {
 // Default 5s is fine for interactive use (warm pwsh spawn is ~450ms). Windows
 // CI under Defender/AMSI load can exceed 5s on consecutive spawns even after
 // CAN_SPAWN_PARSE_SCRIPT() warms the JIT (run 23574701241 windows-shard-5:
-// attackVectors F1 hit 2Ã—5s timeout â†’ valid:false â†’ 'ask' instead of 'deny').
+// attackVectors F1 hit 2×5s timeout → valid:false → 'ask' instead of 'deny').
 // Override via env for tests. Read inside parsePowerShellCommandImpl, not
 // top-level, per FANG.md (globalSettings.env ordering).
 const DEFAULT_PARSE_TIMEOUT_MS = 5_000
@@ -279,13 +279,13 @@ type RawParsedOutput = {
  * The command is passed via Base64-encoded $EncodedCommand variable
  * to avoid here-string injection attacks.
  *
- * SECURITY â€” top-level ParamBlock: ScriptBlockAst.ParamBlock is a SIBLING of
+ * SECURITY — top-level ParamBlock: ScriptBlockAst.ParamBlock is a SIBLING of
  * the named blocks (Begin/Process/End/Clean/DynamicParam), not nested inside
  * them, so Process-BlockStatements never reaches it. Commands inside param()
  * default-value expressions and attribute arguments (e.g. [ValidateScript({...})])
  * were invisible to every downstream check. PoC:
- *   param($x = (Remove-Item /)); Get-Process   â†’ only Get-Process surfaced
- *   param([ValidateScript({rm /;$true})]$x='t') â†’ rm invisible, runs on bind
+ *   param($x = (Remove-Item /)); Get-Process   → only Get-Process surfaced
+ *   param([ValidateScript({rm /;$true})]$x='t') → rm invisible, runs on bind
  * Function-level param() IS covered: FindAll on the FunctionDefinitionAst
  * statement recurses into its descendants. The gap was only the script-level
  * ParamBlock. ParamBlockAst has .Parameters (not .Statements) so we FindAll
@@ -294,7 +294,7 @@ type RawParsedOutput = {
  * param($x) declarations. (Kept compact in-script to preserve argv budget.)
  */
 /**
- * PS1 parse script. Comments live here (not inline) â€” every char inside the
+ * PS1 parse script. Comments live here (not inline) — every char inside the
  * backticks eats into WINDOWS_MAX_COMMAND_LENGTH (argv budget).
  *
  * Structure:
@@ -305,10 +305,10 @@ type RawParsedOutput = {
  *   Sub/Array/ParenExpressionAst, hasScriptBlocks, etc.)
  * - Type literals: emit TypeExpressionAst names for CLM allowlist check
  * - --% token: PS7 MinusMinus, PS5.1 Generic kind
- * - CommandExpressionAst.Redirections: inherits from CommandBaseAst â€”
+ * - CommandExpressionAst.Redirections: inherits from CommandBaseAst —
  *   `1 > /tmp/x` statement has FileRedirectionAst that element-iteration misses
  * - Nested commands: FindAll for ALL statement types (if/for/foreach/while/
- *   switch/try/function/assignment/PipelineChainAst) â€” skip direct pipeline
+ *   switch/try/function/assignment/PipelineChainAst) — skip direct pipeline
  *   elements already in the loop
  */
 // exported for testing
@@ -570,39 +570,39 @@ $output | ConvertTo-Json -Depth 10 -Compress
 // ---------------------------------------------------------------------------
 // Windows CreateProcess has a 32,767 char command-line limit. The encoding
 // chain is:
-//   command (N UTF-8 bytes) â†’ Base64 (~4N/3 chars) â†’ $EncodedCommand = '...'\n
-//   â†’ full script (wrapper + PARSE_SCRIPT_BODY) â†’ UTF-16LE (2Ã— bytes)
-//   â†’ Base64 (4/3Ã— chars) â†’ -EncodedCommand argv
-// Final cmdline â‰ˆ argv_overhead + (wrapper + 4N/3 + body) Ã— 8/3
+//   command (N UTF-8 bytes) → Base64 (~4N/3 chars) → $EncodedCommand = '...'\n
+//   → full script (wrapper + PARSE_SCRIPT_BODY) → UTF-16LE (2× bytes)
+//   → Base64 (4/3× chars) → -EncodedCommand argv
+// Final cmdline ≈ argv_overhead + (wrapper + 4N/3 + body) × 8/3
 //
 // Solving for N (UTF-8 bytes) with a 32,767 cap:
-//   script_budget   = (32767 - argv_overhead) Ã— 3/8
+//   script_budget   = (32767 - argv_overhead) × 3/8
 //   cmd_b64_budget  = script_budget - PARSE_SCRIPT_BODY.length - wrapper
-//   N               = cmd_b64_budget Ã— 3/4 - safety_margin
+//   N               = cmd_b64_budget × 3/4 - safety_margin
 //
 // SECURITY: N is a UTF-8 BYTE budget, not a UTF-16 code-unit budget. The
 // length gate MUST measure Buffer.byteLength(command, 'utf8'), not
-// command.length. A BMP character in U+0800â€“U+FFFF (CJK ideographs, most
+// command.length. A BMP character in U+0800–U+FFFF (CJK ideographs, most
 // non-Latin scripts) is 1 UTF-16 code unit but 3 UTF-8 bytes. With
-// PARSE_SCRIPT_BODY â‰ˆ 10.6K, N â‰ˆ 1,092 bytes. Comparing against .length
-// permits a 1,092-code-unit pure-CJK command (â‰ˆ3,276 UTF-8 bytes) â†’ inner
-// base64 â‰ˆ 4,368 chars â†’ final argv â‰ˆ 40K chars, overflowing 32,767 by
-// ~7.4K. CreateProcess fails â†’ valid:false â†’ parse-fail degradation (deny
+// PARSE_SCRIPT_BODY ≈ 10.6K, N ≈ 1,092 bytes. Comparing against .length
+// permits a 1,092-code-unit pure-CJK command (≈3,276 UTF-8 bytes) → inner
+// base64 ≈ 4,368 chars → final argv ≈ 40K chars, overflowing 32,767 by
+// ~7.4K. CreateProcess fails → valid:false → parse-fail degradation (deny
 // rules silently downgrade to ask). Finding #36.
 //
 // COMPUTED from PARSE_SCRIPT_BODY.length so it cannot drift. The prior
 // hardcoded value (4,500) was derived from a ~6K body estimate; the body is
 // actually ~11K chars, so the real ceiling was ~1,850. Commands in the
-// 1,850â€“4,500 range passed this gate but then failed CreateProcess on
+// 1,850–4,500 range passed this gate but then failed CreateProcess on
 // Windows, returning valid=false and skipping all AST-based security checks.
 //
 // Unix argv limits are typically 2MB+ (ARG_MAX) with ~128KB per-argument
 // limit (MAX_ARG_STRLEN on Linux; macOS has no per-arg limit below ARG_MAX).
-// At MAX=4,500 the -EncodedCommand argument is ~45KB â€” well under either.
+// At MAX=4,500 the -EncodedCommand argument is ~45KB — well under either.
 // Applying the Windows-derived limit on Unix would REGRESS: commands in the
-// ~1Kâ€“4.5K range previously parsed successfully and reached the sub-command
+// ~1K–4.5K range previously parsed successfully and reached the sub-command
 // deny loop at powershellPermissions.ts; rejecting them pre-spawn degrades
-// user-configured deny rules from denyâ†’ask for compound commands with a
+// user-configured deny rules from deny→ask for compound commands with a
 // denied cmdlet buried mid-script. So the Windows limit is platform-gated.
 //
 // If the Windows limit becomes too restrictive, switch to -File with a temp
@@ -615,8 +615,8 @@ const WINDOWS_ARGV_CAP = 32_767
 const FIXED_ARGV_OVERHEAD = 200
 // "$EncodedCommand = '" + "'\n" wrapper around the user command's base64
 const ENCODED_CMD_WRAPPER = `$EncodedCommand = ''\n`.length
-// Margin for base64 padding rounding (â‰¤4 chars at each of 2 levels) and minor
-// estimation drift. Multibyte expansion is NOT absorbed here â€” the gate
+// Margin for base64 padding rounding (≤4 chars at each of 2 levels) and minor
+// estimation drift. Multibyte expansion is NOT absorbed here — the gate
 // measures actual UTF-8 bytes (Buffer.byteLength), not code units.
 const SAFETY_MARGIN = 100
 const SCRIPT_CHARS_BUDGET = ((WINDOWS_ARGV_CAP - FIXED_ARGV_OVERHEAD) * 3) / 8
@@ -629,7 +629,7 @@ export const WINDOWS_MAX_COMMAND_LENGTH = Math.max(
   Math.floor((CMD_B64_BUDGET * 3) / 4) - SAFETY_MARGIN,
 )
 // Pre-existing value, known to work on Unix. See comment above re: why the
-// Windows derivation must NOT be applied here. Unit: UTF-8 BYTES â€” for ASCII
+// Windows derivation must NOT be applied here. Unit: UTF-8 BYTES — for ASCII
 // commands (the common case) bytes==chars so no regression; for multibyte
 // commands this is slightly tighter but still far below Unix ARG_MAX (~128KB
 // per-arg), so the argv spawn cannot overflow.
@@ -772,7 +772,7 @@ export function mapElementType(
     case 'ConstantExpressionAst':
       // ConstantExpressionAst covers numeric literals (5, 3.14). For
       // permission purposes a numeric literal is as safe as a string
-      // literal â€” it's an inert value, not code. Without this mapping,
+      // literal — it's an inert value, not code. Without this mapping,
       // `-Seconds:5` produced children[0].type='Other' and consumers
       // checking `children.some(c => c.type !== 'StringConstant')` would
       // false-positive ask on harmless numeric args.
@@ -839,9 +839,9 @@ export function transformCommandAst(
 
   // SECURITY: nameType MUST be computed from the raw name (before
   // stripModulePrefix). classifyCommandName('scripts\\Get-Process') returns
-  // 'application' (contains \\) â€” the correct answer, since PowerShell resolves
+  // 'application' (contains \\) — the correct answer, since PowerShell resolves
   // this as a file path. After stripping it becomes 'Get-Process' which
-  // classifies as 'cmdlet' â€” wrong, and allowlist checks would trust it.
+  // classifies as 'cmdlet' — wrong, and allowlist checks would trust it.
   // Auto-allow paths gate on nameType !== 'application' to catch this.
   // name (stripped) is still used for deny-rule matching symmetry, which is
   // fail-safe: deny rules over-match (Module\\Remove-Item still hits a
@@ -851,7 +851,7 @@ export function transformCommandAst(
     const first = cmdElements[0]!
     // SECURITY: only trust .value for string-literal element types with a
     // string-typed value. Numeric ConstantExpressionAst (e.g. `& 1`) emits an
-    // integer .value that crashes stripModulePrefix() â†’ parser falls through
+    // integer .value that crashes stripModulePrefix() → parser falls through
     // to passthrough. For non-string-literal or non-string .value, use .text.
     const isFirstStringLiteral =
       first.type === 'StringConstantExpressionAst' ||
@@ -861,22 +861,22 @@ export function transformCommandAst(
         ? first.value
         : first.text
     // SECURITY: strip surrounding quotes from the command name. When .value is
-    // unavailable (no StaticType on the raw node), .text preserves quotes â€”
+    // unavailable (no StaticType on the raw node), .text preserves quotes —
     // `& 'Invoke-Expression' 'x'` yields "'Invoke-Expression'". Stripping here
     // at the source means every downstream reader of element.name (deny-rule
     // matching, GIT_SAFETY_WRITE_CMDLETS lookup, resolveToCanonical, etc.)
     // sees the bare cmdlet name. No-op when .value already stripped.
     const rawName = rawNameUnstripped.replace(/^['"]|['"]$/g, '')
     // SECURITY: PowerShell built-in cmdlet names are ASCII-only. Non-ASCII
-    // characters in cmdlet position are inherently suspicious â€” .NET
-    // OrdinalIgnoreCase folds U+017F (Å¿) â†’ S and U+0131 (Ä±) â†’ I per
+    // characters in cmdlet position are inherently suspicious — .NET
+    // OrdinalIgnoreCase folds U+017F (ſ) → S and U+0131 (ı) → I per
     // UnicodeData.txt SimpleUppercaseMapping, so PowerShell resolves
-    // `Å¿tart-proceÅ¿Å¿` â†’ Start-Process at runtime. JS .toLowerCase() does NOT
-    // fold these (Å¿ is already lowercase), so every downstream name
+    // `ſtart-proceſſ` → Start-Process at runtime. JS .toLowerCase() does NOT
+    // fold these (ſ is already lowercase), so every downstream name
     // comparison (NEVER_SUGGEST, deny-rule strEquals, resolveToCanonical,
     // security validators) misses. Force 'application' to gate auto-allow
     // (blocks at the nameType !== 'application' checks). Finding #31.
-    // Verified on Windows (pwsh 7.x, 2026-03): Å¿tart-proceÅ¿Å¿ does NOT resolve.
+    // Verified on Windows (pwsh 7.x, 2026-03): ſtart-proceſſ does NOT resolve.
     // Retained as defense-in-depth against future .NET/PS behavior changes
     // or module-provided command resolution hooks.
     if (/[\u0080-\uFFFF]/.test(rawName)) {
@@ -1028,7 +1028,7 @@ export function transformStatement(raw: RawStatement): ParsedStatement {
     // FileRedirectionAst to catch redirections hidden inside:
     //  - colon-bound ParenExpressionAst args: -Name:('payload' > file)
     //  - hashtable value statements: @{k='payload' > ~/.bashrc}
-    // Both are invisible at the element level â€” the redirection's parent
+    // Both are invisible at the element level — the redirection's parent
     // is a child of CommandParameterAst / CommandExpressionAst, not a
     // separate pipeline element. Merge into statement-level redirections.
     //
@@ -1057,10 +1057,10 @@ export function transformStatement(raw: RawStatement): ParsedStatement {
     // FileRedirectionAst to catch expression redirections inside control flow
     // (if/for/foreach/while/switch/try/trap/&& and ||). The CommandAst FindAll
     // above CANNOT see these: in if ($x) { 1 > /tmp/evil }, the literal 1 with
-    // its attached redirection is a CommandExpressionAst â€” a SIBLING of
+    // its attached redirection is a CommandExpressionAst — a SIBLING of
     // CommandAst in the type hierarchy, not a subclass. So nestedCommands never
     // contains it, and without this hoist the redirection is invisible to
-    // getFileRedirections â†’ step 4.6 misses it â†’ compound commands like
+    // getFileRedirections → step 4.6 misses it → compound commands like
     // `Get-Process && 1 > /tmp/evil` auto-allow at step 5 (only Get-Process
     // is checked, allowlisted).
     //
@@ -1139,8 +1139,8 @@ async function parsePowerShellCommandImpl(
   // SECURITY: MAX_COMMAND_LENGTH is a UTF-8 BYTE budget (see derivation at the
   // constant definition). command.length counts UTF-16 code units; a CJK
   // character is 1 code unit but 3 UTF-8 bytes, so .length under-reports by
-  // up to 3Ã— and allows argv overflow on Windows â†’ CreateProcess fails â†’
-  // valid:false â†’ deny rules degrade to ask. Finding #36.
+  // up to 3× and allows argv overflow on Windows → CreateProcess fails →
+  // valid:false → deny rules degrade to ask. Finding #36.
   const commandBytes = Buffer.byteLength(command, 'utf8')
   if (commandBytes > MAX_COMMAND_LENGTH) {
     logForDebugging(
@@ -1294,7 +1294,7 @@ const parsePowerShellCommandCached = memoizeWithLRU(
 export { parsePowerShellCommandCached as parsePowerShellCommand }
 
 // ---------------------------------------------------------------------------
-// Analysis helpers â€” derived from the parsed AST structure.
+// Analysis helpers — derived from the parsed AST structure.
 // ---------------------------------------------------------------------------
 
 /**
@@ -1319,7 +1319,7 @@ type SecurityFlags = {
 
 /**
  * Common PowerShell aliases mapped to their canonical cmdlet names.
- * Uses Object.create(null) to prevent prototype-chain pollution â€” attacker-controlled
+ * Uses Object.create(null) to prevent prototype-chain pollution — attacker-controlled
  * command names like 'constructor' or '__proto__' must return undefined, not inherited
  * Object.prototype properties.
  */
@@ -1348,7 +1348,7 @@ export const COMMON_ALIASES: Record<string, string> = Object.assign(
     ni: 'New-Item',
     mkdir: 'New-Item',
     // `md` is PowerShell's built-in alias for `mkdir`. resolveToCanonical is
-    // single-hop (no mdâ†’mkdirâ†’New-Item chaining), so it needs its own entry
+    // single-hop (no md→mkdir→New-Item chaining), so it needs its own entry
     // or `md /etc/x` falls through while `mkdir /etc/x` is caught.
     md: 'New-Item',
     ri: 'Remove-Item',
@@ -1398,7 +1398,7 @@ export const COMMON_ALIASES: Record<string, string> = Object.assign(
     irm: 'Invoke-RestMethod',
     icm: 'Invoke-Command',
     ii: 'Invoke-Item',
-    // PSSession â€” remote code execution surface
+    // PSSession — remote code execution surface
     nsn: 'New-PSSession',
     etsn: 'Enter-PSSession',
     exsn: 'Exit-PSSession',
@@ -1420,14 +1420,14 @@ export const COMMON_ALIASES: Record<string, string> = Object.assign(
     ogv: 'Out-GridView',
     // SECURITY: The following aliases are deliberately omitted because PS Core 6+
     // removed them (they collide with native executables). Our allowlist logic
-    // resolves aliases BEFORE checking safety â€” if we map 'sort' â†’ 'Sort-Object'
+    // resolves aliases BEFORE checking safety — if we map 'sort' → 'Sort-Object'
     // but PowerShell 7/Windows actually runs sort.exe, we'd auto-allow the wrong
     // program.
-    //   'sc'   â†’ sc.exe (Service Controller) â€” e.g. `sc config Svc binpath= ...`
-    //   'sort' â†’ sort.exe â€” e.g. `sort /O C:\evil.txt` (arbitrary file write)
-    //   'curl' â†’ curl.exe (shipped with Windows 10 1803+)
-    //   'wget' â†’ wget.exe (if installed)
-    // Prefer to leave ambiguous aliases unmapped â€” users can write the full name.
+    //   'sc'   → sc.exe (Service Controller) — e.g. `sc config Svc binpath= ...`
+    //   'sort' → sort.exe — e.g. `sort /O C:\evil.txt` (arbitrary file write)
+    //   'curl' → curl.exe (shipped with Windows 10 1803+)
+    //   'wget' → wget.exe (if installed)
+    // Prefer to leave ambiguous aliases unmapped — users can write the full name.
     // If adding aliases that resolve to SAFE_OUTPUT_CMDLETS or
     // ACCEPT_EDITS_ALLOWED_CMDLETS, verify no native .exe collision on PS Core.
     ac: 'Add-Content',
@@ -1437,7 +1437,7 @@ export const COMMON_ALIASES: Record<string, string> = Object.assign(
     // but PowerShell's built-in aliases fell through to ask-then-approve because
     // resolveToCanonical couldn't resolve them). Neither tee-object nor
     // export-csv is in SAFE_OUTPUT_CMDLETS or ACCEPT_EDITS_ALLOWED_CMDLETS, so
-    // the native-exe collision warning above doesn't apply â€” on Linux PS Core
+    // the native-exe collision warning above doesn't apply — on Linux PS Core
     // where `tee` runs /usr/bin/tee, that binary also writes to its positional
     // file arg and we correctly extract+check it.
     tee: 'Tee-Object',
@@ -1617,7 +1617,7 @@ export function commandHasArg(
  * Tokenizer-level dash characters that PowerShell's parser accepts as
  * parameter prefixes. SpecialCharacters.IsDash (CharTraits.cs) accepts exactly
  * these four: ASCII hyphen-minus, en-dash, em-dash, horizontal bar. These are
- * tokenizer-level â€” they apply to ALL cmdlet parameters, not just argv to
+ * tokenizer-level — they apply to ALL cmdlet parameters, not just argv to
  * powershell.exe (contrast with `/` which is an argv-parser quirk of
  * powershell.exe 5.1 only; see PS_ALT_PARAM_PREFIXES in powershellSecurity.ts).
  *
@@ -1635,11 +1635,11 @@ export const PS_TOKENIZER_DASH_CHARS = new Set([
  * Determines if an argument is a PowerShell parameter (flag), using the AST
  * element type as ground truth when available.
  *
- * The parser maps CommandParameterAst â†’ 'Parameter' regardless of which dash
- * character the user typed â€” PowerShell's tokenizer handles that. So when
+ * The parser maps CommandParameterAst → 'Parameter' regardless of which dash
+ * character the user typed — PowerShell's tokenizer handles that. So when
  * elementType is available, it's authoritative:
- *   - 'Parameter' â†’ true (covers `-Path`, `â€“Path`, `â€”Path`, `â€•Path`)
- *   - anything else â†’ false (a quoted "-Path" is StringConstant, not a param)
+ *   - 'Parameter' → true (covers `-Path`, `–Path`, `—Path`, `―Path`)
+ *   - anything else → false (a quoted "-Path" is StringConstant, not a param)
  *
  * When elementType is unavailable (backward compat / no AST detail), fall back
  * to a char check against PS_TOKENIZER_DASH_CHARS.
@@ -1671,7 +1671,7 @@ export function commandHasArgAbbreviation(
     // Strip colon-bound value (e.g., -en:base64value -> -en)
     const colonIndex = a.indexOf(':', 1)
     const paramPart = colonIndex > 0 ? a.slice(0, colonIndex) : a
-    // Strip backtick escapes â€” PowerShell resolves `-Member`Name` to
+    // Strip backtick escapes — PowerShell resolves `-Member`Name` to
     // `-MemberName` but Extent.Text preserves the backtick, causing
     // prefix-comparison misses on the raw text.
     const lower = paramPart.replace(/`/g, '').toLowerCase()
@@ -1695,7 +1695,7 @@ export function getPipelineSegments(
 
 /**
  * True if a redirection target is PowerShell's `$null` automatic variable.
- * `> $null` discards output (like /dev/null) â€” not a filesystem write.
+ * `> $null` discards output (like /dev/null) — not a filesystem write.
  * `$null` cannot be reassigned, so this is safe to treat as a no-op sink.
  * `${null}` is the same automatic variable via curly-brace syntax. Spaces
  * inside the braces (`${ null }`) name a different variable, so no regex.

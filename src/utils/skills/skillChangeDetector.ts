@@ -1,6 +1,9 @@
 import chokidar, { type FSWatcher } from 'chokidar'
 import * as platformPath from 'path'
-import { getAdditionalDirectoriesForFangMd } from '../../bootstrap/state.js'
+import {
+  getAdditionalDirectoriesForFangMd,
+  getOriginalCwd,
+} from '../../bootstrap/state.js'
 import {
   clearCommandMemoizationCaches,
   clearCommandsCache,
@@ -19,6 +22,7 @@ import { registerCleanup } from '../cleanupRegistry.js'
 import { logForDebugging } from '../debug.js'
 import { getFsImplementation } from '../fsOperations.js'
 import { executeConfigChangeHooks, hasBlockingResult } from '../hooks.js'
+import { getProjectConfigRoot } from '../markdownConfigLoader.js'
 import { createSignal } from '../signal.js'
 
 /**
@@ -218,6 +222,18 @@ async function getWatchablePaths(): Promise<string[]> {
     } catch {
       // Path doesn't exist, skip it
     }
+  }
+
+  // Repo-root skills directory (<project root>/skills)
+  const rootSkillsPath = platformPath.join(
+    getProjectConfigRoot(getOriginalCwd()),
+    'skills',
+  )
+  try {
+    await fs.stat(rootSkillsPath)
+    paths.push(rootSkillsPath)
+  } catch {
+    // Path doesn't exist, skip it
   }
 
   // Additional directories (--add-dir) skills

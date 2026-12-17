@@ -154,7 +154,7 @@ export function buildMcpProperties(
     return []
   }
 
-  // Summary instead of a full server list â€” 20+ servers wrapped onto many
+  // Summary instead of a full server list — 20+ servers wrapped onto many
   // rows, dominating the Status pane. Show counts by state + /mcp hint.
   const byState = { connected: 0, pending: 0, needsAuth: 0, failed: 0 }
   for (const s of servers) {
@@ -176,7 +176,7 @@ export function buildMcpProperties(
   return [
     {
       label: 'MCP servers',
-      value: `${parts.join(', ')} ${color('inactive', theme)('Â· /mcp')}`,
+      value: `${parts.join(', ')} ${color('inactive', theme)('· /mcp')}`,
     },
   ]
 }

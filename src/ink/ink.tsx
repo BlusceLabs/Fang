@@ -194,7 +194,7 @@ export default class Ink {
   // scanElementSubtree, when the target message is mounted), stores them
   // message-relative, sets this for every-frame apply. rowOffset =
   // message's current screen-top. currentIdx = which position is
-  // "current" (yellow). null clears. Positions are known upfront â€”
+  // "current" (yellow). null clears. Positions are known upfront —
   // navigation is index arithmetic, no scan-feedback loop.
   private searchPositions: {
     positions: MatchPosition[]
@@ -206,7 +206,7 @@ export default class Ink {
   // so UI (e.g. footer hints) can react to selection appearing/clearing.
   private readonly selectionListeners = new Set<() => void>()
   // DOM nodes currently under the pointer (mode-1003 motion). Held here
-  // so App.tsx's handleMouseEvent is stateless â€” dispatchHover diffs
+  // so App.tsx's handleMouseEvent is stateless — dispatchHover diffs
   // against this set and mutates it in place.
   private readonly hoveredNodes = new Set<dom.DOMElement>()
   // Set by <AlternateScreen> via setAltScreenActive(). Controls the
@@ -218,8 +218,8 @@ export default class Ink {
   // re-enable mouse tracking (not all <AlternateScreen> uses want it).
   private altScreenMouseTracking = false
   // True when the previous frame's screen buffer cannot be trusted for
-  // blit â€” selection overlay mutated it, resetFramesForAltScreen()
-  // replaced it with blanks, or forceRedraw() reset it to 0Ã—0. Forces
+  // blit — selection overlay mutated it, resetFramesForAltScreen()
+  // replaced it with blanks, or forceRedraw() reset it to 0×0. Forces
   // one full-render frame; steady-state frames after clear it and regain
   // the blit + narrow-damage fast path.
   private prevFrameContaminated = false
@@ -232,13 +232,13 @@ export default class Ink {
   // Native cursor positioning: a component (via useDeclaredCursor) declares
   // where the terminal cursor should be parked after each frame. Terminal
   // emulators render IME preedit text at the physical cursor position, and
-  // screen readers / screen magnifiers track it â€” so parking at the text
+  // screen readers / screen magnifiers track it — so parking at the text
   // input's caret makes CJK input appear inline and lets a11y tools follow.
   private cursorDeclaration: CursorDeclaration | null = null
   // Main-screen: physical cursor position after the declared-cursor move,
   // tracked separately from frame.cursor (which must stay at content-bottom
   // for log-update's relative-move invariants). Alt-screen doesn't need
-  // this â€” every frame begins with CSI H. null = no move emitted last frame.
+  // this — every frame begins with CSI H. null = no move emitted last frame.
   private displayCursor: { x: number; y: number } | null = null
 
   constructor(private readonly options: Options) {
@@ -282,8 +282,8 @@ export default class Ink {
 
     // scheduleRender is called from the reconciler's resetAfterCommit, which
     // runs BEFORE React's layout phase (ref attach + useLayoutEffect). Any
-    // state set in layout effects â€” notably the cursorDeclaration from
-    // useDeclaredCursor â€” would lag one commit behind if we rendered
+    // state set in layout effects — notably the cursorDeclaration from
+    // useDeclaredCursor — would lag one commit behind if we rendered
     // synchronously. Deferring to a microtask runs onRender after layout
     // effects have committed, so the native cursor tracks the caret without
     // a one-keystroke lag. Same event-loop tick, so throughput is unchanged.
@@ -398,10 +398,10 @@ export default class Ink {
   }
 
   // NOT debounced. A debounce opens a window where stdout.columns is NEW
-  // but this.terminalColumns/Yoga are OLD â€” any scheduleRender during that
+  // but this.terminalColumns/Yoga are OLD — any scheduleRender during that
   // window (spinner, clock) makes log-update detect a width change and
   // clear the screen, then the debounce fires and clears again (double
-  // blankâ†’paint flicker). useVirtualScroll's height scaling already bounds
+  // blank→paint flicker). useVirtualScroll's height scaling already bounds
   // the per-resize cost; synchronous handling keeps dimensions consistent.
   private handleResize = () => {
     const cols = this.options.stdout.columns || 80
@@ -415,11 +415,11 @@ export default class Ink {
     this.altScreenParkPatch = makeAltScreenParkPatch(this.terminalRows)
 
     // Alt screen: reset frame buffers so the next render repaints from
-    // scratch (prevFrameContaminated â†’ every cell written, wrapped in
-    // BSU/ESU â€” old content stays visible until the new frame swaps
+    // scratch (prevFrameContaminated → every cell written, wrapped in
+    // BSU/ESU — old content stays visible until the new frame swaps
     // atomically). Re-assert mouse tracking (some emulators reset it on
     // resize). Do NOT write ENTER_ALT_SCREEN: iTerm2 treats ?1049h as a
-    // buffer clear even when already in alt â€” that's the blank flicker.
+    // buffer clear even when already in alt — that's the blank flicker.
     // Self-healing re-entry (if something kicked us out of alt) is handled
     // by handleResume (SIGCONT) and the sleep-wake detector; resize itself
     // doesn't exit alt-screen. Do NOT write ERASE_SCREEN: render() below
@@ -456,7 +456,7 @@ export default class Ink {
     this.pause()
     this.suspendStdin()
     this.options.stdout.write(
-      // Disable extended key reporting first â€” editors that don't speak
+      // Disable extended key reporting first — editors that don't speak
       // CSI-u (e.g. nano) show "Unknown sequence" for every Ctrl-<key> if
       // kitty/modifyOtherKeys stays active. exitAlternateScreen re-enables.
       DISABLE_KITTY_KEYBOARD +
@@ -480,12 +480,12 @@ export default class Ink {
    * smcup/rmcup (?1049h/?1049l), so even though we started in alt,
    * the editor's rmcup on exit drops us to main screen. Without
    * re-entering, the 2J below wipes the user's main-screen scrollback
-   * and subsequent renders land in main â€” native terminal scroll
+   * and subsequent renders land in main — native terminal scroll
    * returns, fullscreen scroll is dead.
    */
   exitAlternateScreen(): void {
     this.options.stdout.write(
-      (this.altScreenActive ? ENTER_ALT_SCREEN : '') + // re-enter alt â€” vim's rmcup dropped us to main
+      (this.altScreenActive ? ENTER_ALT_SCREEN : '') + // re-enter alt — vim's rmcup dropped us to main
         '\x1b[2J' + // clear screen (now alt if fullscreen)
         '\x1b[H' + // cursor home
         (this.altScreenMouseTracking ? ENABLE_MOUSE_TRACKING : '') + // re-enable mouse (skip if FANG_DISABLE_MOUSE)
@@ -499,7 +499,7 @@ export default class Ink {
       this.repaint()
     }
     this.resume()
-    // Re-enable focus reporting and extended key reporting â€” terminal
+    // Re-enable focus reporting and extended key reporting — terminal
     // editors (vim, nano, etc.) write their own modifyOtherKeys level on
     // entry and reset it on exit, leaving us unable to distinguish
     // ctrl+shift+<letter> from ctrl+<letter>. Pop-before-push keeps the
@@ -519,7 +519,7 @@ export default class Ink {
     if (this.isUnmounted || this.isPaused) {
       return
     }
-    // Entering a render cancels any pending drain tick â€” this render will
+    // Entering a render cancels any pending drain tick — this render will
     // handle the drain (and re-schedule below if needed). Prevents a
     // wheel-event-triggered render AND a drain-timer render both firing.
     if (this.drainTimer !== null) {
@@ -550,13 +550,13 @@ export default class Ink {
 
     // Sticky/auto-follow scrolled the ScrollBox this frame. Translate the
     // selection by the same delta so the highlight stays anchored to the
-    // TEXT (native terminal behavior â€” the selection walks up the screen
+    // TEXT (native terminal behavior — the selection walks up the screen
     // as content scrolls, eventually clipping at the top). frontFrame
     // still holds the PREVIOUS frame's screen (swap is at ~500 below), so
     // captureScrolledRows reads the rows that are about to scroll out
-    // before they're overwritten â€” the text stays copyable until the
+    // before they're overwritten — the text stays copyable until the
     // selection scrolls entirely off. During drag, focus tracks the mouse
-    // (screen-local) so only anchor shifts â€” selection grows toward the
+    // (screen-local) so only anchor shifts — selection grows toward the
     // mouse as the anchor walks up. After release, both ends are text-
     // anchored and move as a block.
     const follow = consumeFollowScroll()
@@ -564,7 +564,7 @@ export default class Ink {
       follow &&
       this.selection.anchor &&
       // Only translate if the selection is ON scrollbox content. Selections
-      // in the footer/prompt/StickyPromptHeader are on static text â€” the
+      // in the footer/prompt/StickyPromptHeader are on static text — the
       // scroll doesn't move what's under them. Without this guard, a
       // footer selection would be shifted by -delta then clamped to
       // viewportBottom, teleporting it into the scrollbox. Mirror the
@@ -577,7 +577,7 @@ export default class Ink {
       // to scroll off, shift moves the selection endpoint so the same rows
       // won't intersect again next frame. Capturing without shifting leaves
       // the endpoint in place, so the SAME viewport rows re-intersect every
-      // frame and scrolledOffAbove grows without bound â€” getSelectedText
+      // frame and scrolledOffAbove grows without bound — getSelectedText
       // then returns ever-growing text on each re-copy. Keep capture inside
       // each shift branch so the pairing can't be broken by a new guard.
       if (this.selection.isDragging) {
@@ -595,13 +595,13 @@ export default class Ink {
         // Flag-3 guard: the anchor check above only proves ONE endpoint is
         // on scrollbox content. A drag from row 3 (scrollbox) into the
         // footer at row 6, then release, leaves focus outside the viewport
-        // â€” shiftSelectionForFollow would clamp it to viewportBottom,
+        // — shiftSelectionForFollow would clamp it to viewportBottom,
         // teleporting the highlight from static footer into the scrollbox.
         // Symmetric check: require BOTH ends inside to translate. A
         // straddling selection falls through to NEITHER shift NOR capture:
         // the footer endpoint pins the selection, text scrolls away under
         // the highlight, and getSelectedText reads the CURRENT screen
-        // contents â€” no accumulation. Dragging branch doesn't need this:
+        // contents — no accumulation. Dragging branch doesn't need this:
         // shiftAnchor ignores focus, and the anchor DOES shift (so capture
         // is correct there even when focus is in the footer).
         !this.selection.focus ||
@@ -626,7 +626,7 @@ export default class Ink {
         // Auto-clear (both ends overshot minRow) must notify React-land
         // so useHasSelection re-renders and the footer copy/escape hint
         // disappears. notifySelectionChange() would recurse into onRender;
-        // fire the listeners directly â€” they schedule a React update for
+        // fire the listeners directly — they schedule a React update for
         // LATER, they don't re-enter this frame.
         if (cleared) for (const cb of this.selectionListeners) cb()
       }
@@ -638,10 +638,10 @@ export default class Ink {
     //
     // Full-screen damage (PR #20120) is a correctness backstop for the
     // sibling-resize bleed: when flexbox siblings resize between frames
-    // (spinner appears â†’ bottom grows â†’ scrollbox shrinks), the
+    // (spinner appears → bottom grows → scrollbox shrinks), the
     // cached-clear + clip-and-cull + setCellAt damage union can miss
     // transition cells at the boundary. But that only happens when layout
-    // actually SHIFTS â€” didLayoutShift() tracks exactly this (any node's
+    // actually SHIFTS — didLayoutShift() tracks exactly this (any node's
     // cached yoga position/size differs from current, or a child was
     // removed). Steady-state frames (spinner rotate, clock tick, text
     // stream into fixed-height box) don't shift layout, so normal damage
@@ -666,7 +666,7 @@ export default class Ink {
         this.stylePool,
       )
       // Position-based CURRENT: write yellow at positions[currentIdx] +
-      // rowOffset. No scanning â€” positions came from a prior scan when
+      // rowOffset. No scanning — positions came from a prior scan when
       // the message first mounted. Message-relative + rowOffset = screen.
       if (this.searchPositions) {
         const sp = this.searchPositions
@@ -707,9 +707,9 @@ export default class Ink {
     // content creeps up 1 row/frame. CSI H resets the physical cursor;
     // passing prev.cursor=(0,0) makes the diff compute from the same spot.
     // Self-healing against any external cursor manipulation. Main-screen
-    // can't do this â€” cursor.y tracks scrollback rows CSI H can't reach.
+    // can't do this — cursor.y tracks scrollback rows CSI H can't reach.
     // The CSI H write is deferred until after the diff is computed so we
-    // can skip it for empty diffs (no writes â†’ physical cursor unused).
+    // can skip it for empty diffs (no writes → physical cursor unused).
     let prevFrame = this.frontFrame
     if (this.altScreenActive) {
       prevFrame = { ...this.frontFrame, cursor: ALT_SCREEN_ANCHOR_CURSOR }
@@ -720,7 +720,7 @@ export default class Ink {
       prevFrame,
       frame,
       this.altScreenActive,
-      // DECSTBM needs BSU/ESU atomicity â€” without it the outer terminal
+      // DECSTBM needs BSU/ESU atomicity — without it the outer terminal
       // renders the scrolled-but-not-yet-repainted intermediate state.
       // tmux is the main case (re-emits DECSTBM with its own timing and
       // doesn't implement DEC 2026, so SYNC_OUTPUT_SUPPORTED is false).
@@ -753,7 +753,7 @@ export default class Ink {
             patch.debug.triggerY,
           )
           logForDebugging(
-            `[REPAINT] full reset Â· ${patch.reason} Â· row ${patch.debug.triggerY}\n` +
+            `[REPAINT] full reset · ${patch.reason} · row ${patch.debug.triggerY}\n` +
               `  prev: "${patch.debug.prevLine}"\n` +
               `  next: "${patch.debug.nextLine}"\n` +
               `  culprit: ${chain.length ? chain.join(' < ') : '(no owner chain captured)'}`,
@@ -772,7 +772,7 @@ export default class Ink {
       // log-update's relative moves compute from a known spot (self-healing
       // against out-of-band cursor drift, see the ALT_SCREEN_ANCHOR_CURSOR
       // comment above). Append CSI row;1 H to park the cursor at the bottom
-      // row (where the prompt input is) â€” without this, the cursor ends
+      // row (where the prompt input is) — without this, the cursor ends
       // wherever the last diff write landed (a different row every frame),
       // making iTerm2's cursor guide flicker as it chases the cursor.
       // BSU/ESU protects content atomicity but iTerm2's guide tracks cursor
@@ -781,7 +781,7 @@ export default class Ink {
       //
       // After resize, prepend ERASE_SCREEN too. The diff only writes cells
       // that changed; cells where new=blank and prev-buffer=blank get skipped
-      // â€” but the physical terminal still has stale content there (shorter
+      // — but the physical terminal still has stale content there (shorter
       // lines at new width leave old-width text tails visible). ERASE inside
       // BSU/ESU is atomic: old content stays visible until the whole
       // erase+paint lands, then swaps in one go. Writing ERASE_SCREEN
@@ -800,7 +800,7 @@ export default class Ink {
     // position so IME preedit text renders inline and screen readers /
     // magnifiers can follow the input. nodeCache holds the absolute screen
     // rect populated by renderNodeToOutput this frame (including scrollTop
-    // translation) â€” if the declared node didn't render (stale declaration
+    // translation) — if the declared node didn't render (stale declaration
     // after remount, or scrolled out of view), it won't be in the cache
     // and no move is emitted.
     const decl = this.cursorDeclaration
@@ -853,7 +853,7 @@ export default class Ink {
         this.displayCursor = target
       } else {
         // Declaration cleared (input blur, unmount). Restore physical cursor
-        // to frame.cursor before forgetting the park position â€” otherwise
+        // to frame.cursor before forgetting the park position — otherwise
         // displayCursor=null lies about where the cursor is, and the NEXT
         // frame's preamble (or log-update's relative moves) computes from a
         // wrong spot. The preamble above handles hasDiff; this handles
@@ -881,17 +881,17 @@ export default class Ink {
     // Update blit safety for the NEXT frame. The frame just rendered
     // becomes frontFrame (= next frame's prevScreen). If we applied the
     // selection overlay, that buffer has inverted cells. selActive/hlActive
-    // are only ever true in alt-screen; in main-screen this is falseâ†’false.
+    // are only ever true in alt-screen; in main-screen this is false→false.
     this.prevFrameContaminated = selActive || hlActive
 
-    // A ScrollBox has pendingScrollDelta left to drain â€” schedule the next
+    // A ScrollBox has pendingScrollDelta left to drain — schedule the next
     // frame. MUST NOT call this.scheduleRender() here: we're inside a
     // trailing-edge throttle invocation, timerId is undefined, and lodash's
     // debounce sees timeSinceLastCall >= wait (last call was at the start
-    // of this window) â†’ leadingEdge fires IMMEDIATELY â†’ double render ~0.1ms
-    // apart â†’ jank. Use a plain timeout. If a wheel event arrives first,
+    // of this window) → leadingEdge fires IMMEDIATELY → double render ~0.1ms
+    // apart → jank. Use a plain timeout. If a wheel event arrives first,
     // its scheduleRender path fires a render which clears this timer at
-    // the top of onRender â€” no double.
+    // the top of onRender — no double.
     //
     // Drain frames are cheap (DECSTBM + ~10 patches, ~200 bytes) so run at
     // quarter interval (~250fps, setTimeout practical floor) for max scroll
@@ -977,7 +977,7 @@ export default class Ink {
   /**
    * Clear the physical terminal and force a full redraw.
    *
-   * The traditional readline ctrl+l â€” clears the visible screen and
+   * The traditional readline ctrl+l — clears the visible screen and
    * redraws the current content. Also the recovery path when the terminal
    * was cleared externally (macOS Cmd+K) and Ink's diff engine thinks
    * unchanged cells don't need repainting. Scrollback is preserved.
@@ -989,7 +989,7 @@ export default class Ink {
       this.resetFramesForAltScreen()
     } else {
       this.repaint()
-      // repaint() resets frontFrame to 0Ã—0. Without this flag the next
+      // repaint() resets frontFrame to 0×0. Without this flag the next
       // frame's blit optimization copies from that empty screen and the
       // diff sees no content. onRender resets the flag at frame end.
       this.prevFrameContaminated = true
@@ -1001,7 +1001,7 @@ export default class Ink {
    * Mark the previous frame as untrustworthy for blit, forcing the next
    * render to do a full-damage diff instead of the per-node fast path.
    *
-   * Lighter than forceRedraw() â€” no screen clear, no extra write. Call
+   * Lighter than forceRedraw() — no screen clear, no extra write. Call
    * from a useLayoutEffect cleanup when unmounting a tall overlay: the
    * blit fast path can copy stale cells from the overlay frame into rows
    * the shrunken layout no longer reaches, leaving a ghost title/divider.
@@ -1035,20 +1035,20 @@ export default class Ink {
 
   /**
    * Re-assert terminal modes after a gap (>5s stdin silence or event-loop
-   * stall). Catches tmux detachâ†’attach, ssh reconnect, and laptop
-   * sleep/wake â€” none of which send SIGCONT. The terminal may reset DEC
+   * stall). Catches tmux detach→attach, ssh reconnect, and laptop
+   * sleep/wake — none of which send SIGCONT. The terminal may reset DEC
    * private modes on reconnect; this method restores them.
    *
    * Always re-asserts extended key reporting and mouse tracking. Mouse
    * tracking is idempotent (DEC private mode set-when-set is a no-op). The
-   * Kitty keyboard protocol is NOT â€” CSI >1u is a stack push, so we pop
+   * Kitty keyboard protocol is NOT — CSI >1u is a stack push, so we pop
    * first to keep depth balanced (pop on empty stack is a no-op per spec,
-   * so after a terminal reset this still restores depth 0â†’1). Without the
+   * so after a terminal reset this still restores depth 0→1). Without the
    * pop, each >5s idle gap adds a stack entry, and the single pop on exit
-   * or suspend can't drain them â€” the shell is left in CSI u mode where
+   * or suspend can't drain them — the shell is left in CSI u mode where
    * Ctrl+C/Ctrl+D leak as escape sequences. The alt-screen
-   * re-entry (ERASE_SCREEN + frame reset) is NOT idempotent â€” it blanks the
-   * screen â€” so it's opt-in via includeAltScreen. The stdin-gap caller fires
+   * re-entry (ERASE_SCREEN + frame reset) is NOT idempotent — it blanks the
+   * screen — so it's opt-in via includeAltScreen. The stdin-gap caller fires
    * on ordinary >5s idle + keypress and must not erase; the event-loop stall
    * detector fires on genuine sleep/wake and opts in. tmux attach / ssh
    * reconnect typically send a resize, which already covers alt-screen via
@@ -1056,11 +1056,11 @@ export default class Ink {
    */
   reassertTerminalModes = (includeAltScreen = false): void => {
     if (!this.options.stdout.isTTY) return
-    // Don't touch the terminal during an editor handoff â€” re-enabling kitty
+    // Don't touch the terminal during an editor handoff — re-enabling kitty
     // keyboard here would undo enterAlternateScreen's disable and nano would
     // start seeing CSI-u sequences again.
     if (this.isPaused) return
-    // Extended keys â€” re-assert if enabled (App.tsx enables these on
+    // Extended keys — re-assert if enabled (App.tsx enables these on
     // allowlisted terminals at raw-mode entry; a terminal reset clears them).
     // Pop-before-push keeps Kitty stack depth at 1 instead of accumulating
     // on each call.
@@ -1072,11 +1072,11 @@ export default class Ink {
       )
     }
     if (!this.altScreenActive) return
-    // Mouse tracking â€” idempotent, safe to re-assert on every stdin gap.
+    // Mouse tracking — idempotent, safe to re-assert on every stdin gap.
     if (this.altScreenMouseTracking) {
       this.options.stdout.write(ENABLE_MOUSE_TRACKING)
     }
-    // Alt-screen re-entry â€” destructive (ERASE_SCREEN). Only for callers that
+    // Alt-screen re-entry — destructive (ERASE_SCREEN). Only for callers that
     // have a strong signal the terminal actually dropped mode 1049.
     if (includeAltScreen) {
       this.reenterAltScreen()
@@ -1089,10 +1089,10 @@ export default class Ink {
    * EXIT_ALT_SCREEN but before the remaining terminal-reset sequences.
    * Without this, signal-exit's deferred ink.unmount() (triggered by
    * process.exit()) runs the full unmount path: onRender() + writeSync
-   * cleanup block + updateContainerSync â†’ AlternateScreen unmount cleanup.
+   * cleanup block + updateContainerSync → AlternateScreen unmount cleanup.
    * The result is 2-3 redundant EXIT_ALT_SCREEN sequences landing on the
    * main screen AFTER printResumeHint(), which tmux (at least) interprets
-   * as restoring the saved cursor position â€” clobbering the resume hint.
+   * as restoring the saved cursor position — clobbering the resume hint.
    */
   detachForShutdown(): void {
     this.isUnmounted = true
@@ -1100,9 +1100,9 @@ export default class Ink {
     // cleanupTerminalModes() and process.exit() and write to main screen.
     this.scheduleRender.cancel?.()
     // Restore stdin from raw mode. unmount() used to do this via React
-    // unmount (App.componentWillUnmount â†’ handleSetRawMode(false)) but we're
-    // short-circuiting that path. Must use this.options.stdin â€” NOT
-    // process.stdin â€” because getStdinOverride() may have opened /dev/tty
+    // unmount (App.componentWillUnmount → handleSetRawMode(false)) but we're
+    // short-circuiting that path. Must use this.options.stdin — NOT
+    // process.stdin — because getStdinOverride() may have opened /dev/tty
     // when stdin is piped.
     const stdin = this.options.stdin as NodeJS.ReadStream & {
       isRaw?: boolean
@@ -1122,7 +1122,7 @@ export default class Ink {
   /**
    * Re-enter alt-screen, clear, home, re-enable mouse tracking, and reset
    * frame buffers so the next render repaints from scratch. Self-heal for
-   * SIGCONT, resize, and stdin-gap/event-loop-stall (sleep/wake) â€” any of
+   * SIGCONT, resize, and stdin-gap/event-loop-stall (sleep/wake) — any of
    * which can leave the terminal in main-screen mode while altScreenActive
    * stays true. ENTER_ALT_SCREEN is a terminal-side no-op if already in alt.
    */
@@ -1137,15 +1137,15 @@ export default class Ink {
   }
 
   /**
-   * Seed prev/back frames with full-size BLANK screens (rowsÃ—cols of empty
-   * cells, not 0Ã—0). In alt-screen mode, next.screen.height is always
+   * Seed prev/back frames with full-size BLANK screens (rows×cols of empty
+   * cells, not 0×0). In alt-screen mode, next.screen.height is always
    * terminalRows; if prev.screen.height is 0 (emptyFrame's default),
    * log-update sees heightDelta > 0 ('growing') and calls renderFrameSlice,
    * whose trailing per-row CR+LF at the last row scrolls the alt screen,
    * permanently desyncing the virtual and physical cursors by 1 row.
    *
-   * With a rowsÃ—cols blank prev, heightDelta === 0 â†’ standard diffEach
-   * â†’ moveCursorTo (CSI cursorMove, no LF, no scroll).
+   * With a rows×cols blank prev, heightDelta === 0 → standard diffEach
+   * → moveCursorTo (CSI cursorMove, no LF, no scroll).
    *
    * viewport.height = rows + 1 matches the renderer's alt-screen output,
    * preventing a spurious resize trigger on the first frame. cursor.y = 0
@@ -1172,7 +1172,7 @@ export default class Ink {
     // resets), but a stale displayCursor would be misleading if we later
     // exit to main-screen without an intervening render.
     this.displayCursor = null
-    // Fresh frontFrame is blank rowsÃ—cols â€” blitting from it would copy
+    // Fresh frontFrame is blank rows×cols — blitting from it would copy
     // blanks over content. Next alt-screen frame must full-render.
     this.prevFrameContaminated = true
   }
@@ -1187,7 +1187,7 @@ export default class Ink {
     const text = getSelectedText(this.selection, this.frontFrame.screen)
     if (text) {
       // Raw OSC 52, or DCS-passthrough-wrapped OSC 52 inside tmux (tmux
-      // drops it silently unless allow-passthrough is on â€” no regression).
+      // drops it silently unless allow-passthrough is on — no regression).
       void setClipboard(text).then(raw => {
         if (raw) this.options.stdout.write(raw)
       })
@@ -1215,10 +1215,10 @@ export default class Ink {
   }
 
   /**
-   * Set the search highlight query. Non-empty â†’ all visible occurrences
+   * Set the search highlight query. Non-empty → all visible occurrences
    * are inverted (SGR 7) on the next frame; first one also underlined.
-   * Empty â†’ clears (prevFrameContaminated handles the frame after). Same
-   * damage-tracking machinery as selection â€” setCellStyleId doesn't track
+   * Empty → clears (prevFrameContaminated handles the frame after). Same
+   * damage-tracking machinery as selection — setCellStyleId doesn't track
    * damage, so the overlay forces full-frame damage while active.
    */
   setSearchHighlight(query: string): void {
@@ -1231,19 +1231,19 @@ export default class Ink {
    *  height, scan for query. Returns positions relative to the element's
    *  bounding box (row 0 = element top).
    *
-   *  The element comes from the MAIN tree â€” built with all real
+   *  The element comes from the MAIN tree — built with all real
    *  providers, yoga already computed. We paint it to a fresh buffer
    *  with offsets so it lands at (0,0). Same paint path as the main
    *  render. Zero drift. No second React root, no context bridge.
    *
-   *  ~1-2ms (paint only, no reconcile â€” the DOM is already built). */
+   *  ~1-2ms (paint only, no reconcile — the DOM is already built). */
   scanElementSubtree(el: dom.DOMElement): MatchPosition[] {
     if (!this.searchHighlightQuery || !el.yogaNode) return []
     const width = Math.ceil(el.yogaNode.getComputedWidth())
     const height = Math.ceil(el.yogaNode.getComputedHeight())
     if (width <= 0 || height <= 0) return []
     // renderNodeToOutput adds el's OWN computedLeft/Top to offsetX/Y.
-    // Passing -elLeft/-elTop nets to 0 â†’ paints at (0,0) in our buffer.
+    // Passing -elLeft/-elTop nets to 0 → paints at (0,0) in our buffer.
     const elLeft = el.yogaNode.getComputedLeft()
     const elTop = el.yogaNode.getComputedTop()
     const screen = createScreen(
@@ -1265,7 +1265,7 @@ export default class Ink {
       prevScreen: undefined,
     })
     const rendered = output.get()
-    // renderNodeToOutput wrote our offset positions to nodeCache â€”
+    // renderNodeToOutput wrote our offset positions to nodeCache —
     // corrupts the main render (it'd blit from wrong coords). Mark the
     // subtree dirty so the next main render repaints + re-caches
     // correctly. One extra paint of this message, but correct > fast.
@@ -1278,14 +1278,14 @@ export default class Ink {
           .slice(0, 10)
           .map(p => `${p.row}:${p.col}`)
           .join(',')}` +
-        `${positions.length > 10 ? ',â€¦' : ''}]`,
+        `${positions.length > 10 ? ',…' : ''}]`,
     )
     return positions
   }
 
   /** Set the position-based highlight state. Every frame, writes CURRENT
    *  style at positions[currentIdx] + rowOffset. null clears. The scan-
-   *  highlight (inverse on all matches) still runs â€” this overlays yellow
+   *  highlight (inverse on all matches) still runs — this overlays yellow
    *  on top. rowOffset changes as the user scrolls (= message's current
    *  screen-top); positions stay stable (message-relative). */
   setSearchPositions(
@@ -1303,7 +1303,7 @@ export default class Ink {
    * Set the selection highlight background color. Replaces the per-cell
    * SGR-7 inverse with a solid theme-aware bg (matches native terminal
    * selection). Accepts the same color formats as Text backgroundColor
-   * (rgb(), ansi:name, #hex, ansi256()) â€” colorize() routes through
+   * (rgb(), ansi:name, #hex, ansi256()) — colorize() routes through
    * chalk so the tmux/xterm.js level clamps in colorize.ts apply and
    * the emitted SGR is correct for the current terminal.
    *
@@ -1315,7 +1315,7 @@ export default class Ink {
    */
   setSelectionBgColor(color: string): void {
     // Wrap a NUL marker, then split on it to extract the open/close SGR.
-    // colorize returns the input unchanged if the color string is bad â€”
+    // colorize returns the input unchanged if the color string is bad —
     // no NUL-split then, so fall through to null (inverse fallback).
     const wrapped = colorize('\0', color, 'background')
     const nul = wrapped.indexOf('\0')
@@ -1357,7 +1357,7 @@ export default class Ink {
    * Shift anchor AND focus by dRow, clamped to [minRow, maxRow]. Used by
    * keyboard scroll handlers (PgUp/PgDn etc.) so the highlight tracks the
    * content instead of disappearing. Unlike shiftAnchor (drag-to-scroll),
-   * this moves BOTH endpoints â€” the user isn't holding the mouse at one
+   * this moves BOTH endpoints — the user isn't holding the mouse at one
    * edge. Supplies screen.width for the col-reset-on-clamp boundary.
    */
   shiftSelectionForScroll(dRow: number, minRow: number, maxRow: number): void {
@@ -1371,7 +1371,7 @@ export default class Ink {
     )
     // shiftSelection clears when both endpoints overshoot the same edge
     // (Home/g/End/G page-jump past the selection). Notify subscribers so
-    // useHasSelection updates. Safe to call notifySelectionChange here â€”
+    // useHasSelection updates. Safe to call notifySelectionChange here —
     // this runs from keyboard handlers, not inside onRender().
     if (hadSel && !hasSelection(this.selection)) {
       this.notifySelectionChange()
@@ -1381,7 +1381,7 @@ export default class Ink {
   /**
    * Keyboard selection extension (shift+arrow/home/end). Moves focus;
    * anchor stays fixed so the highlight grows or shrinks relative to it.
-   * Left/right wrap across row boundaries â€” native macOS text-edit
+   * Left/right wrap across row boundaries — native macOS text-edit
    * behavior: shift+left at col 0 wraps to end of the previous row.
    * Up/down clamp at viewport edges (no scroll-to-extend yet). Drops to
    * char mode. No-op outside alt-screen or without an active selection.
@@ -1450,7 +1450,7 @@ export default class Ink {
    * Hit-test the rendered DOM tree at (col, row) and bubble a ClickEvent
    * from the deepest hit node up through ancestors with onClick handlers.
    * Returns true if a DOM handler consumed the click. Gated on
-   * altScreenActive â€” clicks only make sense with a fixed viewport where
+   * altScreenActive — clicks only make sense with a fixed viewport where
    * nodeCache rects map 1:1 to terminal cells (no scrollback offset).
    */
   dispatchClick(col: number, row: number): boolean {
@@ -1469,7 +1469,7 @@ export default class Ink {
     const event = new KeyboardEvent(parsedKey)
     dispatcher.dispatchDiscrete(target, event)
 
-    // Tab cycling is the default action â€” only fires if no handler
+    // Tab cycling is the default action — only fires if no handler
     // called preventDefault(). Mirrors browser behavior.
     if (
       !event.defaultPrevented &&
@@ -1489,7 +1489,7 @@ export default class Ink {
    * an OSC 8 hyperlink first, then falls back to scanning the row for a
    * plain-text URL (mouse tracking intercepts the terminal's native
    * Cmd+Click URL detection, so we replicate it). This is a pure lookup
-   * with no side effects â€” call it synchronously at click time so the
+   * with no side effects — call it synchronously at click time so the
    * result reflects the screen the user actually clicked on, then defer
    * the browser-open action via a timer.
    */
@@ -1515,7 +1515,7 @@ export default class Ink {
   /**
    * Stable prototype wrapper for onHyperlinkClick. Passed to <App> as
    * onOpenHyperlink so the prop is a bound method (autoBind'd) that reads
-   * the mutable field at call time â€” not the undefined-at-render value.
+   * the mutable field at call time — not the undefined-at-render value.
    */
   openHyperlink(url: string): void {
     this.onHyperlinkClick?.(url)
@@ -1634,8 +1634,8 @@ export default class Ink {
 
   // Stable identity for TerminalWriteContext. An inline arrow here would
   // change on every render() call (initial mount + each resize), which
-  // cascades through useContext â†’ <AlternateScreen>'s useLayoutEffect dep
-  // array â†’ spurious exit+re-enter of the alt screen on every SIGWINCH.
+  // cascades through useContext → <AlternateScreen>'s useLayoutEffect dep
+  // array → spurious exit+re-enter of the alt screen on every SIGWINCH.
   private writeRaw(data: string): void {
     this.options.stdout.write(data)
   }
@@ -1722,7 +1722,7 @@ export default class Ink {
         // Exit alt screen FIRST so other cleanup sequences go to the main screen.
         writeSync(1, EXIT_ALT_SCREEN)
       }
-      // Disable mouse tracking â€” unconditional because altScreenActive can be
+      // Disable mouse tracking — unconditional because altScreenActive can be
       // stale if AlternateScreen's unmount (which flips the flag) raced a
       // blocked event loop + SIGINT. No-op if tracking was never enabled.
       writeSync(1, DISABLE_MOUSE_TRACKING)
@@ -1802,7 +1802,7 @@ export default class Ink {
    * Replace char/hyperlink pools with fresh instances to prevent unbounded
    * growth during long sessions. Migrates the front frame's screen IDs into
    * the new pools so diffing remains correct. The back frame doesn't need
-   * migration â€” resetScreen zeros it before any reads.
+   * migration — resetScreen zeros it before any reads.
    *
    * Call between conversation turns or periodically.
    */
@@ -1847,14 +1847,14 @@ export default class Ink {
   /**
    * Intercept process.stderr.write so stray writes (config.ts, hooks.ts,
    * third-party deps) don't corrupt the alt-screen buffer. patchConsole only
-   * hooks console.* methods â€” direct stderr writes bypass it, land at the
+   * hooks console.* methods — direct stderr writes bypass it, land at the
    * parked cursor, scroll the alt-screen, and desync frontFrame from the
    * physical terminal. Next diff writes only changed-in-React cells at
-   * absolute coords â†’ interleaved garbage.
+   * absolute coords → interleaved garbage.
    *
    * Swallows the write (routes text to the debug log) and, in alt-screen,
    * forces a full-damage repaint as a defensive recovery. Not patching
-   * process.stdout â€” Ink itself writes there.
+   * process.stdout — Ink itself writes there.
    */
   private patchStderr(): () => void {
     const stderr = process.stderr
@@ -1866,7 +1866,7 @@ export default class Ink {
       cb?: (err?: Error) => void,
     ): boolean => {
       const callback = typeof encodingOrCb === 'function' ? encodingOrCb : cb
-      // Reentrancy guard: logForDebugging â†’ writeToStderr â†’ here. Pass
+      // Reentrancy guard: logForDebugging → writeToStderr → here. Pass
       // through to the original so --debug-to-stderr still works and we
       // don't stack-overflow.
       if (reentered) {
@@ -1914,7 +1914,7 @@ export default class Ink {
  *
  * Two layers of trickiness:
  *
- * 1. setRawMode is termios, not fcntl â€” the stdin fd stays blocking, so
+ * 1. setRawMode is termios, not fcntl — the stdin fd stays blocking, so
  *    readSync on it would hang forever. Node doesn't expose fcntl, so we
  *    open /dev/tty fresh with O_NONBLOCK (all fds to the controlling
  *    terminal share one line-discipline input queue).
@@ -1933,7 +1933,7 @@ export default class Ink {
 export function drainStdin(stdin: NodeJS.ReadStream = process.stdin): void {
   if (!stdin.isTTY) return
   // Drain Node's stream buffer (bytes libuv already pulled in). read()
-  // returns null when empty â€” never blocks.
+  // returns null when empty — never blocks.
   try {
     while (stdin.read() !== null) {
       /* discard */
@@ -1953,12 +1953,12 @@ export function drainStdin(stdin: NodeJS.ReadStream = process.stdin): void {
   }
   const wasRaw = tty.isRaw === true
   // Drain the kernel TTY buffer via a fresh O_NONBLOCK fd. Bounded at 64
-  // reads (64KB) â€” a real mouse burst is a few hundred bytes; the cap
+  // reads (64KB) — a real mouse burst is a few hundred bytes; the cap
   // guards against a terminal that ignores O_NONBLOCK.
   let fd = -1
   try {
     // setRawMode inside try: on revoked TTY (SIGHUP/SSH disconnect) the
-    // ioctl throws EBADF â€” same recovery path as openSync/readSync below.
+    // ioctl throws EBADF — same recovery path as openSync/readSync below.
     if (!wasRaw) tty.setRawMode?.(true)
     fd = openSync('/dev/tty', fsConstants.O_RDONLY | fsConstants.O_NONBLOCK)
     const buf = Buffer.alloc(1024)
@@ -1966,8 +1966,8 @@ export function drainStdin(stdin: NodeJS.ReadStream = process.stdin): void {
       if (readSync(fd, buf, 0, buf.length, null) <= 0) break
     }
   } catch {
-    // EAGAIN (buffer empty â€” expected), ENXIO/ENOENT (no controlling tty),
-    // EBADF/EIO (TTY revoked â€” SIGHUP, SSH disconnect)
+    // EAGAIN (buffer empty — expected), ENXIO/ENOENT (no controlling tty),
+    // EBADF/EIO (TTY revoked — SIGHUP, SSH disconnect)
   } finally {
     if (fd >= 0) {
       try {

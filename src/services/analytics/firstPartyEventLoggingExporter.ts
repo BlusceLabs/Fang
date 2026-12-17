@@ -448,7 +448,7 @@ export class FirstPartyEventLoggingExporter implements LogRecordExporter {
       return
     }
 
-    // Quadratic backoff (matching Statsig SDK): base * attemptsÃ‚Â²
+    // Quadratic backoff (matching Statsig SDK): base * attempts²
     const delay = Math.min(
       this.baseBackoffDelayMs * this.attempts * this.attempts,
       this.maxBackoffDelayMs,

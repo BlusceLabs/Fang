@@ -171,7 +171,7 @@ export function LogoV2(): React.ReactNode {
   } = getLogoDisplayData()
   // Prefer AppState.agent (set from --agent CLI flag) over settings
   const agentName = agent ?? agentNameFromSettings
-  // -20 to account for the max length of subscription name " Â· Fang Enterprise".
+  // -20 to account for the max length of subscription name " · Fang Enterprise".
   const effortSuffix = getEffortSuffix(model, effortValue)
   const modelDisplayName = truncate(
     fullModelDisplayName + effortSuffix,
@@ -264,7 +264,7 @@ export function LogoV2(): React.ReactNode {
     }
 
     // Calculate cwd width accounting for agent name if present
-    const separator = ' Â· '
+    const separator = ' · '
     const atPrefix = '@'
     const cwdAvailableWidth = agentName
       ? columns -
@@ -275,7 +275,7 @@ export function LogoV2(): React.ReactNode {
       : columns - layoutWidth
     const truncatedCwd = truncatePath(cwd, Math.max(cwdAvailableWidth, 10))
     // OffscreenFreeze: logo is the first thing to enter scrollback; useMainLoopModel()
-    // subscribes to model changes and getLogoDisplayData() reads cwd/subscription â€”
+    // subscribes to model changes and getLogoDisplayData() reads cwd/subscription —
     // any change while in scrollback forces a full reset.
     return (
       <>
@@ -302,7 +302,7 @@ export function LogoV2(): React.ReactNode {
             <Text dimColor>{modelDisplayName}</Text>
             <Text dimColor>{billingType}</Text>
             <Text dimColor>
-              {agentName ? `@${agentName} Â· ${truncatedCwd}` : truncatedCwd}
+              {agentName ? `@${agentName} · ${truncatedCwd}` : truncatedCwd}
             </Text>
           </Box>
         </OffscreenFreeze>
@@ -325,10 +325,10 @@ export function LogoV2(): React.ReactNode {
   const welcomeMessage = formatWelcomeMessage(username)
   const modelLine =
     !process.env.IS_DEMO && config.oauthAccount?.organizationName
-      ? `${modelDisplayName} Â· ${billingType} Â· ${config.oauthAccount.organizationName}`
-      : `${modelDisplayName} Â· ${billingType}`
+      ? `${modelDisplayName} · ${billingType} · ${config.oauthAccount.organizationName}`
+      : `${modelDisplayName} · ${billingType}`
   // Calculate cwd width accounting for agent name if present
-  const cwdSeparator = ' Â· '
+  const cwdSeparator = ' · '
   const cwdAtPrefix = '@'
   const cwdAvailableWidth = agentName
     ? LEFT_PANEL_MAX_WIDTH -
@@ -337,7 +337,7 @@ export function LogoV2(): React.ReactNode {
       cwdSeparator.length
     : LEFT_PANEL_MAX_WIDTH
   const truncatedCwd = truncatePath(cwd, Math.max(cwdAvailableWidth, 10))
-  const cwdLine = agentName ? `@${agentName} Â· ${truncatedCwd}` : truncatedCwd
+  const cwdLine = agentName ? `@${agentName} · ${truncatedCwd}` : truncatedCwd
   const optimalLeftWidth = calculateOptimalLeftWidth(
     welcomeMessage,
     cwdLine,

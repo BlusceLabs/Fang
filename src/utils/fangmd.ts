@@ -252,7 +252,7 @@ export type MemoryFileInfo = {
   // True when auto-injection transformed `content` (stripped HTML comments,
   // stripped frontmatter, truncated MEMORY.md) such that it no longer matches
   // the bytes on disk. When set, `rawContent` holds the unmodified disk bytes
-  // so callers can cache a `isPartialView` readFileState entry â€” presence in
+  // so callers can cache a `isPartialView` readFileState entry — presence in
   // cache provides dedup + change detection, but Edit/Write still require an
   // explicit Read before proceeding.
   contentDiffersFromDisk?: boolean
@@ -313,7 +313,7 @@ export function stripHtmlComments(content: string): {
   if (!content.includes('<!--')) {
     return { content, stripped: false }
   }
-  // gfm:false is fine here â€” html-block detection is a CommonMark rule.
+  // gfm:false is fine here — html-block detection is a CommonMark rule.
   return stripHtmlCommentsFromTokens(new Lexer({ gfm: false }).lex(content))
 }
 
@@ -351,7 +351,7 @@ function stripHtmlCommentsFromTokens(tokens: ReturnType<Lexer['lex']>): {
 }
 
 /**
- * Parses raw memory file content into a MemoryFileInfo. Pure function â€” no I/O.
+ * Parses raw memory file content into a MemoryFileInfo. Pure function — no I/O.
  *
  * When includeBasePath is given, @include paths are resolved in the same lex
  * pass and returned alongside the parsed file (so processMemoryFile doesn't
@@ -382,7 +382,7 @@ function parseMemoryFileContent(
       ? new Lexer({ gfm: false }).lex(withoutFrontmatter)
       : undefined
 
-  // Only rebuild via tokens when a comment actually needs stripping â€”
+  // Only rebuild via tokens when a comment actually needs stripping —
   // marked normalises \r\n during lex, so round-tripping a CRLF file
   // through token.raw would spuriously flip contentDiffersFromDisk.
   const strippedContent =
@@ -418,7 +418,7 @@ function parseMemoryFileContent(
 
 function handleMemoryFileReadError(error: unknown, filePath: string): void {
   const code = getErrnoCode(error)
-  // ENOENT = file doesn't exist, EISDIR = is a directory â€” both expected
+  // ENOENT = file doesn't exist, EISDIR = is a directory — both expected
   if (code === 'ENOENT' || code === 'EISDIR') {
     return
   }
@@ -433,7 +433,7 @@ function handleMemoryFileReadError(error: unknown, filePath: string): void {
 }
 
 /**
- * Used by processMemoryFile â†’ getMemoryFiles so the event loop stays
+ * Used by processMemoryFile → getMemoryFiles so the event loop stays
  * responsive during the directory walk (many readFile attempts, most
  * ENOENT). When includeBasePath is given, @include paths are resolved in
  * the same lex pass and returned alongside the parsed file.
@@ -464,7 +464,7 @@ type MarkdownToken = {
 
 // Extract @path include references from pre-lexed tokens and resolve to
 // absolute paths. Skips html tokens so @paths inside block comments are
-// ignored â€” the caller may pass pre-strip tokens.
+// ignored — the caller may pass pre-strip tokens.
 function extractIncludePathsFromTokens(
   tokens: ReturnType<Lexer['lex']>,
   basePath: string,
@@ -600,7 +600,7 @@ function resolveExcludePatterns(patterns: string[]): string[] {
   const expanded: string[] = patterns.map(p => p.replaceAll('\\', '/'))
 
   for (const normalized of expanded) {
-    // Only resolve absolute patterns â€” glob-only patterns like "**/*.md" don't have
+    // Only resolve absolute patterns — glob-only patterns like "**/*.md" don't have
     // a filesystem prefix to resolve
     if (!normalized.startsWith('/')) {
       continue
@@ -878,7 +878,7 @@ export const getMemoryFiles = memoize(
     // through both the worktree root and the main repo root. Both contain
     // checked-in files like FANG.md and .fang/rules/*.md, so the same
     // content gets loaded twice. Skip Project-type (checked-in) files from
-    // directories above the worktree but within the main repo â€” the worktree
+    // directories above the worktree but within the main repo — the worktree
     // already has its own checkout. FANG.local.md is gitignored so it only
     // exists in the main repo and is still loaded.
     // See: https://github.com/anthropics/fang-code/issues/29599
@@ -1039,14 +1039,14 @@ export const getMemoryFiles = memoize(
 
     // Fire InstructionsLoaded hook for each instruction file loaded
     // (fire-and-forget, audit/observability only).
-    // AutoMem/TeamMem are intentionally excluded â€” they're a separate
+    // AutoMem/TeamMem are intentionally excluded — they're a separate
     // memory system, not "instructions" in the FANG.md/rules sense.
     // Gated on !forceIncludeExternal: the forceIncludeExternal=true variant
     // is only used by getExternalFangMdIncludes() for approval checks, not
-    // for building context â€” firing the hook there would double-fire on startup.
+    // for building context — firing the hook there would double-fire on startup.
     // The one-shot flag is consumed on every !forceIncludeExternal cache miss
     // (NOT gated on hasInstructionsLoadedHook) so the flag is released even
-    // when no hook is configured â€” otherwise a mid-session hook registration
+    // when no hook is configured — otherwise a mid-session hook registration
     // followed by a direct .cache.clear() would spuriously fire with a stale
     // 'session_start' reason.
     if (!forceIncludeExternal) {

@@ -10,6 +10,10 @@ import { randomUUID } from 'crypto'
 import { getProjectRoot } from '../bootstrap/state.js'
 import { createCronScheduler } from '../utils/cronScheduler.js'
 import { logForDebugging } from '../utils/debug.js'
+import {
+  markStartupReady,
+  reportStartupProgress,
+} from '../utils/startupProgress.js'
 
 /** A long-running daemon worker. */
 export type DaemonWorker = {
@@ -68,6 +72,9 @@ async function runCronWorker(signal: AbortSignal): Promise<void> {
 
 /** Holds a Remote Control bridge connection for this machine. */
 async function runBridgeWorker(_signal: AbortSignal): Promise<void> {
+  // The bridge module graph is large; a slow cold import is startup work, not
+  // a wedge, so it holds a lease across it.
+  reportStartupProgress(120_000, 'bridge import')
   const { bridgeMain } = await import('../bridge/bridgeMain.js')
   const args = (process.env.FANG_DAEMON_BRIDGE_ARGS ?? '')
     .split(/\s+/)
@@ -118,6 +125,9 @@ export async function runDaemonWorker(kind: string | undefined): Promise<void> {
   process.once('SIGINT', () => controller.abort())
 
   logForDebugging(`[daemon] worker '${name}' starting`)
+  // The loop is live once run() yields: a synchronous wedge inside run()
+  // delays this immediate and the supervisor's watchdog kills the worker.
+  setImmediate(() => markStartupReady())
   await worker.run(controller.signal)
   logForDebugging(`[daemon] worker '${name}' stopped`)
 }

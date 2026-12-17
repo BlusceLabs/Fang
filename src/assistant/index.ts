@@ -55,7 +55,7 @@ export function isAssistantMode(): boolean {
 }
 
 /**
- * Build the team context for the assistant leader so `Agent(name: â€¦)` can
+ * Build the team context for the assistant leader so `Agent(name: …)` can
  * spawn in-process teammates without TeamCreate.
  */
 export async function initializeAssistantTeam(): Promise<

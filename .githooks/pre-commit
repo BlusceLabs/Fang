@@ -1,0 +1,39 @@
+#!/bin/sh
+# Fast, staged-file jobs. Each job is skipped (never failed) when its tool or
+# its script is absent, so an old checkout still commits.
+#
+# Activated by scripts/install-git-hooks.ts (core.hooksPath=.githooks).
+# Set FANG_SKIP_HOOKS=1 to bypass.
+set -u
+
+[ -n "${FANG_SKIP_HOOKS:-}" ] && exit 0
+
+# git exports GIT_DIR to hooks in a linked worktree; with it set,
+# --show-toplevel answers the hook's directory instead of the checkout.
+root="$(env -u GIT_DIR git rev-parse --show-toplevel)" || exit 0
+cd "$root" || exit 0
+
+staged="$(git diff --cached --name-only --diff-filter=ACMR)"
+[ -n "$staged" ] || exit 0
+
+has() { printf '%s\n' "$staged" | grep -Eq "$1"; }
+
+# Generated shims must match the registry.
+if has '^src/compat/.*\.ts$' || has '^scripts/(generate-shims|check-shims)\.ts$'; then
+  if [ -f scripts/generate-shims.ts ] && command -v bun >/dev/null 2>&1; then
+    echo 'hook: checking generated shims'
+    bun scripts/generate-shims.ts --check || exit 1
+  else
+    echo 'hook: shim check unavailable - skipping' >&2
+  fi
+fi
+
+# Formatting for the native helper.
+if has '^crates/fang-utils/.*\.rs$'; then
+  if [ -d crates/fang-utils ] && command -v cargo >/dev/null 2>&1; then
+    echo 'hook: rustfmt'
+    (cd crates/fang-utils && cargo fmt --check) || exit 1
+  else
+    echo 'hook: cargo or crates/fang-utils missing - skipping rustfmt' >&2
+  fi
+fi

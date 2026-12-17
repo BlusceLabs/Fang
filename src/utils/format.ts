@@ -258,6 +258,7 @@ export function formatResetTime(
       hour: showTime ? 'numeric' : undefined,
       minute: !showTime || minutes === 0 ? undefined : '2-digit',
       hour12: showTime ? true : undefined,
+      timeZone: getTimeZone(),
     }
 
     // Add year if it's not the current year
@@ -279,6 +280,7 @@ export function formatResetTime(
     hour: 'numeric',
     minute: minutes === 0 ? undefined : '2-digit',
     hour12: true,
+    timeZone: getTimeZone(),
   })
 
   // Remove the space before AM/PM and make it lowercase, then add timezone

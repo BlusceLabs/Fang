@@ -4,15 +4,15 @@
  *
  * When FANG_PROVIDER_MANAGED_BY_HOST is truthy in the spawn env, these
  * are stripped from settings-sourced env so the host's routing config isn't
- * overridden by a user's ~/.fang/settings.json â€” e.g. a Bedrock setup for
+ * overridden by a user's ~/.fang/settings.json — e.g. a Bedrock setup for
  * terminal CLI that would break a host that only supports first-party auth.
  *
- * @[MODEL LAUNCH]: New models usually don't need changes here â€”
+ * @[MODEL LAUNCH]: New models usually don't need changes here —
  * VERTEX_REGION_FANG_* is prefix-matched. New providers or new routing
  * config vars (endpoint, project, region, auth) do.
  */
 const PROVIDER_MANAGED_ENV_VARS = new Set([
-  // The flag itself â€” settings can't unset it once the host set it
+  // The flag itself — settings can't unset it once the host set it
   'FANG_PROVIDER_MANAGED_BY_HOST',
   // Provider selection
   'FANG_USE_BEDROCK',
@@ -36,7 +36,7 @@ const PROVIDER_MANAGED_ENV_VARS = new Set([
   'FANG_SKIP_BEDROCK_AUTH',
   'FANG_SKIP_VERTEX_AUTH',
   'FANG_SKIP_FOUNDRY_AUTH',
-  // Model defaults â€” often set to provider-specific ID formats
+  // Model defaults — often set to provider-specific ID formats
   'ANTHROPIC_MODEL',
   'ANTHROPIC_DEFAULT_HAIKU_MODEL',
   'ANTHROPIC_DEFAULT_HAIKU_MODEL_DESCRIPTION',
@@ -56,7 +56,7 @@ const PROVIDER_MANAGED_ENV_VARS = new Set([
 ])
 
 const PROVIDER_MANAGED_ENV_PREFIXES = [
-  // Per-model Vertex region overrides â€” scales with model releases, so
+  // Per-model Vertex region overrides — scales with model releases, so
   // prefix-matched to avoid drift on each launch.
   'VERTEX_REGION_CLAUDE_',
 ]

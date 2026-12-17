@@ -3,9 +3,9 @@
 // This lives outside git.ts because git.ts is in the vscode extension's
 // dep graph and must stay free of settings.ts, which transitively pulls
 // @opentelemetry/api + undici (forbidden in vscode). It's also a cycle:
-// settings.ts â†’ git/gitignore.ts â†’ git.ts, so git.ts â†’ settings.ts loops.
+// settings.ts → git/gitignore.ts → git.ts, so git.ts → settings.ts loops.
 //
-// If you're tempted to add `import settings` to git.ts â€” don't. Put it here.
+// If you're tempted to add `import settings` to git.ts — don't. Put it here.
 
 import { isEnvDefinedFalsy, isEnvTruthy } from './envUtils.js'
 import { getInitialSettings } from './settings/settings.js'

@@ -67,11 +67,11 @@ export function getPluginsDirectory(): string {
  *
  * Customers can pre-bake a populated plugins directory into their container
  * image and point FANG_PLUGIN_SEED_DIR at it. CC will use it as a
- * read-only fallback layer under the primary plugins directory â€” marketplaces
+ * read-only fallback layer under the primary plugins directory — marketplaces
  * and plugin caches found in the seed are used in place without re-cloning.
  *
  * Multiple seed directories can be layered using the platform path delimiter
- * (':' on Unix, ';' on Windows), in PATH-like precedence order â€” the first
+ * (':' on Unix, ';' on Windows), in PATH-like precedence order — the first
  * seed that contains a given marketplace or plugin cache wins.
  *
  * Seed structure mirrors the primary plugins directory:
@@ -94,7 +94,7 @@ function sanitizePluginId(pluginId: string): string {
   return pluginId.replace(/[^a-zA-Z0-9\-_]/g, '-')
 }
 
-/** Pure path â€” no mkdir. For display (e.g. uninstall dialog). */
+/** Pure path — no mkdir. For display (e.g. uninstall dialog). */
 export function pluginDataDirPath(pluginId: string): string {
   return join(getPluginsDirectory(), 'data', sanitizePluginId(pluginId))
 }
@@ -103,17 +103,17 @@ export function pluginDataDirPath(pluginId: string): string {
  * Persistent per-plugin data directory, exposed to plugins as
  * ${FANG_PLUGIN_DATA}. Unlike the version-scoped install cache
  * (${FANG_PLUGIN_ROOT}, which is orphaned and GC'd on every update),
- * this survives plugin updates â€” only removed on last-scope uninstall.
+ * this survives plugin updates — only removed on last-scope uninstall.
  *
  * Creates the directory on call (mkdir). The *lazy* behavior is at the
- * substitutePluginVariables call site â€” the DATA pattern uses function-form
+ * substitutePluginVariables call site — the DATA pattern uses function-form
  * .replace() so this isn't invoked unless ${FANG_PLUGIN_DATA} is present
  * (ROOT also uses function-form, but for $-pattern safety, not laziness).
  * Env-var export sites (MCP/LSP server env, hook env) call this eagerly
  * since subprocesses may expect the dir to exist before writing to it.
  *
  * Sync because it's called from substitutePluginVariables (sync, inside
- * String.replace) â€” making this async would cascade through 6 call sites
+ * String.replace) — making this async would cascade through 6 call sites
  * and their sync iteration loops. One mkdir in plugin-load path is cheap.
  */
 export function getPluginDataDir(pluginId: string): string {
@@ -125,7 +125,7 @@ export function getPluginDataDir(pluginId: string): string {
 /**
  * Size of the data dir for the uninstall confirmation prompt. Returns null
  * when the dir is absent or empty so callers can skip the prompt entirely.
- * Recursive walk â€” not hot-path (only on uninstall).
+ * Recursive walk — not hot-path (only on uninstall).
  */
 export async function getPluginDataDirSize(
   pluginId: string,
@@ -139,12 +139,12 @@ export async function getPluginDataDirSize(
         await walk(full)
       } else {
         // Per-entry catch: a broken symlink makes stat() throw ENOENT.
-        // Without this, one broken link bubbles to the outer catch â†’
-        // returns null â†’ dialog skipped â†’ data silently deleted.
+        // Without this, one broken link bubbles to the outer catch →
+        // returns null → dialog skipped → data silently deleted.
         try {
           bytes += (await stat(full)).size
         } catch {
-          // Broken symlink / raced delete â€” skip this entry, keep walking
+          // Broken symlink / raced delete — skip this entry, keep walking
         }
       }
     }
@@ -161,7 +161,7 @@ export async function getPluginDataDirSize(
 
 /**
  * Best-effort cleanup on last-scope uninstall. Failure is logged but does
- * not throw â€” the uninstall itself already succeeded; we don't want a
+ * not throw — the uninstall itself already succeeded; we don't want a
  * cleanup side-effect surfacing as "uninstall failed". Same rationale as
  * deletePluginOptions (pluginOptionsStorage.ts).
  */

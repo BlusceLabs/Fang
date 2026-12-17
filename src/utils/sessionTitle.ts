@@ -26,6 +26,21 @@ import { asSystemPrompt } from './systemPromptType.js'
 const MAX_CONVERSATION_TEXT = 1000
 
 /**
+ * How a session title was produced. Persisted provenance values: the storage
+ * layer's title entry types encode the same distinction (a user rename is a
+ * `custom-title` entry, an AI title an `ai-title` entry). Do not change these
+ * values without a data migration.
+ *
+ * Outside code imports them from here, never from the storage layer.
+ */
+export const TITLE_SOURCE_DERIVED = 'derived'
+export const TITLE_SOURCE_LLM = 'llm'
+
+export type TitleSource =
+  | typeof TITLE_SOURCE_DERIVED
+  | typeof TITLE_SOURCE_LLM
+
+/**
  * Flatten a message array into a single text string for Haiku title input.
  * Skips meta/non-human messages. Tail-slices to the last 1000 chars so
  * recent context wins when the conversation is long.

@@ -94,7 +94,7 @@ export function buildInheritedCliFlags(options?: {
  * parent's env, so we forward any that are set in the current process.
  */
 const TEAMMATE_ENV_VARS = [
-  // API provider selection â€” without these, teammates default to firstParty
+  // API provider selection — without these, teammates default to firstParty
   // and send requests to the wrong endpoint (GitHub issue #23561)
   'FANG_USE_BEDROCK',
   'FANG_USE_VERTEX',
@@ -103,7 +103,7 @@ const TEAMMATE_ENV_VARS = [
   'ANTHROPIC_BASE_URL',
   // Config directory override
   'CLAUDE_CONFIG_DIR',
-  // CCR marker â€” teammates need this for CCR-aware code paths. Auth finds
+  // CCR marker — teammates need this for CCR-aware code paths. Auth finds
   // its own way via /home/fang/.fang/remote/.oauth_token regardless;
   // the FD env var wouldn't help (pipe FDs don't cross tmux).
   'FANG_REMOTE',
@@ -111,7 +111,7 @@ const TEAMMATE_ENV_VARS = [
   // disable memory on ephemeral CCR filesystems. Forwarding REMOTE alone
   // would flip teammates to memory-off when the parent has it on.
   'FANG_REMOTE_MEMORY_DIR',
-  // Upstream proxy â€” the parent's MITM relay is reachable from teammates
+  // Upstream proxy — the parent's MITM relay is reachable from teammates
   // (same container network). Forward the proxy vars so teammates route
   // customer-configured upstream traffic through the relay for credential
   // injection. Without these, teammates bypass the proxy entirely.

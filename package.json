@@ -11,6 +11,8 @@
     "dev": "bun run src/entrypoints/cli.tsx",
     "setup": "bash scripts/setup.sh",
     "setup:windows": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup.ps1",
+    "sandbox": "bun scripts/dev-sandbox.ts",
+    "prepare": "bun scripts/install-git-hooks.ts",
     "typecheck": "tsc --noEmit",
     "check": "bun scripts/run-checks.ts",
     "prepack": "bun scripts/guard-pack.ts",

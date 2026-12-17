@@ -58,7 +58,7 @@ export async function logOTelEvent(
     attributes['prompt.id'] = promptId
   }
 
-  // Workspace directory from the desktop app (host path). Events only â€”
+  // Workspace directory from the desktop app (host path). Events only —
   // filesystem paths are too high-cardinality for metric dimensions, and
   // the BQ metrics pipeline must never see them.
   const workspaceDir = process.env.FANG_WORKSPACE_HOST_PATHS

@@ -12,7 +12,7 @@ type RegistryResponse = {
   servers: RegistryServer[]
 }
 
-// URLs stripped of query string and trailing slash â€” matches the normalization
+// URLs stripped of query string and trailing slash — matches the normalization
 // done by getLoggingSafeMcpBaseUrl so direct Set.has() lookup works.
 let officialUrls: Set<string> | undefined = undefined
 
@@ -61,7 +61,7 @@ export async function prefetchOfficialMcpUrls(): Promise<void> {
 
 /**
  * Returns true iff the given (already-normalized via getLoggingSafeMcpBaseUrl)
- * URL is in the official MCP registry. Undefined registry â†’ false (fail-closed).
+ * URL is in the official MCP registry. Undefined registry → false (fail-closed).
  */
 export function isOfficialMcpUrl(normalizedUrl: string): boolean {
   return officialUrls?.has(normalizedUrl) ?? false

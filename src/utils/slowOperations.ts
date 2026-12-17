@@ -10,6 +10,7 @@ import {
 import lodashCloneDeep from 'lodash-es/cloneDeep.js'
 import { addSlowOperation } from '../bootstrap/state.js'
 import { logForDebugging } from './debug.js'
+import { noteSlowOperation } from './slowOperationGuard.js'
 
 // Extended WriteFileOptions to include 'flush' which is available in Node.js 20.1.0+
 // but not yet in @types/node
@@ -48,13 +49,13 @@ export { SLOW_OPERATION_THRESHOLD_MS }
 
 // Module-level re-entrancy guard. logForDebugging writes to a debug file via
 // appendFileSync, which goes through slowLogging again. Without this guard,
-// a slow appendFileSync â†’ dispose â†’ logForDebugging â†’ appendFileSync â†’ dispose â†’ ...
+// a slow appendFileSync → dispose → logForDebugging → appendFileSync → dispose → ...
 let isLogging = false
 
 /**
  * Extract the first stack frame outside this file, so the DevBar warning
  * points at the actual caller instead of a useless `Object{N keys}`.
- * Only called when an operation was actually slow â€” never on the fast path.
+ * Only called when an operation was actually slow — never on the fast path.
  */
 export function callerFrame(stack: string | undefined): string {
   if (!stack) return ''
@@ -68,7 +69,7 @@ export function callerFrame(stack: string | undefined): string {
 
 /**
  * Builds a human-readable description from tagged template arguments.
- * Only called when an operation was actually slow â€” never on the fast path.
+ * Only called when an operation was actually slow — never on the fast path.
  *
  * args[0] = TemplateStringsArray, args[1..n] = interpolated values
  */
@@ -84,7 +85,7 @@ function buildDescription(args: IArguments): string {
       } else if (v !== null && typeof v === 'object') {
         result += `Object{${Object.keys(v as Record<string, unknown>).length} keys}`
       } else if (typeof v === 'string') {
-        result += v.length > 80 ? `${v.slice(0, 80)}â€¦` : v
+        result += v.length > 80 ? `${v.slice(0, 80)}…` : v
       } else {
         result += String(v)
       }
@@ -102,7 +103,7 @@ class AntSlowLogger {
     this.startTime = performance.now()
     this.args = args
     // V8/JSC capture the stack at construction but defer the expensive string
-    // formatting until .stack is read â€” so this stays off the fast path.
+    // formatting until .stack is read — so this stays off the fast path.
     this.err = new Error()
   }
 
@@ -117,6 +118,7 @@ class AntSlowLogger {
           `[SLOW OPERATION DETECTED] ${description} (${duration.toFixed(1)}ms)`,
         )
         addSlowOperation(description, duration)
+        noteSlowOperation(description, duration, this.err.stack)
       } finally {
         isLogging = false
       }

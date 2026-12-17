@@ -127,8 +127,8 @@ export function checkCachedPassesEligibility(): {
 
 const CURRENCY_SYMBOLS: Record<string, string> = {
   USD: '$',
-  EUR: 'â‚¬',
-  GBP: 'Â£',
+  EUR: '€',
+  GBP: '£',
   BRL: 'R$',
   CAD: 'CA$',
   AUD: 'A$',

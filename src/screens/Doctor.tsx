@@ -90,12 +90,12 @@ function DistTagsDisplay({
 }): React.ReactNode {
   const distTags = use(promise)
   if (!distTags.latest) {
-    return <Text dimColor>â”” Failed to fetch versions</Text>
+    return <Text dimColor>└ Failed to fetch versions</Text>
   }
   return (
     <>
-      {distTags.stable && <Text>â”” Stable version: {distTags.stable}</Text>}
-      <Text>â”” Latest version: {distTags.latest}</Text>
+      {distTags.stable && <Text>└ Stable version: {distTags.stable}</Text>}
+      <Text>└ Latest version: {distTags.latest}</Text>
     </>
   )
 }
@@ -245,7 +245,7 @@ export function Doctor({ onDone }: Props): React.ReactNode {
   if (!diagnostic) {
     return (
       <Pane>
-        <Text dimColor>Checking installation statusâ€¦</Text>
+        <Text dimColor>Checking installation status…</Text>
       </Pane>
     )
   }
@@ -256,17 +256,17 @@ export function Doctor({ onDone }: Props): React.ReactNode {
       <Box flexDirection="column">
         <Text bold>Diagnostics</Text>
         <Text>
-          â”” Currently running: {diagnostic.installationType} (
+          └ Currently running: {diagnostic.installationType} (
           {diagnostic.version})
         </Text>
         {diagnostic.packageManager && (
-          <Text>â”” Package manager: {diagnostic.packageManager}</Text>
+          <Text>└ Package manager: {diagnostic.packageManager}</Text>
         )}
-        <Text>â”” Path: {diagnostic.installationPath}</Text>
-        <Text>â”” Invoked: {diagnostic.invokedBinary}</Text>
-        <Text>â”” Config install method: {diagnostic.configInstallMethod}</Text>
+        <Text>└ Path: {diagnostic.installationPath}</Text>
+        <Text>└ Invoked: {diagnostic.invokedBinary}</Text>
+        <Text>└ Config install method: {diagnostic.configInstallMethod}</Text>
         <Text>
-          â”” Search: {diagnostic.ripgrepStatus.working ? 'OK' : 'Not working'} (
+          └ Search: {diagnostic.ripgrepStatus.working ? 'OK' : 'Not working'} (
           {diagnostic.ripgrepStatus.mode === 'embedded'
             ? 'bundled'
             : diagnostic.ripgrepStatus.mode === 'builtin'
@@ -293,7 +293,7 @@ export function Doctor({ onDone }: Props): React.ReactNode {
             <Text color="warning">Warning: Multiple installations found</Text>
             {diagnostic.multipleInstallations.map((install, i) => (
               <Text key={i}>
-                â”” {install.type} at {install.path}
+                └ {install.type} at {install.path}
               </Text>
             ))}
           </>
@@ -325,18 +325,18 @@ export function Doctor({ onDone }: Props): React.ReactNode {
       <Box flexDirection="column">
         <Text bold>Updates</Text>
         <Text>
-          â”” Auto-updates:{' '}
+          └ Auto-updates:{' '}
           {diagnostic.packageManager
             ? 'Managed by package manager'
             : diagnostic.autoUpdates}
         </Text>
         {diagnostic.hasUpdatePermissions !== null && (
           <Text>
-            â”” Update permissions:{' '}
+            └ Update permissions:{' '}
             {diagnostic.hasUpdatePermissions ? 'Yes' : 'No (requires sudo)'}
           </Text>
         )}
-        <Text>â”” Auto-update channel: {autoUpdatesChannel}</Text>
+        <Text>└ Auto-update channel: {autoUpdatesChannel}</Text>
         <Suspense fallback={null}>
           <DistTagsDisplay promise={distTagsPromise} />
         </Suspense>
@@ -354,7 +354,7 @@ export function Doctor({ onDone }: Props): React.ReactNode {
           <Text bold>Environment Variables</Text>
           {envValidationErrors.map((validation, i) => (
             <Text key={i}>
-              â”” {validation.name}:{' '}
+              └ {validation.name}:{' '}
               <Text
                 color={validation.status === 'capped' ? 'warning' : 'error'}
               >
@@ -371,15 +371,15 @@ export function Doctor({ onDone }: Props): React.ReactNode {
           <Text bold>Version Locks</Text>
           {versionLockInfo.staleLocksCleaned > 0 && (
             <Text dimColor>
-              â”” Cleaned {versionLockInfo.staleLocksCleaned} stale lock(s)
+              └ Cleaned {versionLockInfo.staleLocksCleaned} stale lock(s)
             </Text>
           )}
           {versionLockInfo.locks.length === 0 ? (
-            <Text dimColor>â”” No active version locks</Text>
+            <Text dimColor>└ No active version locks</Text>
           ) : (
             versionLockInfo.locks.map((lock, i) => (
               <Text key={i}>
-                â”” {lock.version}: PID {lock.pid}{' '}
+                └ {lock.version}: PID {lock.pid}{' '}
                 {lock.isProcessRunning ? (
                   <Text>(running)</Text>
                 ) : (
@@ -397,11 +397,11 @@ export function Doctor({ onDone }: Props): React.ReactNode {
             Agent Parse Errors
           </Text>
           <Text color="error">
-            â”” Failed to parse {agentInfo.failedFiles.length} agent file(s):
+            └ Failed to parse {agentInfo.failedFiles.length} agent file(s):
           </Text>
           {agentInfo.failedFiles.map((file, i) => (
             <Text key={i} dimColor>
-              {'  '}â”” {file.path}: {file.error}
+              {'  '}└ {file.path}: {file.error}
             </Text>
           ))}
         </Box>
@@ -414,11 +414,11 @@ export function Doctor({ onDone }: Props): React.ReactNode {
             Plugin Errors
           </Text>
           <Text color="error">
-            â”” {pluginsErrors.length} plugin error(s) detected:
+            └ {pluginsErrors.length} plugin error(s) detected:
           </Text>
           {pluginsErrors.map((error, i) => (
             <Text key={i} dimColor>
-              {'  '}â”” {error.source || 'unknown'}
+              {'  '}└ {error.source || 'unknown'}
               {'plugin' in error && error.plugin ? ` [${error.plugin}]` : ''}:{' '}
               {getPluginErrorMessage(error)}
             </Text>
@@ -433,7 +433,7 @@ export function Doctor({ onDone }: Props): React.ReactNode {
             Unreachable Permission Rules
           </Text>
           <Text>
-            â””{' '}
+            └{' '}
             <Text color="warning">
               {figures.warning}{' '}
               {contextWarnings.unreachableRulesWarning.message}
@@ -441,7 +441,7 @@ export function Doctor({ onDone }: Props): React.ReactNode {
           </Text>
           {contextWarnings.unreachableRulesWarning.details.map((detail, i) => (
             <Text key={i} dimColor>
-              {'  '}â”” {detail}
+              {'  '}└ {detail}
             </Text>
           ))}
         </Box>
@@ -458,15 +458,15 @@ export function Doctor({ onDone }: Props): React.ReactNode {
             {contextWarnings.fangMdWarning && (
               <>
                 <Text>
-                  â””{' '}
+                  └{' '}
                   <Text color="warning">
                     {figures.warning} {contextWarnings.fangMdWarning.message}
                   </Text>
                 </Text>
-                <Text>{'  '}â”” Files:</Text>
+                <Text>{'  '}└ Files:</Text>
                 {contextWarnings.fangMdWarning.details.map((detail, i) => (
                   <Text key={i} dimColor>
-                    {'    '}â”” {detail}
+                    {'    '}└ {detail}
                   </Text>
                 ))}
               </>
@@ -475,15 +475,15 @@ export function Doctor({ onDone }: Props): React.ReactNode {
             {contextWarnings.agentWarning && (
               <>
                 <Text>
-                  â””{' '}
+                  └{' '}
                   <Text color="warning">
                     {figures.warning} {contextWarnings.agentWarning.message}
                   </Text>
                 </Text>
-                <Text>{'  '}â”” Top contributors:</Text>
+                <Text>{'  '}└ Top contributors:</Text>
                 {contextWarnings.agentWarning.details.map((detail, i) => (
                   <Text key={i} dimColor>
-                    {'    '}â”” {detail}
+                    {'    '}└ {detail}
                   </Text>
                 ))}
               </>
@@ -492,15 +492,15 @@ export function Doctor({ onDone }: Props): React.ReactNode {
             {contextWarnings.mcpWarning && (
               <>
                 <Text>
-                  â””{' '}
+                  └{' '}
                   <Text color="warning">
                     {figures.warning} {contextWarnings.mcpWarning.message}
                   </Text>
                 </Text>
-                <Text>{'  '}â”” MCP servers:</Text>
+                <Text>{'  '}└ MCP servers:</Text>
                 {contextWarnings.mcpWarning.details.map((detail, i) => (
                   <Text key={i} dimColor>
-                    {'    '}â”” {detail}
+                    {'    '}└ {detail}
                   </Text>
                 ))}
               </>

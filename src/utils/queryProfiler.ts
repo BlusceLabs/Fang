@@ -103,21 +103,21 @@ function getSlowWarning(deltaMs: number, name: string): string {
   }
 
   if (deltaMs > 1000) {
-    return ` âš ï¸  VERY SLOW`
+    return ` ⚠️  VERY SLOW`
   }
   if (deltaMs > 100) {
-    return ` âš ï¸  SLOW`
+    return ` ⚠️  SLOW`
   }
 
   // Specific warnings for known bottlenecks
   if (name.includes('git_status') && deltaMs > 50) {
-    return ' âš ï¸  git status'
+    return ' ⚠️  git status'
   }
   if (name.includes('tool_schema') && deltaMs > 50) {
-    return ' âš ï¸  tool schemas'
+    return ' ⚠️  tool schemas'
   }
   if (name.includes('client_creation') && deltaMs > 50) {
-    return ' âš ï¸  client creation'
+    return ' ⚠️  client creation'
   }
 
   return ''
@@ -273,7 +273,7 @@ function getPhaseSummary(
 
     if (startTime !== undefined && endTime !== undefined) {
       const duration = endTime - startTime
-      const bar = 'â–ˆ'.repeat(Math.min(Math.ceil(duration / 10), 50)) // 1 block per 10ms, max 50
+      const bar = '█'.repeat(Math.min(Math.ceil(duration / 10), 50)) // 1 block per 10ms, max 50
       lines.push(
         `  ${phase.name.padEnd(22)} ${formatMs(duration).padStart(10)}ms ${bar}`,
       )

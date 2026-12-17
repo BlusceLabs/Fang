@@ -11,6 +11,7 @@ import * as lockfile from './lockfile.js'
 import { logError } from './log.js'
 import { cleanupOldVersions } from './nativeInstaller/index.js'
 import { cleanupOldPastes } from './pasteStore.js'
+import { adoptRescueFiles } from './rescueAdoption.js'
 import { getProjectsDir } from './sessionStorage.js'
 import { getSettingsWithAllErrors } from './settings/allErrors.js'
 import {
@@ -649,6 +650,15 @@ export async function runBackgroundMaintenance(): Promise<MaintenanceResult> {
     ['debug-logs', cleanupOldDebugLogs],
     ['image-caches', cleanupOldImageCaches],
     ['pastes', () => cleanupOldPastes(getCutoffDate())],
+    // Adopt before pruning: a rescue file older than the cutoff is still
+    // recoverable until its transcript is gone.
+    ['rescue-adoption', async () => {
+      const summary = adoptRescueFiles({
+        rescueDir: join(getFangConfigHomeDir(), 'rescue'),
+        projectsDir: getProjectsDir(),
+      })
+      return { messages: summary.imported, errors: summary.errors }
+    }],
     ['rescue-files', cleanupOldRescueFiles],
     ['worktrees', async () => {
       const removed = await cleanupStaleAgentWorktrees(getCutoffDate())

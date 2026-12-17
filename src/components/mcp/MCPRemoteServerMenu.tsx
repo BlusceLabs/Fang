@@ -472,7 +472,7 @@ export function MCPRemoteServerMenu({
   }
 
   if (isAuthenticating) {
-    // XAA: silent exchange (cached id_token â†’ no browser), so don't claim
+    // XAA: silent exchange (cached id_token → no browser), so don't claim
     // one will open. If IdP login IS needed, authorizationUrl populates and
     // the URL fallback block below still renders.
     const authCopy =
@@ -481,7 +481,7 @@ export function MCPRemoteServerMenu({
         : ' A browser window will open for authentication'
     return (
       <Box flexDirection="column" gap={1} padding={1}>
-        <Text color="claude">Authenticating with {server.name}â€¦</Text>
+        <Text color="claude">Authenticating with {server.name}…</Text>
         <Box>
           <Spinner />
           <Text>{authCopy}</Text>
@@ -539,7 +539,7 @@ export function MCPRemoteServerMenu({
   if (isFangAIAuthenticating) {
     return (
       <Box flexDirection="column" gap={1} padding={1}>
-        <Text color="claude">Authenticating with {server.name}â€¦</Text>
+        <Text color="claude">Authenticating with {server.name}…</Text>
         <Box>
           <Spinner />
           <Text> A browser window will open for authentication</Text>
@@ -650,7 +650,7 @@ export function MCPRemoteServerMenu({
     return (
       <Box flexDirection="column" gap={1} padding={1}>
         <Text color="text">
-          Connecting to <Text bold>{server.name}</Text>â€¦
+          Connecting to <Text bold>{server.name}</Text>…
         </Text>
         <Box>
           <Spinner />
@@ -752,7 +752,7 @@ export function MCPRemoteServerMenu({
             ) : server.client.type === 'pending' ? (
               <>
                 <Text dimColor>{figures.radioOff}</Text>
-                <Text> connectingâ€¦</Text>
+                <Text> connecting…</Text>
               </>
             ) : server.client.type === 'needs-auth' ? (
               <Text>
@@ -878,7 +878,7 @@ export function MCPRemoteServerMenu({
             <>Press {exitState.keyName} again to exit</>
           ) : (
             <Byline>
-              <KeyboardShortcutHint shortcut="â†‘â†“" action="navigate" />
+              <KeyboardShortcutHint shortcut="↑↓" action="navigate" />
               <KeyboardShortcutHint shortcut="Enter" action="select" />
               <ConfigurableShortcutHint
                 action="confirm:no"

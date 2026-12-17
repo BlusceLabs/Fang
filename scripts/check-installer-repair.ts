@@ -65,7 +65,11 @@ check('idempotent', (await repairInstallState()).length === 0)
 
 // Shim generator: the emitted source forwards all exports.
 const { shimSource } = await import('../src/compat/shims.js')
-const shim = shimSource('old/path.ts', { target: 'new/path.ts', hasDefault: true }, '../new/path.js')
+const shim = shimSource(
+  'old/path.ts',
+  { sources: [{ from: 'new/path.ts' }], hasDefault: true },
+  ['../new/path.js'],
+)
 check('shim re-exports everything', shim.includes("export * from '../new/path.js'"))
 check('shim forwards default when requested', shim.includes("export { default } from '../new/path.js'"))
 check('shim is marked generated', shim.includes('do not edit'))

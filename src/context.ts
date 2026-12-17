@@ -172,7 +172,7 @@ export const getUserContext = memoize(
       : getFangMds(filterInjectedMemoryFiles(await getMemoryFiles()))
     // Cache for the auto-mode classifier (yoloClassifier.ts reads this
     // instead of importing fangmd.ts directly, which would create a
-    // cycle through permissions/filesystem â†’ permissions â†’ yoloClassifier).
+    // cycle through permissions/filesystem → permissions → yoloClassifier).
     setCachedFangMdContent(fangMd || null)
 
     logForDiagnosticsNoPII('info', 'user_context_completed', {

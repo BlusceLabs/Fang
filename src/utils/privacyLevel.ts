@@ -11,8 +11,8 @@
  *                       (telemetry + auto-updates, grove, release notes, model capabilities, etc.).
  *
  * The resolved level is the most restrictive signal from:
- *   FANG_DISABLE_NONESSENTIAL_TRAFFIC  â†’  essential-traffic
- *   DISABLE_TELEMETRY                         â†’  no-telemetry
+ *   FANG_DISABLE_NONESSENTIAL_TRAFFIC  →  essential-traffic
+ *   DISABLE_TELEMETRY                         →  no-telemetry
  */
 
 type PrivacyLevel = 'default' | 'no-telemetry' | 'essential-traffic'

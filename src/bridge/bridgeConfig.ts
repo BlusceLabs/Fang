@@ -1,7 +1,7 @@
 /**
  * Shared bridge auth/URL resolution. Consolidates the ant-only
  * FANG_BRIDGE_* dev overrides that were previously copy-pasted across
- * a dozen files â€” inboundAttachments, BriefTool/upload, bridgeMain,
+ * a dozen files — inboundAttachments, BriefTool/upload, bridgeMain,
  * initReplBridge, remoteBridgeCore, daemon workers, /rename,
  * /remote-control.
  *

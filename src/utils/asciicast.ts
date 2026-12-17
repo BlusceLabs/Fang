@@ -9,7 +9,7 @@ import { getFsImplementation } from './fsOperations.js'
 import { sanitizePath } from './path.js'
 import { jsonStringify } from './slowOperations.js'
 
-// Mutable recording state â€” filePath is updated when session ID changes (e.g., --resume)
+// Mutable recording state — filePath is updated when session ID changes (e.g., --resume)
 const recordingState: { filePath: string | null; timestamp: number } = {
   filePath: null,
   timestamp: 0,
@@ -100,7 +100,7 @@ export async function renameRecordingForSession(): Promise<void> {
   try {
     await rename(oldPath, newPath)
     recordingState.filePath = newPath
-    logForDebugging(`[asciicast] Renamed recording: ${oldName} â†’ ${newName}`)
+    logForDebugging(`[asciicast] Renamed recording: ${oldName} → ${newName}`)
   } catch {
     logForDebugging(
       `[asciicast] Failed to rename recording from ${oldName} to ${newName}`,
@@ -116,7 +116,7 @@ type AsciicastRecorder = {
 let recorder: AsciicastRecorder | null = null
 
 function getTerminalSize(): { cols: number; rows: number } {
-  // Direct access to stdout dimensions â€” not in a React component
+  // Direct access to stdout dimensions — not in a React component
   // eslint-disable-next-line custom-rules/prefer-use-terminal-size
   const cols = process.stdout.columns || 80
   // eslint-disable-next-line custom-rules/prefer-use-terminal-size
@@ -179,7 +179,7 @@ export function installAsciicastRecorder(): void {
       pendingWrite = pendingWrite
         .then(() => appendFile(currentPath, content))
         .catch(() => {
-          // Silently ignore write errors â€” don't break the session
+          // Silently ignore write errors — don't break the session
         })
     },
     flushIntervalMs: 500,

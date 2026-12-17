@@ -13,8 +13,36 @@
 #
 # Counterpart of scripts/setup.sh; keep the two in step.
 # ============================================================================
-param([switch]$InstallOnly)
+param(
+    [switch]$InstallOnly,
+    [switch]$SkipNative,
+    [switch]$Help,
+    # Catch `--help` and friends so the error is ours, not PowerShell's.
+    [Parameter(ValueFromRemainingArguments = $true)][string[]]$Rest
+)
 $ErrorActionPreference = 'Stop'
+
+if ($Help -or $Rest -contains '--help' -or $Rest -contains '-h') {
+    @'
+Fang setup - prepare a fresh checkout.
+
+Usage: scripts/setup.ps1 [-InstallOnly] [-SkipNative] [-Help]
+
+Options:
+  -InstallOnly   Install dependencies and exit (skips the native helper)
+  -SkipNative    Install dependencies but skip the optional Rust helper
+  -Help          Show this help
+
+Requires bun on PATH (https://bun.sh). Dependencies come from bun.lock with
+`bun install --frozen-lockfile`; the optional native helper needs cargo.
+'@ | Write-Host
+    return
+}
+if ($Rest.Count -gt 0) {
+    Write-Host "Unknown setup option: $($Rest -join ' ')" -ForegroundColor Red
+    Write-Host 'Run scripts/setup.ps1 -Help for usage.'
+    exit 2
+}
 
 Write-Host ''
 Write-Host 'Fang Setup' -ForegroundColor Cyan
@@ -39,6 +67,12 @@ try {
     $pinnedBun = ($packageJson.packageManager -split '@')[-1]
     if (-not $pinnedBun) { throw 'no bun pin in package.json' }
 
+    if (-not (Get-Command bun -ErrorAction SilentlyContinue)) {
+        Write-Host 'bun not found on PATH' -ForegroundColor Red
+        Write-Host '  Install Bun from https://bun.sh, then re-run setup.'
+        exit 1
+    }
+
     $runningBun = (& bun --version | Out-String).Trim()
     Write-Host "Platform $target, bun $runningBun (pinned $pinnedBun)" -ForegroundColor Cyan
     if ($runningBun -ne $pinnedBun) {
@@ -60,7 +94,9 @@ try {
     if ($InstallOnly) { return }
 
     # -- Optional native helper ---------------------------------------------
-    if (Get-Command cargo -ErrorAction SilentlyContinue) {
+    if ($SkipNative) {
+        Write-Host 'Skipping the native helper (-SkipNative).' -ForegroundColor Cyan
+    } elseif (Get-Command cargo -ErrorAction SilentlyContinue) {
         Write-Host 'Building the optional native helper...' -ForegroundColor Cyan
         Push-Location (Join-Path $repo 'crates/fang-utils')
         try {
@@ -73,6 +109,15 @@ try {
         }
     } else {
         Write-Host 'cargo not found - skipping native build (the TypeScript fallback will be used).' -ForegroundColor Cyan
+    }
+
+    # The FFI bridge loads target/release first, then target/debug; report what
+    # the CLI will actually find so a skipped or failed build is visible here.
+    $nativeLib = Join-Path $repo 'crates/fang-utils/target/release/fang_utils.dll'
+    if (Test-Path $nativeLib) {
+        Write-Host "Native helper available ($nativeLib)" -ForegroundColor Green
+    } else {
+        Write-Host 'Native helper not built - Fang will use the TypeScript fallback.' -ForegroundColor Cyan
     }
 
     # -- Done ----------------------------------------------------------------
