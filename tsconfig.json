@@ -1,4 +1,5 @@
 {
+  "$schema": "https://json.schemastore.org/tsconfig",
   "compilerOptions": {
     "target": "ESNext",
     "module": "ESNext",
@@ -9,22 +10,24 @@
     "types": ["bun-types"],
     "jsx": "react-jsx",
     "strict": true,
-    // Lint policy adapted from the shared Oxlint config:
+    // Lint policy adapted from the shared lint configs:
     // - verbatimModuleSyntax stands in for typescript/consistent-type-imports
     // - noFallthroughCasesInSwitch stands in for no-fallthrough
     // Deferred with pre-existing hits: noUnusedLocals/noUnusedParameters (139),
-    // noImplicitReturns (26).
+    // noImplicitReturns (26), erasableSyntaxOnly (56).
     "verbatimModuleSyntax": true,
     "noFallthroughCasesInSwitch": true,
+    "noUncheckedSideEffectImports": true,
+    "moduleDetection": "force",
     "noEmit": true,
     "skipLibCheck": true,
     "esModuleInterop": true,
     "resolveJsonModule": true,
     "allowImportingTsExtensions": true,
     "allowJs": true,
-    "lib": ["ESNext", "DOM"],
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "packages/**/*.ts"],
+  "include": ["src/**/*.ts", "src/**/*.tsx", "packages/**/*.ts", "web/**/*.ts", "web/**/*.tsx"],
   "exclude": ["node_modules"]
 }

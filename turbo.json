@@ -1,0 +1,27 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "globalDependencies": [
+    "bun.lock",
+    "bunfig.toml",
+    ".npmrc",
+    "tsconfig.json",
+    ".github/actions/setup-bun/**",
+    ".github/workflows/check.yml",
+    "package.json"
+  ],
+  "globalEnv": ["CI", "FANG_CONFIG_DIR"],
+  "globalPassThroughEnv": ["CI", "FANG_CONFIG_DIR"],
+  "tasks": {
+    // Fang is one package here, so there is no `transit` task: `^transit`
+    // only folds workspace dependencies into a hash, and this checkout has
+    // none. Add it back with the dependency chain when the monorepo lands.
+    "typecheck": {},
+    "check": {},
+    "build:docs": {
+      "outputs": ["docs/dist/**"]
+    },
+    "build:rust": {
+      "outputs": ["crates/fang-utils/target/**"]
+    }
+  }
+}

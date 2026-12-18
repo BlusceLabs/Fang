@@ -1,3 +1,5 @@
+import { baseUrlIsLoopback } from '../utils/baseUrl.js'
+
 export const PRODUCT_URL = 'https://claude.com/claude-code'
 
 // Fang Remote session URLs
@@ -29,7 +31,7 @@ export function isRemoteSessionLocal(
 ): boolean {
   return (
     sessionId?.includes('_local_') === true ||
-    ingressUrl?.includes('localhost') === true
+    (ingressUrl !== undefined && baseUrlIsLoopback(ingressUrl))
   )
 }
 

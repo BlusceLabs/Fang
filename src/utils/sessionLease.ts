@@ -17,12 +17,13 @@
  * caller decides how to tell the user.
  */
 import { createHash } from 'crypto'
-import { closeSync, mkdirSync, openSync, readFileSync, rmSync, writeSync } from 'fs'
+import { closeSync, mkdirSync, readFileSync, rmSync, writeSync } from 'fs'
 import { hostname } from 'os'
 import { join, resolve } from 'path'
 import { registerCleanup } from './cleanupRegistry.js'
 import { logForDebugging } from './debug.js'
 import { getFangConfigHomeDir } from './envUtils.js'
+import { openExclusive } from './exclusiveWrite.js'
 import { isProcessRunning } from './genericProcessUtils.js'
 import {
   persistentRecordPidnsCheckable,
@@ -134,7 +135,7 @@ export function claimSessionLease(transcriptPath: string): SessionLeaseClaim {
         recursive: true,
         mode: 0o700,
       })
-      const fd = openSync(leasePath, 'wx', 0o600)
+      const fd = openExclusive(leasePath)
       try {
         writeSync(fd, JSON.stringify(record))
       } finally {

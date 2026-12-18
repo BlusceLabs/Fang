@@ -65,11 +65,37 @@ export function hasNodeOption(flag: string): boolean {
   return nodeOptions.split(/\s+/).includes(flag)
 }
 
+/** The shared boolean token sets (one definition, read by both helpers below). */
+export const TRUTHY_ENV_STRINGS: ReadonlySet<string> = new Set([
+  '1',
+  'true',
+  'yes',
+  'on',
+])
+export const FALSY_ENV_STRINGS: ReadonlySet<string> = new Set([
+  '0',
+  'false',
+  'no',
+  'off',
+])
+
+/**
+ * True/false for a recognized boolean token, null when unrecognized.
+ *
+ * Callers that must preserve a default (`default=true` for an opt-out) read
+ * the null and keep it, instead of mapping an unknown value to false.
+ */
+export function parseBoolToken(value: string): boolean | null {
+  const token = value.trim().toLowerCase()
+  if (TRUTHY_ENV_STRINGS.has(token)) return true
+  if (FALSY_ENV_STRINGS.has(token)) return false
+  return null
+}
+
 export function isEnvTruthy(envVar: string | boolean | undefined): boolean {
   if (!envVar) return false
   if (typeof envVar === 'boolean') return envVar
-  const normalizedValue = envVar.toLowerCase().trim()
-  return ['1', 'true', 'yes', 'on'].includes(normalizedValue)
+  return parseBoolToken(envVar) === true
 }
 
 export function isEnvDefinedFalsy(
@@ -78,8 +104,7 @@ export function isEnvDefinedFalsy(
   if (envVar === undefined) return false
   if (typeof envVar === 'boolean') return !envVar
   if (!envVar) return false
-  const normalizedValue = envVar.toLowerCase().trim()
-  return ['0', 'false', 'no', 'off'].includes(normalizedValue)
+  return parseBoolToken(envVar) === false
 }
 
 /**

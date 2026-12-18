@@ -28,8 +28,8 @@ import {
   readFileSync,
 } from 'fs'
 import { basename, dirname, join } from 'path'
-import { randomUUID } from 'crypto'
-import { rename, rm, writeFile } from 'fs/promises'
+import { rm } from 'fs/promises'
+import { atomicWriteJson } from './atomicWrite.js'
 import * as lockfile from './lockfile.js'
 import { quote } from './bash/shellQuote.js'
 
@@ -155,12 +155,10 @@ async function writeState(
     await rm(path, { force: true }).catch(() => {})
     return
   }
-  const temporary = `${path}.${process.pid}.${randomUUID()}.tmp`
   try {
-    await writeFile(temporary, JSON.stringify(state, null, 1), 'utf8')
-    await rename(temporary, path)
+    atomicWriteJson(path, state, { indent: 1 })
   } catch {
-    await rm(temporary, { force: true }).catch(() => {})
+    // Best-effort: the next pass re-walks once.
   }
 }
 

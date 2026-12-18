@@ -11,6 +11,7 @@ import { logForDebugging } from '../debug.js'
 import { EFFORT_LEVELS, parseEffortValue } from '../effort.js'
 import { isBareMode } from '../envUtils.js'
 import { isENOENT } from '../errors.js'
+import { relativeWithin } from '../path.js'
 import {
   coerceDescriptionToString,
   type FrontmatterData,
@@ -70,10 +71,13 @@ function getCommandNameFromFile(
     const parentOfSkillDir = dirname(skillDirectory)
     const commandBaseName = basename(skillDirectory)
 
-    // Build namespace from parent of skill directory
-    const relativePath = parentOfSkillDir.startsWith(baseDir)
-      ? parentOfSkillDir.slice(baseDir.length).replace(/^\//, '')
-      : ''
+    // Build namespace from parent of skill directory. Lexical containment is
+    // enough here (both paths come from readdir), and avoids a realpath per file.
+    const relativePath =
+      relativeWithin(parentOfSkillDir, baseDir, { resolve: false })?.replace(
+        /^\.$/,
+        '',
+      ) ?? ''
     const namespace = relativePath ? relativePath.split('/').join(':') : ''
 
     return namespace
@@ -84,10 +88,12 @@ function getCommandNameFromFile(
     const fileDirectory = dirname(filePath)
     const commandBaseName = basename(filePath).replace(/\.md$/, '')
 
-    // Build namespace from file directory
-    const relativePath = fileDirectory.startsWith(baseDir)
-      ? fileDirectory.slice(baseDir.length).replace(/^\//, '')
-      : ''
+    // Build namespace from file directory (lexical: see above)
+    const relativePath =
+      relativeWithin(fileDirectory, baseDir, { resolve: false })?.replace(
+        /^\.$/,
+        '',
+      ) ?? ''
     const namespace = relativePath ? relativePath.split('/').join(':') : ''
 
     return namespace

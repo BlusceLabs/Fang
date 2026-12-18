@@ -122,13 +122,34 @@ export function recheckCommandQueue(): void {
 // ============================================================================
 
 /**
+ * Admit one command unless an item with the same identity is already queued.
+ *
+ * Reusing a uuid is a retry: the first admission wins and the retried payload
+ * is ignored. Only reuse within the same mode is idempotent; a different mode
+ * is a different kind of item. Returns whether the command was admitted.
+ */
+function admit(command: QueuedCommand, priority: QueuePriority): boolean {
+  if (
+    command.uuid !== undefined &&
+    commandQueue.some(
+      queued => queued.uuid === command.uuid && queued.mode === command.mode,
+    )
+  ) {
+    return false
+  }
+  commandQueue.push({ ...command, priority: command.priority ?? priority })
+  notifySubscribers()
+  return true
+}
+
+/**
  * Add a command to the queue.
  * Used for user-initiated commands (prompt, bash, orphaned-permission).
  * Defaults priority to 'next' (processed before task notifications).
+ * A command whose uuid and mode are already queued is ignored.
  */
 export function enqueue(command: QueuedCommand): void {
-  commandQueue.push({ ...command, priority: command.priority ?? 'next' })
-  notifySubscribers()
+  if (!admit(command, 'next')) return
   logOperation(
     'enqueue',
     typeof command.value === 'string' ? command.value : undefined,
@@ -147,8 +168,7 @@ export function enqueuePendingNotification(command: QueuedCommand): void {
     typeof command.value === 'string'
       ? { ...command, value: redactSecretsText(command.value) }
       : command
-  commandQueue.push({ ...queued, priority: command.priority ?? 'later' })
-  notifySubscribers()
+  if (!admit(queued, 'later')) return
   logOperation(
     'enqueue',
     typeof queued.value === 'string' ? queued.value : undefined,

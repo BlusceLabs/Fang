@@ -191,9 +191,9 @@ export function buildLargeToolResultMessage(
 ): string {
   let message = `${PERSISTED_OUTPUT_TAG}\n`
   message += `Output too large (${formatFileSize(result.originalSize)}). Full output saved to: ${result.filepath}\n\n`
-  message += `Preview (first ${formatFileSize(PREVIEW_SIZE_BYTES)}):\n`
+  message += `Preview (first and last ${formatFileSize(PREVIEW_SIZE_BYTES)}):\n`
   message += result.preview
-  message += result.hasMore ? '\n...\n' : '\n'
+  message += '\n'
   message += PERSISTED_OUTPUT_CLOSING_TAG
   return message
 }
@@ -334,7 +334,9 @@ async function maybePersistLargeToolResult(
 }
 
 /**
- * Generate a preview of content, truncating at a newline boundary when possible.
+ * Generate a preview of content: the head and the tail, joined by an
+ * omission marker. The end of a long output is often where the error is, so
+ * a head-only preview hides the most useful line.
  */
 export function generatePreview(
   content: string,
@@ -344,15 +346,31 @@ export function generatePreview(
     return { preview: content, hasMore: false }
   }
 
-  // Find the last newline within the limit to avoid cutting mid-line
-  const truncated = content.slice(0, maxBytes)
-  const lastNewline = truncated.lastIndexOf('\n')
+  const headBudget = Math.floor(maxBytes * 0.6)
+  const tailBudget = maxBytes - headBudget
 
-  // If we found a newline reasonably close to the limit, use it
-  // Otherwise fall back to the exact limit
-  const cutPoint = lastNewline > maxBytes * 0.5 ? lastNewline : maxBytes
+  const head = cutAtLineEnd(content.slice(0, headBudget))
+  const tail = cutAtLineStart(content.slice(content.length - tailBudget))
+  const omitted = content.length - head.length - tail.length
 
-  return { preview: content.slice(0, cutPoint), hasMore: true }
+  return {
+    preview: `${head}\n... [${omitted} characters omitted] ...\n${tail}`,
+    hasMore: true,
+  }
+}
+
+/** Prefer a line boundary when it is not too far from the cut. */
+function cutAtLineEnd(text: string): string {
+  const newline = text.lastIndexOf('\n')
+  const cut = newline > text.length * 0.5 ? text.slice(0, newline) : text
+  return cut.endsWith('\r') ? cut.slice(0, -1) : cut
+}
+
+function cutAtLineStart(text: string): string {
+  const newline = text.indexOf('\n')
+  return newline !== -1 && newline < text.length * 0.5
+    ? text.slice(newline + 1)
+    : text
 }
 
 /**

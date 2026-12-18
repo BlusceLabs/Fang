@@ -13,10 +13,11 @@
  *  - FANG_DISABLE_SELF_UPDATE is a kill switch, and the feature is off in
  *    bundled binaries (their code is replaced on update anyway)
  */
-import { appendFile, mkdir, readFile, rename, rm, writeFile } from 'fs/promises'
+import { appendFile, mkdir, readFile, rm, writeFile } from 'fs/promises'
 import { existsSync } from 'fs'
 import { hostname } from 'os'
 import { basename, isAbsolute, join, normalize, relative, resolve, sep } from 'path'
+import { atomicWriteJson } from '../../utils/atomicWrite.js'
 import { execa } from 'execa'
 import { getFangConfigHomeDir } from '../../utils/envUtils.js'
 import { isEnvTruthy } from '../../utils/envUtils.js'
@@ -147,10 +148,8 @@ function journalPath(): string {
 async function writeJournal(update: InFlightUpdate): Promise<void> {
   const target = journalPath()
   await mkdir(join(target, '..'), { recursive: true })
-  // Write-then-rename so a crash never leaves a partial journal.
-  const temporary = `${target}.${process.pid}.tmp`
-  await writeFile(temporary, JSON.stringify(update), 'utf8')
-  await rename(temporary, target)
+  // Written atomically (fsync + rename): a crash never leaves a partial journal.
+  atomicWriteJson(target, update)
 }
 
 async function clearJournal(): Promise<void> {

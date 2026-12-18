@@ -1,5 +1,6 @@
+import { realpathSync } from 'fs'
 import { homedir } from 'os'
-import { dirname, isAbsolute, join, normalize, relative, resolve } from 'path'
+import { basename, dirname, isAbsolute, join, normalize, relative, resolve } from 'path'
 import { getCwd } from './cwd.js'
 import { getFsImplementation } from './fsOperations.js'
 import { getPlatform } from './platform.js'
@@ -132,6 +133,87 @@ export function getDirectoryForPath(path: string): string {
  */
 export function containsPathTraversal(path: string): boolean {
   return /(?:^|[\\/])\.\.(?:[\\/]|$)/.test(path)
+}
+
+export type WithinOptions = {
+  /**
+   * Follow symlinks before deciding (default). False compares normalized
+   * lexical components only - no filesystem access - so it is cheap on hot
+   * paths and rejects `..` escapes even for a relative root like '.'.
+   */
+  resolve?: boolean
+}
+
+/** True when `path` equals `root` or lies below it (see {@link relativeWithin}). */
+export function isWithin(
+  path: string,
+  root: string,
+  options: WithinOptions = {},
+): boolean {
+  return relativeWithin(path, root, options) !== null
+}
+
+/**
+ * `target` relative to `root` (POSIX separators, `'.'` for the root itself),
+ * or null when it is outside or either path is empty.
+ *
+ * With `resolve` (the default), symlinks are followed as far as the path
+ * exists (`realpath`) and `..` is applied, and on Windows the comparison is
+ * case-insensitive. Without it, only lexical components are normalized.
+ * Prefer this to `target.startsWith(root)`, which also matches a sibling like
+ * `root-extra`.
+ */
+export function relativeWithin(
+  target: string,
+  root: string,
+  { resolve: shouldResolve = true }: WithinOptions = {},
+): string | null {
+  if (!target || !root) {
+    return null
+  }
+  try {
+    const canonical = shouldResolve
+      ? canonicalForContainment
+      : (path: string): string => resolve(path)
+    const rel = relative(canonical(root), canonical(target))
+    // Both separators: a mixed-separator Windows path must not slip through.
+    if (isAbsolute(rel) || rel === '..' || /^\.\.[\\/]/.test(rel)) {
+      return null
+    }
+    return rel === '' ? '.' : rel.split(/[\\/]/).join('/')
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The absolute path with symlinks resolved as far as it exists: the full
+ * `realpath` when possible, else the real parent plus the (not yet existing)
+ * leaf name, else the lexical absolute path.
+ */
+function canonicalForContainment(path: string): string {
+  const absolute = resolve(path)
+  try {
+    return realpathSync(absolute)
+  } catch {
+    // Not on disk (or unreadable): fall through.
+  }
+  try {
+    return join(realpathSync(dirname(absolute)), basename(absolute))
+  } catch {
+    return absolute
+  }
+}
+
+/**
+ * Error message when `target` does not resolve inside `root`, else null.
+ * Symlinks and `..` are followed before the decision.
+ */
+export function validateWithinDir(target: string, root: string): string | null {
+  if (relativeWithin(target, root) !== null) {
+    return null
+  }
+  return `Path escapes allowed directory: ${target} is not inside ${root}`
 }
 
 // Re-export from the shared zero-dep source.

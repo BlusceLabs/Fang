@@ -40,7 +40,7 @@ On Windows, `bun run setup:windows` does the same from PowerShell without needin
 
 ```bash
 bun run start              # same as dev: run the CLI
-bun run dev dashboard      # local web dashboard over session metadata
+bun run dev dashboard      # local web dashboard: sessions, secrets, chat
 bun run typecheck          # the type gate
 bun run check              # every scripts/check-*.ts, discovered from the tree
 bun run sandbox -- <cmd>    # run a command against a throwaway Fang home

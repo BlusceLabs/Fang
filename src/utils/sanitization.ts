@@ -22,6 +22,30 @@
  * The sanitization is always enabled to protect against these attacks.
  */
 
+// Unicode TAG chars (U+E0000-E007F) render as nothing but LLM tokenizers see
+// them: the "ASCII smuggling" injection channel. Emoji tag sequences (TR51:
+// U+1F3F4 base + tag spec + U+E007F CANCEL TAG, e.g. Scotland/Wales flags) are
+// the only legit use, so they are kept whole while every other tag char goes.
+const UNICODE_TAG_SUB_RE =
+  /(\u{1F3F4}[\u{E0020}-\u{E007E}]+\u{E007F})|[\u{E0000}-\u{E007F}]/gu
+const HAS_UNICODE_TAG = /[\u{E0000}-\u{E007F}]/u
+
+/**
+ * Remove invisible Unicode TAG chars (a prompt-injection smuggling channel in
+ * untrusted tool output), preserving valid emoji tag sequences. Returns the
+ * input unchanged when no plane-14 tag character is present.
+ */
+export function stripUnicodeTags(text: string): string {
+  if (!text || !HAS_UNICODE_TAG.test(text)) return text
+  return text.replace(UNICODE_TAG_SUB_RE, (_match, kept?: string) => kept ?? '')
+}
+
+// Dangerous Unicode classes in one pass: format controls (Cf, which includes
+// TAG chars and bidi controls), private use (Co) and unassigned (Cn). A valid
+// emoji tag sequence is matched first, so its Cf tag chars survive as a whole.
+const DANGEROUS_UNICODE_RE =
+  /(\u{1F3F4}[\u{E0020}-\u{E007E}]+\u{E007F})|[\p{Cf}\p{Co}\p{Cn}]/gu
+
 export function partiallySanitizeUnicode(prompt: string): string {
   let current = prompt
   let previous = ''
@@ -39,7 +63,11 @@ export function partiallySanitizeUnicode(prompt: string): string {
 
     // Method 1: Strip dangerous Unicode property classes
     // This is the primary defence and is the solution that is widely used in OSS libraries.
-    current = current.replace(/[\p{Cf}\p{Co}\p{Cn}]/gu, '')
+    // Emoji tag sequences (TR51 flags) are the one legitimate use of TAG chars and are kept.
+    current = current.replace(
+      DANGEROUS_UNICODE_RE,
+      (_match, keptEmojiTag?: string) => keptEmojiTag ?? '',
+    )
 
     // Method 2: Explicit character ranges. There are some subtle issues with the above method
     // failing in certain environments that don't support regexes for unicode property classes,

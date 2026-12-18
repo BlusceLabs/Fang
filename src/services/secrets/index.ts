@@ -240,6 +240,32 @@ function cacheIsCurrent(file: string, mtimeMs: number, size: number): boolean {
  * Synchronous read used on hot paths (child-process env, redaction). Falls
  * back to the last good snapshot when the file is momentarily unreadable.
  */
+const warned = new Set<string>()
+
+/**
+ * Warn once per path when a credential file is group/world-readable.
+ *
+ * Hand-made secret files (or ones an older release wrote without an explicit
+ * mode) commonly end up 0o644 under the default umask. No-op on non-POSIX:
+ * Windows ACLs don't map onto group/other bits, and st_mode there is
+ * synthesized.
+ */
+function warnIfBroadlyReadable(path: string): void {
+  if (process.platform === 'win32' || warned.has(path)) return
+  let mode: number
+  try {
+    mode = statSync(path).mode
+  } catch {
+    return
+  }
+  if ((mode & 0o044) === 0) return
+  warned.add(path)
+  logForDebugging(
+    `${path} is group/world-readable (mode 0${(mode & 0o777).toString(8)}) and contains secrets. Run: chmod 600 ${path}`,
+    { level: 'warn' },
+  )
+}
+
 export function loadSecretsSync(): SecretsFile {
   const file = getSecretsFilePath()
   try {
@@ -247,6 +273,7 @@ export function loadSecretsSync(): SecretsFile {
     if (cacheIsCurrent(file, info.mtimeMs, info.size)) {
       return storeCache!.store
     }
+    warnIfBroadlyReadable(file)
     const store = parseSecretsFile(readFileSync(file, 'utf8'))
     storeCache = { file, mtimeMs: info.mtimeMs, size: info.size, store }
     return store

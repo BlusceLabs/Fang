@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { baseUrlIsLoopback } from '../utils/baseUrl.js'
 import { jsonParse, jsonStringify } from '../utils/slowOperations.js'
 import type { WorkSecret } from './types.js'
 
@@ -39,8 +40,9 @@ export function decodeWorkSecret(secret: string): WorkSecret {
  * and /v1/ for production (Envoy rewrites /v1/ → /v2/).
  */
 export function buildSdkUrl(apiBaseUrl: string, sessionId: string): string {
-  const isLocalhost =
-    apiBaseUrl.includes('localhost') || apiBaseUrl.includes('127.0.0.1')
+  // Exact loopback hostname, not a substring: 'https://evil.example/localhost'
+  // must not turn a remote URL into a plaintext ws:// connection.
+  const isLocalhost = baseUrlIsLoopback(apiBaseUrl)
   const protocol = isLocalhost ? 'ws' : 'wss'
   const version = isLocalhost ? 'v2' : 'v1'
   const host = apiBaseUrl.replace(/^https?:\/\//, '').replace(/\/+$/, '')

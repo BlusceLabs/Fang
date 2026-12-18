@@ -8,7 +8,8 @@
  *
  * Run: bun scripts/check-dashboard.ts
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs'
+import { request } from 'http'
 import { tmpdir } from 'os'
 import { join } from 'path'
 
@@ -17,7 +18,7 @@ process.env.FANG_CONFIG_DIR = sandbox
 process.env.NODE_ENV = 'test'
 Object.assign(globalThis, { MACRO: { VERSION: 'test' } })
 
-const { isLoopbackHost, startDashboard } = await import(
+const { isLoopbackHost, isAllowedHost, startDashboard } = await import(
   '../web/server.js'
 )
 const { parseDashboardArgs } = await import('../src/cli/dashboard.js')
@@ -64,6 +65,93 @@ try {
     'loopback detection',
     isLoopbackHost('127.0.0.1') && isLoopbackHost('localhost') && isLoopbackHost('::1') && !isLoopbackHost('0.0.0.0'),
   )
+  check(
+    'a loopback bind only accepts loopback Host headers',
+    isAllowedHost('127.0.0.1:1234', '127.0.0.1') &&
+      isAllowedHost('localhost:80', '127.0.0.1') &&
+      isAllowedHost('[::1]:80', '127.0.0.1') &&
+      !isAllowedHost('evil.example:80', '127.0.0.1'),
+  )
+  check(
+    'an exposed bind accepts any Host',
+    isAllowedHost('evil.example', '0.0.0.0'),
+  )
+
+  // -- theme palettes: css and catalog agree, and every theme is legible ----
+  const { THEME_TOKENS, contrastRatio } = await import('../web/theme.js')
+  const css = readFileSync(join(import.meta.dir, '..', 'web', 'style.css'), 'utf8')
+  const cssBlock = (pattern: RegExp): Record<string, string> => {
+    const body = pattern.exec(css)?.[1] ?? ''
+    const tokens: Record<string, string> = {}
+    for (const match of body.matchAll(/--([a-z0-9-]+):\s*([^;]+);/g)) {
+      tokens[match[1]!] = match[2]!.trim()
+    }
+    return tokens
+  }
+  const cssThemes = {
+    dark: cssBlock(/:root \{([\s\S]*?)\}/),
+    light: cssBlock(/:root\[data-theme='light'\] \{([\s\S]*?)\}/),
+  }
+  const TOKEN_VARS: Record<keyof typeof THEME_TOKENS.dark, string> = {
+    bg: 'bg',
+    panel: 'panel',
+    panel2: 'panel-2',
+    border: 'border',
+    text: 'text',
+    dim: 'dim',
+    accent: 'accent',
+    ok: 'ok',
+    bad: 'bad',
+    codeBg: 'code-bg',
+  }
+  for (const name of ['dark', 'light'] as const) {
+    const tokens = THEME_TOKENS[name]
+    const fromCss = cssThemes[name]
+    const mismatched = (
+      Object.entries(TOKEN_VARS) as Array<[keyof typeof tokens, string]>
+    ).filter(([key, cssVar]) => fromCss[cssVar] !== tokens[key])
+    check(
+      `${name}: the css palette matches the catalog`,
+      mismatched.length === 0,
+      mismatched
+        .map(
+          ([key, cssVar]) =>
+            `${key}: css ${fromCss[cssVar] ?? '?'} vs ts ${tokens[key]}`,
+        )
+        .join('; '),
+    )
+    check(
+      `${name}: body text is legible`,
+      contrastRatio(tokens.text, tokens.bg) >= 4.5,
+      contrastRatio(tokens.text, tokens.bg).toFixed(2),
+    )
+    check(
+      `${name}: secondary text is legible`,
+      contrastRatio(tokens.dim, tokens.bg) >= 3,
+      contrastRatio(tokens.dim, tokens.bg).toFixed(2),
+    )
+    check(
+      `${name}: the accent is legible`,
+      contrastRatio(tokens.accent, tokens.bg) >= 3,
+      contrastRatio(tokens.accent, tokens.bg).toFixed(2),
+    )
+    check(
+      `${name}: text on panels is legible`,
+      contrastRatio(tokens.text, tokens.panel) >= 4.5,
+      contrastRatio(tokens.text, tokens.panel).toFixed(2),
+    )
+    check(
+      `${name}: status colors are legible`,
+      Math.min(
+        contrastRatio(tokens.ok, tokens.bg),
+        contrastRatio(tokens.bad, tokens.bg),
+      ) >= 3,
+      Math.min(
+        contrastRatio(tokens.ok, tokens.bg),
+        contrastRatio(tokens.bad, tokens.bg),
+      ).toFixed(2),
+    )
+  }
 
   // -- empty home ---------------------------------------------------------
   const empty = startDashboard({ port: 0 })
@@ -92,6 +180,35 @@ try {
       'non-GET methods are refused',
       (await fetch(`${empty.url}/api/sessions`, { method: 'POST' })).status === 405,
     )
+    check(
+      'responses carry no permissive CORS header',
+      (await fetch(`${empty.url}/api/health`)).headers.get(
+        'access-control-allow-origin',
+      ) === null,
+    )
+
+    // A forged Host header (DNS rebinding) is refused before any route runs.
+    const statusWithHost = (hostHeader: string): Promise<number> => {
+      const target = new URL(empty.url)
+      return new Promise((resolve, reject) => {
+        const req = request(
+          {
+            host: target.hostname,
+            port: target.port,
+            path: '/api/health',
+            headers: { host: hostHeader },
+          },
+          res => {
+            res.resume()
+            resolve(res.statusCode ?? 0)
+          },
+        )
+        req.on('error', reject)
+        req.end()
+      })
+    }
+    check('a forged Host is refused', (await statusWithHost('evil.example')) === 421)
+    check('a loopback Host is served', (await statusWithHost('127.0.0.1')) === 200)
   } finally {
     empty.stop()
   }
@@ -100,6 +217,9 @@ try {
   const sessionId = '11111111-1111-4111-8111-111111111111'
   const projectDir = getProjectDir(join(sandbox, 'work', 'demo'))
   mkdirSync(projectDir, { recursive: true })
+  const { setSecret } = await import('../src/services/secrets/index.js')
+  const secretValue = 'dash-secret-value-42'
+  await setSecret({ name: 'DASH_SECRET', value: secretValue, scope: 'global' })
   const entry = (fields: Record<string, unknown>): string =>
     JSON.stringify({
       sessionId,
@@ -119,7 +239,10 @@ try {
         type: 'assistant',
         uuid: 'a1',
         parentUuid: 'u1',
-        message: { role: 'assistant', content: [{ type: 'text', text: 'Looking at it.' }] },
+        message: {
+          role: 'assistant',
+          content: [{ type: 'text', text: `Looking at it. Key: ${secretValue}` }],
+        },
       }),
   )
 
@@ -153,8 +276,212 @@ try {
       stats.sessions === 1 && stats.projects === 1 && stats.totalBytes > 0,
       JSON.stringify(stats),
     )
+
+    // -- session detail ---------------------------------------------------
+    const detail = (await fetch(
+      `${seeded.url}/api/sessions/${sessionId}`,
+    ).then(r => r.json())) as {
+      id: string
+      total: number
+      messages: Array<{ role: string; text: string }>
+    }
+    check(
+      'the transcript is served',
+      detail.id === sessionId &&
+        detail.total === 2 &&
+        detail.messages[0]?.role === 'user' &&
+        detail.messages[0]?.text.includes('Fix the login button') &&
+        detail.messages[1]?.role === 'assistant',
+      JSON.stringify({ total: detail.total, roles: detail.messages.map(m => m.role) }),
+    )
+    check(
+      'secret values are redacted from the transcript',
+      !JSON.stringify(detail).includes(secretValue) &&
+        (detail.messages[1]?.text ?? '').includes('[REDACTED'),
+      detail.messages[1]?.text,
+    )
+    check(
+      'an unknown session is 404',
+      (await fetch(`${seeded.url}/api/sessions/does-not-exist`)).status === 404,
+    )
+    check(
+      'an invalid session id is 400',
+      (await fetch(`${seeded.url}/api/sessions/bad!id`)).status === 400,
+    )
+
+    // -- secrets (names only) ---------------------------------------------
+    const secrets = (await fetch(`${seeded.url}/api/secrets`).then(r =>
+      r.json(),
+    )) as { secrets: Array<{ name: string; scope: string }> }
+    check(
+      'secret names and scopes are listed',
+      secrets.secrets.some(
+        secret => secret.name === 'DASH_SECRET' && secret.scope === 'global',
+      ),
+      JSON.stringify(secrets.secrets),
+    )
+    check(
+      'secret values are never listed',
+      !JSON.stringify(secrets).includes(secretValue),
+    )
+
+    // -- logs -------------------------------------------------------------
+    mkdirSync(join(sandbox, 'debug'), { recursive: true })
+    writeFileSync(
+      join(sandbox, 'debug', 'session.txt'),
+      `line one\nKey: ${secretValue}\n`,
+    )
+    const logs = (await fetch(`${seeded.url}/api/logs`).then(r => r.json())) as {
+      logs: Array<{ name: string }>
+    }
+    check(
+      'debug logs are listed',
+      logs.logs.some(log => log.name === 'session.txt'),
+      JSON.stringify(logs.logs),
+    )
+    const tail = (await fetch(`${seeded.url}/api/logs/session.txt`).then(r =>
+      r.json(),
+    )) as { text: string }
+    check('a log tail is served', tail.text.includes('line one'))
+    check(
+      'secret values are redacted from logs',
+      !tail.text.includes(secretValue),
+      tail.text,
+    )
+    check(
+      'an invalid log name is 400',
+      (await fetch(`${seeded.url}/api/logs/..%2Fsecrets.json`)).status === 400,
+    )
+    check(
+      'an unknown log is 404',
+      (await fetch(`${seeded.url}/api/logs/nope.txt`)).status === 404,
+    )
+
+    // -- full-text search --------------------------------------------------
+    const found = (await fetch(`${seeded.url}/api/search?q=login`).then(r =>
+      r.json(),
+    )) as {
+      results: Array<{ sessionId: string; matches: Array<{ snippet: string }> }>
+    }
+    check(
+      'full-text search finds the session',
+      found.results.some(hit => hit.sessionId === sessionId),
+      JSON.stringify(found.results.map(hit => hit.sessionId)),
+    )
+    check(
+      'a match carries a snippet',
+      found.results.some(hit =>
+        hit.matches.some(match => match.snippet.includes('login')),
+      ),
+      JSON.stringify(found.results[0]?.matches),
+    )
+    const emptySearch = (await fetch(`${seeded.url}/api/search?q=`).then(r =>
+      r.json(),
+    )) as { results: unknown[] }
+    check('an empty query searches nothing', emptySearch.results.length === 0)
+    const missSearch = (await fetch(
+      `${seeded.url}/api/search?q=zzz-nothing-matches`,
+    ).then(r => r.json())) as { results: unknown[] }
+    check(
+      'a non-matching query returns nothing',
+      missSearch.results.length === 0,
+    )
   } finally {
     seeded.stop()
+  }
+
+  // -- chat: the real CLI, run headless ------------------------------------
+  // A stub CLI stands in for Fang here: the real one would need model
+  // credentials, but the contract under test is the spawn and the relay.
+  const stubCli = join(sandbox, 'stub-cli.ts')
+  writeFileSync(
+    stubCli,
+    [
+      'const args = process.argv.slice(2)',
+      "const promptIndex = args.indexOf('-p')",
+      "const prompt = promptIndex >= 0 ? (args[promptIndex + 1] ?? '') : ''",
+      "console.log(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: 'echo: ' + prompt }] } }))",
+      "console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id: 'stub-session', result: args.join(' ') }))",
+    ].join('\n'),
+  )
+  const chat = startDashboard({ port: 0, cliEntry: stubCli })
+  try {
+    const postChat = (
+      origin: string | null,
+      body: string,
+      contentType = 'application/json',
+    ): Promise<{ status: number; body: string }> => {
+      const target = new URL(chat.url)
+      return new Promise((resolve, reject) => {
+        const headers: Record<string, string | number> = {
+          'content-type': contentType,
+          'content-length': Buffer.byteLength(body),
+        }
+        if (origin !== null) headers.origin = origin
+        const req = request(
+          {
+            host: target.hostname,
+            port: target.port,
+            path: '/api/chat',
+            method: 'POST',
+            headers,
+          },
+          res => {
+            let data = ''
+            res.on('data', chunk => {
+              data += chunk
+            })
+            res.on('end', () => resolve({ status: res.statusCode ?? 0, body: data }))
+          },
+        )
+        req.on('error', reject)
+        req.end(body)
+      })
+    }
+
+    const turn = await postChat(null, JSON.stringify({ prompt: 'hello' }))
+    check(
+      'a chat turn streams the CLI events',
+      turn.status === 200 &&
+        turn.body.includes('echo: hello') &&
+        turn.body.includes('stub-session'),
+      turn.body.slice(0, 140),
+    )
+    const resumed = await postChat(
+      null,
+      JSON.stringify({ prompt: 'again', sessionId: 'stub-session' }),
+    )
+    check(
+      'the session is resumed',
+      resumed.status === 200 && resumed.body.includes('--resume stub-session'),
+      resumed.body.slice(0, 160),
+    )
+    check(
+      'a same-origin turn is accepted',
+      (await postChat(new URL(chat.url).origin, JSON.stringify({ prompt: 'hi' })))
+        .status === 200,
+    )
+    check(
+      'a cross-origin turn is refused',
+      (await postChat('http://evil.example', JSON.stringify({ prompt: 'hi' })))
+        .status === 403,
+    )
+    check(
+      'a non-JSON body is refused',
+      (await postChat(null, 'hi', 'text/plain')).status === 415,
+    )
+    check(
+      'an empty prompt is refused',
+      (await postChat(null, JSON.stringify({ prompt: '   ' }))).status === 400,
+    )
+    check(
+      'an invalid session id is refused',
+      (await postChat(null, JSON.stringify({ prompt: 'x', sessionId: '../escape' })))
+        .status === 400,
+    )
+    check('GET on chat is refused', (await fetch(`${chat.url}/api/chat`)).status === 405)
+  } finally {
+    chat.stop()
   }
 } finally {
   rmSync(sandbox, { recursive: true, force: true })

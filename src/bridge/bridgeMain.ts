@@ -1,6 +1,7 @@
 import { feature } from 'bun:bundle'
 import { randomUUID } from 'crypto'
 import { hostname, tmpdir } from 'os'
+import { baseUrlIsLoopback } from '../utils/baseUrl.js'
 import { basename, join, resolve } from 'path'
 import { getRemoteSessionUrl } from '../constants/product.js'
 import { shutdownDatadog } from '../services/analytics/datadog.js'
@@ -2181,8 +2182,7 @@ export async function bridgeMain(args: string[]): Promise<void> {
   // For non-localhost targets, require HTTPS to protect credentials.
   if (
     baseUrl.startsWith('http://') &&
-    !baseUrl.includes('localhost') &&
-    !baseUrl.includes('127.0.0.1')
+    !baseUrlIsLoopback(baseUrl)
   ) {
     // biome-ignore lint/suspicious/noConsole:: intentional console output
     console.error(
@@ -2843,8 +2843,7 @@ export async function runBridgeHeadless(
   const baseUrl = getBridgeBaseUrl()
   if (
     baseUrl.startsWith('http://') &&
-    !baseUrl.includes('localhost') &&
-    !baseUrl.includes('127.0.0.1')
+    !baseUrlIsLoopback(baseUrl)
   ) {
     throw new BridgeHeadlessPermanentError(
       'Remote Control base URL uses HTTP. Only HTTPS or localhost HTTP is allowed.',

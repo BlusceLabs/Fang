@@ -114,8 +114,12 @@ export function execFileNoThrowWithCwd(
       cwd: finalCwd,
       env: finalEnv,
       shell,
-      stdin: finalStdin,
+      // A child that could prompt (git asking for credentials, a pager, an
+      // editor) must never wait on the caller's stdin: close it unless the
+      // caller asked for inheritance or feeds input.
+      stdin: finalStdin ?? (finalInput === undefined ? 'ignore' : undefined),
       input: finalInput,
+      encoding: 'utf8',
       reject: false, // Don't throw on non-zero exit codes
     })
       .then(result => {

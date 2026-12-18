@@ -24,11 +24,11 @@ import {
   openSync,
   readFileSync,
   readdirSync,
-  renameSync,
   writeFileSync,
   writeSync,
 } from 'fs'
 import { join } from 'path'
+import { atomicWriteJson } from '../src/utils/atomicWrite.js'
 
 const CLI_ENTRY = join(import.meta.dir, '..', 'src', 'entrypoints', 'cli.tsx')
 
@@ -231,12 +231,10 @@ export function appendJsonl(path: string, row: unknown): void {
   }
 }
 
-/** Write the checkpoint atomically (temp file + rename). */
+/** Write the checkpoint atomically (temp file + fsync + rename). */
 export function saveCheckpoint(path: string, data: Checkpoint): void {
   data.lastUpdated = new Date().toISOString()
-  const temporary = `${path}.${process.pid}.tmp`
-  writeFileSync(temporary, JSON.stringify(data, null, 2))
-  renameSync(temporary, path)
+  atomicWriteJson(path, data)
 }
 
 export function emptyCheckpoint(runName: string): Checkpoint {

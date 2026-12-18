@@ -7,6 +7,11 @@ import { errorMessage } from '../../utils/errors.js'
 import { getWebFetchUserAgent } from '../../utils/http.js'
 import { readBoundedResponseBody } from '../../utils/responseBody.js'
 import {
+  isAlwaysBlockedAddress,
+  isMetadataHostname,
+  normalizeHostname,
+} from '../../utils/ssrf.js'
+import {
   convertDocumentWithMarkItDown,
   isScraplingAvailable,
   scraplingFetch,
@@ -88,10 +93,17 @@ export function isNonPublicAddress(address: string): boolean {
  * request is made. Runs per redirect hop. A DNS-rebinding race between this
  * lookup and the connection is still possible; pinning the connection to the
  * checked address would be needed to close it fully.
+ *
+ * Cloud-metadata endpoints are refused even when private hosts are allowed:
+ * the opt-out covers the user's own network, never credential services.
  */
 async function assertPublicHost(url: string): Promise<void> {
-  if (allowsPrivateHosts()) return
-  const hostname = new URL(url).hostname.replace(/^\[|\]$/g, '')
+  const hostname = normalizeHostname(new URL(url).hostname)
+  if (isMetadataHostname(hostname) || isAlwaysBlockedAddress(hostname)) {
+    throw new Error(
+      `Refusing to fetch ${hostname}: cloud metadata endpoints are always blocked.`,
+    )
+  }
   let addresses: string[]
   try {
     addresses = (await lookup(hostname, { all: true })).map(
@@ -101,6 +113,12 @@ async function assertPublicHost(url: string): Promise<void> {
     // Let the fetch report resolution failures with its own message.
     return
   }
+  if (addresses.some(isAlwaysBlockedAddress)) {
+    throw new Error(
+      `Refusing to fetch ${hostname}: it resolves to a cloud metadata endpoint, which is always blocked.`,
+    )
+  }
+  if (allowsPrivateHosts()) return
   if (addresses.some(isNonPublicAddress)) {
     throw new Error(
       `Refusing to fetch ${hostname}: it resolves to a non-public address. Set ${ALLOW_PRIVATE_HOSTS_ENV}=1 to allow local or internal hosts.`,
@@ -131,19 +149,21 @@ export function validateURL(url: string): boolean {
   }
 
   // Publicly resolvable hosts only (no bare hostnames or localhost).
-  const parts = parsed.hostname.split('.')
+  const hostname = normalizeHostname(parsed.hostname)
+  const parts = hostname.split('.')
   if (parts.length < 2) {
+    return false
+  }
+
+  // Cloud metadata endpoints are refused whatever the private-host opt-out
+  // says - including wrapped forms (IPv4-mapped, NAT64) and IDNA dot variants.
+  if (isMetadataHostname(hostname) || isAlwaysBlockedAddress(hostname)) {
     return false
   }
 
   // Reject IP literals pointing at the local machine or internal networks.
   // Hostnames are checked after resolution in assertPublicHost.
-  const literal = parsed.hostname.replace(/^\[|\]$/g, '')
-  if (
-    isIP(literal) !== 0 &&
-    isNonPublicAddress(literal) &&
-    !allowsPrivateHosts()
-  ) {
+  if (isIP(hostname) !== 0 && isNonPublicAddress(hostname) && !allowsPrivateHosts()) {
     return false
   }
 

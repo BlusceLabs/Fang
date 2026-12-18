@@ -57,12 +57,35 @@ export function getAddressFamily(options: LookupOptions): 0 | 4 | 6 {
 type EnvLike = Record<string, string | undefined>
 
 /**
- * Get the active proxy URL if one is configured
+ * Normalize a proxy URL for its consumers: `socks://` (WSL/Clash exports) is
+ * read as `socks5://`, and a bare `host:port` (`HTTPS_PROXY=proxy.corp:3128`)
+ * becomes `http://host:port` as curl, requests and httpx read it - otherwise
+ * `new URL` treats `proxy.corp` as a scheme and the connect fails later.
+ * Empty or whitespace returns undefined.
+ */
+export function normalizeProxyUrl(
+  proxyUrl: string | null | undefined,
+): string | undefined {
+  const candidate = String(proxyUrl ?? '').trim()
+  if (!candidate) return undefined
+  if (candidate.toLowerCase().startsWith('socks://')) {
+    return `socks5://${candidate.slice('socks://'.length)}`
+  }
+  if (!candidate.includes('://')) {
+    return `http://${candidate}`
+  }
+  return candidate
+}
+
+/**
+ * Get the active proxy URL if one is configured, normalized
  * Prefers lowercase variants over uppercase (https_proxy > HTTPS_PROXY > http_proxy > HTTP_PROXY)
  * @param env Environment variables to check (defaults to process.env for production use)
  */
 export function getProxyUrl(env: EnvLike = process.env): string | undefined {
-  return env.https_proxy || env.HTTPS_PROXY || env.http_proxy || env.HTTP_PROXY
+  return normalizeProxyUrl(
+    env.https_proxy || env.HTTPS_PROXY || env.http_proxy || env.HTTP_PROXY,
+  )
 }
 
 /**

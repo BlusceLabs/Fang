@@ -152,6 +152,11 @@ Uniform rules:
 - **Consequences of a chosen isolation posture** - a code path doing what the
   posture permits. This includes reports requiring pre-existing write access
   to operator-owned configuration or credential files.
+- **LLM provider data handling** - content sent to the configured model
+  provider is governed by that provider's policies, not by Fang.
+- **External MCP server behavior** - MCP servers you configure are outside
+  Fang's trust boundary, as described in §2.5; their bugs and data handling
+  are the operator's review surface.
 - **Sibling-profile reach** between profiles under one OS user.
 - **Documented break-glass settings** - `--insecure`-style flags, disabled
   approvals, bypass-permissions mode (`src/utils/permissions/bypassPermissionsKillswitch.ts`),

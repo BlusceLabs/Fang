@@ -89,6 +89,7 @@ Rejected even when well-built: hooks with no concrete consumer; a new core tool 
 | `src/utils/permissions/`, sandbox | `docs/policies.mdx`, `SECURITY.md` |
 | `src/services/`, `src/bridge/` | `docs/providers.mdx`; provider and remote-control code |
 | `src/skills/` | bundled skills; `src/commands.ts` for slash commands |
+| `web/` | `web/AGENTS.md`; the local dashboard |
 | `crates/fang-utils/` | `rustfmt.toml`, `clippy.toml`, `Cargo.toml` `[lints]` |
 | `scripts/` | setup, checks and maintenance scripts; each check's header says what it covers |
 | `docs/` | MDX docs, built by `bun run build:docs` |
