@@ -7,6 +7,8 @@
  * Import it once, before any code that reads `MACRO`.
  */
 
+import pkg from '../package.json'
+
 interface Macro {
   VERSION: string
   PACKAGE_URL: string
@@ -15,11 +17,13 @@ interface Macro {
 }
 
 const fallback: Macro = {
-  VERSION: process.env.FANG_VERSION ?? '0.0.49',
+  // package.json is the version authority; the release build may still
+  // override it with a bundler define or FANG_VERSION.
+  VERSION: process.env.FANG_VERSION ?? pkg.version,
   PACKAGE_URL: process.env.FANG_PACKAGE_URL ?? 'fang',
   ISSUES_EXPLAINER:
     process.env.FANG_ISSUES_EXPLAINER ??
-    'report the issue at https://github.com/anthropics/claude-code/issues',
+    'report the issue at https://github.com/BlusceLabs/Fang/issues',
 }
 
 const existing = (globalThis as unknown as { MACRO?: Partial<Macro> }).MACRO
