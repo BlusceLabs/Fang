@@ -938,7 +938,15 @@ function SessionDetail({ id }: { id: string }) {
               ? ` \u00b7 ${new Date(message.timestamp).toLocaleString()}`
               : ''}
           </div>
-          {message.text}
+          {message.role === 'assistant' ? (
+            <div
+              className="md"
+              // Sanitized by renderMarkdown before it reaches the DOM.
+              dangerouslySetInnerHTML={renderMarkdown(message.text)}
+            />
+          ) : (
+            message.text
+          )}
         </div>
       ))}
     </>
