@@ -43,7 +43,7 @@ const HATCH_PERSONALITIES = [
  * the name/personality are picked from small pools by the roll's seed.
  */
 function hatchCompanion(): StoredCompanion {
-  const { bones, inspirationSeed } = roll(companionUserId())
+  const { inspirationSeed } = roll(companionUserId())
   const soul: StoredCompanion = {
     name: HATCH_NAMES[inspirationSeed % HATCH_NAMES.length]!,
     personality:

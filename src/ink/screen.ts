@@ -285,19 +285,20 @@ function hasVisibleSpaceEffect(styles: readonly AnsiCode[]): boolean {
  *
  * @see https://mitchellh.com/writing/grapheme-clusters-in-terminals
  */
-// const enum is inlined at compile time - no runtime object, no property access
-export const enum CellWidth {
+// const object is inlined by the bundler - no runtime member access to a class
+export const CellWidth = {
   // Not a wide character, cell width 1
-  Narrow = 0,
+  Narrow: 0,
   // Wide character, cell width 2. This cell contains the actual character.
-  Wide = 1,
+  Wide: 1,
   // Spacer occupying the second visual column of a wide character. Do not render.
-  SpacerTail = 2,
+  SpacerTail: 2,
   // Spacer at the end of a soft-wrapped line indicating that a wide character
   // continues on the next line. Used for preserving wide character semantics
   // across line breaks during soft wrapping.
-  SpacerHead = 3,
-}
+  SpacerHead: 3,
+} as const
+export type CellWidth = number
 
 export type Hyperlink = string | undefined
 

@@ -15,7 +15,17 @@ import {
   sampleToolsetsFromDistribution,
   validateDistribution,
 } from '../src/services/toolsets/distributions.js'
-import { TOOLSETS, validateToolset } from '../src/services/toolsets/index.js'
+import {
+  isCompositeToolset,
+  listToolsets,
+  resolveToolset,
+  resolveToolsetGraph,
+  TOOLSET_INCLUDES,
+  TOOLSETS,
+  toolNamesForToolset,
+  toolsetIncludes,
+  validateToolset,
+} from '../src/services/toolsets/index.js'
 
 let failures = 0
 function check(name: string, condition: boolean): void {
@@ -30,6 +40,62 @@ function check(name: string, condition: boolean): void {
 // Registry
 check('known toolset validates', validateToolset('web'))
 check('unknown toolset rejected', !validateToolset('telepathy'))
+
+// Composite toolsets (includes)
+check(
+  'every include names a real toolset',
+  Object.values(TOOLSET_INCLUDES)
+    .flat()
+    .every(validateToolset),
+)
+check('a composite is detected', isCompositeToolset('debugging'))
+check('a flat toolset is not composite', !isCompositeToolset('web'))
+check('includes are listed', toolsetIncludes('safe').includes('vision'))
+
+const debugging = resolveToolset('debugging')
+check(
+  'a composite includes its own and its members tools',
+  debugging.includes('WebSearch') &&
+    debugging.includes('Read') &&
+    debugging.includes('Grep'),
+)
+check(
+  'resolved tools are unique',
+  debugging.length === new Set(debugging).size,
+)
+check(
+  'a flat toolset resolves to itself',
+  JSON.stringify(resolveToolset('web')) === JSON.stringify(TOOLSETS.web),
+)
+check('an unknown toolset resolves to nothing', resolveToolset('telepathy').length === 0)
+check(
+  'toolNamesForToolset resolves composites',
+  toolNamesForToolset('debugging').length === debugging.length,
+)
+
+// The graph resolver terminates on cycles and visits a diamond once.
+const syntheticTools = { a: ['A'], b: ['B'], c: ['C'], d: ['D'] }
+const diamond = { a: ['b', 'c'], b: ['d'], c: ['d'] }
+check(
+  'a diamond resolves each branch once',
+  JSON.stringify(resolveToolsetGraph(syntheticTools, diamond, 'a')) === JSON.stringify(['A', 'B', 'D', 'C']),
+)
+const cyclic = { a: ['b'], b: ['a'] }
+check(
+  'a cycle terminates',
+  JSON.stringify(resolveToolsetGraph({ a: ['A'], b: ['B'] }, cyclic, 'a')) === JSON.stringify(['A', 'B']),
+)
+const selfInclude = { a: ['a'] }
+check('a self-include terminates', JSON.stringify(resolveToolsetGraph({ a: ['A'] }, selfInclude, 'a')) === JSON.stringify(['A']))
+check(
+  'the visited set is caller-owned',
+  (() => {
+    const visited = new Set<string>()
+    resolveToolsetGraph(syntheticTools, diamond, 'a', visited)
+    return visited.has('d')
+  })(),
+)
+check('every toolset is listed', listToolsets().length === Object.keys(TOOLSETS).length)
 
 // Distribution lookup
 check('default exists', validateDistribution('default'))

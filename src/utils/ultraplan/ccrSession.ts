@@ -32,13 +32,18 @@ export type PollFailReason =
   | 'stopped'
 
 export class UltraplanPollError extends Error {
+  readonly reason: PollFailReason
+  readonly rejectCount: number
+
   constructor(
     message: string,
-    readonly reason: PollFailReason,
-    readonly rejectCount: number,
+    reason: PollFailReason,
+    rejectCount: number,
     options?: ErrorOptions,
   ) {
     super(message, options)
+    this.reason = reason
+    this.rejectCount = rejectCount
     this.name = 'UltraplanPollError'
   }
 }

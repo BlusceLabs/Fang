@@ -2,7 +2,6 @@ import { feature } from 'bun:bundle'
 import type {
   Base64ImageSource,
   ContentBlockParam,
-  MessageParam,
 } from '@anthropic-ai/sdk/resources/index.mjs'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import {
@@ -176,12 +175,15 @@ class McpSessionExpiredError extends Error {
  * base Result type and is valid on error results.
  */
 export class McpToolCallError_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS extends TelemetrySafeError_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS {
+  readonly mcpMeta?: { _meta?: Record<string, unknown> }
+
   constructor(
     message: string,
     telemetryMessage: string,
-    readonly mcpMeta?: { _meta?: Record<string, unknown> },
+    mcpMeta?: { _meta?: Record<string, unknown> },
   ) {
     super(message, telemetryMessage)
+    this.mcpMeta = mcpMeta
     this.name = 'McpToolCallError'
   }
 }

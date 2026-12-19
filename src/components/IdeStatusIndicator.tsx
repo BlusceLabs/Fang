@@ -42,4 +42,5 @@ export function IdeStatusIndicator({
       </Text>
     )
   }
+  return null
 }

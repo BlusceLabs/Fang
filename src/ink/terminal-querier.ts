@@ -133,7 +133,11 @@ export class TerminalQuerier {
    */
   private queue: Pending[] = []
 
-  constructor(private stdout: NodeJS.WriteStream) {}
+  private stdout: NodeJS.WriteStream
+
+  constructor(stdout: NodeJS.WriteStream) {
+    this.stdout = stdout
+  }
 
   /**
    * Send a query and wait for its response.

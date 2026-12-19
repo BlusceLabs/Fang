@@ -13,6 +13,7 @@ const sandbox = mkdtempSync(join(tmpdir(), 'fang-web-content-'))
 process.env.FANG_CONFIG_DIR = sandbox
 
 const {
+  binaryPayloadKind,
   clampCharLimit,
   clampOrDefault,
   convertBase64ImagesToPlaceholders,
@@ -134,6 +135,17 @@ try {
     oversized !== null &&
       readFileSync(oversized, 'utf8').length < MAX_STORED_TEXT_CHARS + 500,
   )
+
+  // -- binary payloads -------------------------------------------------------
+  check('plain text is not binary', binaryPayloadKind('line 1\nline 2') === null)
+  check('HTML is not binary', binaryPayloadKind('<!doctype html><p>hi') === null)
+  check('PDF is not treated as binary', binaryPayloadKind('%PDF-1.7\n...') === null)
+  check('a SQLite file is detected', binaryPayloadKind('SQLite format 3\u0000rest') === 'SQLite')
+  check('a zip is detected', binaryPayloadKind('PK\u0003\u0004rest') === 'ZIP')
+  check('a gzip file is detected', binaryPayloadKind('\u001f\u008brest') === 'gzip')
+  check('an ELF file is detected', binaryPayloadKind('\u007fELFrest') === 'ELF')
+  check('a PNG is detected', binaryPayloadKind('\u0089PNG\r\n') === 'PNG')
+  check('NULs are ignored when matching', binaryPayloadKind('P\u0000K\u0000\u0003\u0004') === 'ZIP')
 } finally {
   rmSync(sandbox, { recursive: true, force: true })
 }

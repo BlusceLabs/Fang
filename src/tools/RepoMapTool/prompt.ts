@@ -3,7 +3,6 @@ import {
   DEFAULT_MAX_FILES,
   MAX_MAX_CHARS,
   MAX_MAX_FILES,
-  MIN_MAX_CHARS,
 } from '../../services/repoMap/index.js'
 
 export const DESCRIPTION =

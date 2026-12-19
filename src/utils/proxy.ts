@@ -7,6 +7,7 @@ import type { LookupOptions } from 'dns'
 import type { Agent } from 'http'
 import { HttpsProxyAgent, type HttpsProxyAgentOptions } from 'https-proxy-agent'
 import memoize from 'lodash-es/memoize.js'
+import { isIP } from 'net'
 import type * as undici from 'undici'
 import { getCACertificates } from './caCerts.js'
 import { logForDebugging } from './debug.js'
@@ -98,13 +99,50 @@ export function getNoProxy(env: EnvLike = process.env): string | undefined {
 }
 
 /**
+ * Does one NO_PROXY entry match this request's host and port?
+ *
+ * Supports exact hostnames and IPs (`localhost`, `127.0.0.1`, `::1`),
+ * domain suffixes with or without a leading dot (`.example.com`,
+ * `example.com`), port-specific entries (`example.com:8080`), and bracketed
+ * IPv6 (`[::1]`, `[::1]:8080`). A bare IPv6 entry matches every port: `::1`
+ * contains colons but no port, so reading it as `host:port` would make it
+ * match nothing.
+ */
+function noProxyEntryMatches(
+  hostname: string,
+  port: string,
+  rawPattern: string,
+): boolean {
+  const pattern = rawPattern.toLowerCase().trim()
+  if (!pattern) return false
+  // URL.hostname keeps the brackets around IPv6 literals.
+  const host = hostname.replace(/^\[|\]$/g, '')
+
+  const bracketed = /^\[([^\]]+)\](?::(\d+))?$/.exec(pattern)
+  if (bracketed) {
+    return (
+      host === bracketed[1] &&
+      (bracketed[2] === undefined || bracketed[2] === port)
+    )
+  }
+  if (isIP(pattern) === 6) return host === pattern
+  if (pattern.includes(':')) return `${host}:${port}` === pattern
+  if (pattern.startsWith('.')) {
+    // ".example.com" matches "example.com" and "sub.example.com",
+    // but not "notexample.com"
+    return host === pattern.slice(1) || host.endsWith(pattern)
+  }
+  return host === pattern
+}
+
+/**
  * Check if a URL should bypass the proxy based on NO_PROXY environment variable
  * Supports:
  * - Exact hostname matches (e.g., "localhost")
  * - Domain suffix matches with leading dot (e.g., ".example.com")
  * - Wildcard "*" to bypass all
  * - Port-specific matches (e.g., "example.com:8080")
- * - IP addresses (e.g., "127.0.0.1")
+ * - IP addresses (e.g., "127.0.0.1", "::1", "[::1]:8080")
  * @param urlString URL to check
  * @param noProxy NO_PROXY value (defaults to getNoProxy() for production use)
  */
@@ -119,32 +157,14 @@ export function shouldBypassProxy(
 
   try {
     const url = new URL(urlString)
-    const hostname = url.hostname.toLowerCase()
     const port = url.port || (url.protocol === 'https:' ? '443' : '80')
-    const hostWithPort = `${hostname}:${port}`
 
     // Split by comma or space and trim each entry
     const noProxyList = noProxy.split(/[,\s]+/).filter(Boolean)
 
-    return noProxyList.some(pattern => {
-      pattern = pattern.toLowerCase().trim()
-
-      // Check for port-specific match
-      if (pattern.includes(':')) {
-        return hostWithPort === pattern
-      }
-
-      // Check for domain suffix match (with or without leading dot)
-      if (pattern.startsWith('.')) {
-        // Pattern ".example.com" should match "sub.example.com" and "example.com"
-        // but NOT "notexample.com"
-        const suffix = pattern
-        return hostname === pattern.substring(1) || hostname.endsWith(suffix)
-      }
-
-      // Check for exact hostname match or IP address
-      return hostname === pattern
-    })
+    return noProxyList.some(pattern =>
+      noProxyEntryMatches(url.hostname, port, pattern),
+    )
   } catch {
     // If URL parsing fails, don't bypass proxy
     return false

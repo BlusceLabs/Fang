@@ -135,6 +135,25 @@ export function containsPathTraversal(path: string): boolean {
   return /(?:^|[\\/])\.\.(?:[\\/]|$)/.test(path)
 }
 
+/**
+ * Cheap pre-check for a literal `..` component before full resolution: the
+ * component form of {@link containsPathTraversal}, read with either
+ * separator so a mixed Windows path is judged too.
+ */
+export function hasTraversalComponent(path: string): boolean {
+  return path.split(/[\\/]+/).includes('..')
+}
+
+// Control chars plus Unicode line separators (NEL, LS, PS): newline-bearing
+// paths are legal POSIX names, but they corrupt line-delimited output (log
+// lines, protocol frames) and can forge entries in it.
+const UNSAFE_PATH_CHARS = /[\x00-\x1f\x7f\x85\u2028\u2029]/
+
+/** True when `path` contains control characters or line separators. */
+export function hasUnsafePathChars(path: string): boolean {
+  return UNSAFE_PATH_CHARS.test(path)
+}
+
 export type WithinOptions = {
   /**
    * Follow symlinks before deciding (default). False compares normalized

@@ -88,6 +88,7 @@ function serializeDecisionReason(
     case 'other':
       return reason.reason
   }
+  return undefined
 }
 
 function buildRequiresActionDetails(
@@ -161,11 +162,15 @@ export class StructuredIO {
   // only writer. Prevents control_request from overtaking queued stream_events.
   readonly outbound = new Stream<StdoutMessage>()
 
+  private readonly input: AsyncIterable<string>
+  private readonly replayUserMessages?: boolean
+
   constructor(
-    private readonly input: AsyncIterable<string>,
-    private readonly replayUserMessages?: boolean,
+    input: AsyncIterable<string>,
+    replayUserMessages?: boolean,
   ) {
     this.input = input
+    this.replayUserMessages = replayUserMessages
     this.structuredInput = this.read()
   }
 

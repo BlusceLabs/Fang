@@ -150,11 +150,16 @@ type Position = {
 
 export class Cursor {
   readonly offset: number
+  readonly measuredText: MeasuredText
+  readonly selection: number
+
   constructor(
-    readonly measuredText: MeasuredText,
+    measuredText: MeasuredText,
     offset: number = 0,
-    readonly selection: number = 0,
+    selection: number = 0,
   ) {
+    this.measuredText = measuredText
+    this.selection = selection
     // it's ok for the cursor to be 1 char beyond the end of the string
     this.offset = Math.max(0, Math.min(this.text.length, offset))
   }
@@ -1106,12 +1111,22 @@ export class Cursor {
 }
 
 class WrappedLine {
+  readonly text: string
+  readonly startOffset: number
+  readonly isPrecededByNewline: boolean
+  readonly endsWithNewline: boolean
+
   constructor(
-    public readonly text: string,
-    public readonly startOffset: number,
-    public readonly isPrecededByNewline: boolean,
-    public readonly endsWithNewline: boolean = false,
-  ) {}
+    text: string,
+    startOffset: number,
+    isPrecededByNewline: boolean,
+    endsWithNewline: boolean = false,
+  ) {
+    this.text = text
+    this.startOffset = startOffset
+    this.isPrecededByNewline = isPrecededByNewline
+    this.endsWithNewline = endsWithNewline
+  }
 
   equals(other: WrappedLine): boolean {
     return this.text === other.text && this.startOffset === other.startOffset
@@ -1125,13 +1140,15 @@ class WrappedLine {
 export class MeasuredText {
   private _wrappedLines?: WrappedLine[]
   public readonly text: string
+  public readonly columns: number
   private navigationCache: Map<string, number>
   private graphemeBoundaries?: number[]
 
   constructor(
     text: string,
-    readonly columns: number,
+    columns: number,
   ) {
+    this.columns = columns
     this.text = text.normalize('NFC')
     this.navigationCache = new Map()
   }

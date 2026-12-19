@@ -7,7 +7,10 @@ export class CircularBuffer<T> {
   private head = 0
   private size = 0
 
-  constructor(private capacity: number) {
+  private capacity: number
+
+  constructor(capacity: number) {
+    this.capacity = capacity
     this.buffer = new Array(capacity)
   }
 

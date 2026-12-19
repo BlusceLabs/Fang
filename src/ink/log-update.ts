@@ -43,7 +43,10 @@ const NEWLINE = { type: 'stdout', content: '\n' } as const
 export class LogUpdate {
   private state: State
 
-  constructor(private readonly options: Options) {
+  private readonly options: Options
+
+  constructor(options: Options) {
+    this.options = options
     this.state = {
       previousOutput: '',
     }
@@ -235,6 +238,7 @@ export class LogUpdate {
           scrollbackChangeY = y
           return true // early exit
         }
+        return false
       })
       if (scrollbackChangeY >= 0) {
         const prevLine = readLine(prev.screen, scrollbackChangeY)
@@ -378,6 +382,7 @@ export class LogUpdate {
           return [patches, { dx: 1, dy: 0 }]
         })
       }
+      return false
     })
     if (needsFullReset) {
       return fullResetSequence_CAUSES_FLICKER(next, 'offscreen', stylePool, {
@@ -754,11 +759,13 @@ class VirtualScreen {
   // File-private class — not exposed outside log-update.ts.
   cursor: Point
   diff: Diff = []
+  readonly viewportWidth: number
 
   constructor(
     origin: Point,
-    readonly viewportWidth: number,
+    viewportWidth: number,
   ) {
+    this.viewportWidth = viewportWidth
     this.cursor = { ...origin }
   }
 

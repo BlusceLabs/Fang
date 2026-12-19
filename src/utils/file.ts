@@ -15,6 +15,7 @@ import {
 import { logEvent } from 'src/services/analytics/index.js'
 import { getFeatureValue_CACHED_MAY_BE_STALE } from '../services/analytics/growthbook.js'
 import { getCwd } from '../utils/cwd.js'
+import { renameWithRetry } from './atomicWrite.js'
 import { logForDebugging } from './debug.js'
 import { isENOENT, isFsInaccessible } from './errors.js'
 import {
@@ -211,6 +212,47 @@ export function findSimilarFile(filePath: string): string | undefined {
  * UI renderers check for this to show a short "File not found" message.
  */
 export const FILE_NOT_FOUND_CWD_NOTE = 'Note: your current working directory is'
+
+/**
+ * Comparison key that makes invisibly different spellings of a name equal:
+ * Unicode normalization (NFC), any Unicode space as a plain space, and curly
+ * quotes as straight ones. A model retyping a name it was shown emits the
+ * plain spelling and can never see why it misses.
+ */
+export function filenameMatchKey(name: string): string {
+  return name
+    .normalize('NFC')
+    .replace(/\p{Zs}/gu, ' ')
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+}
+
+/**
+ * The one file beside `filePath` whose name differs from it only invisibly
+ * (NFC/NFD, a thin space before AM/PM, a curly apostrophe), or undefined when
+ * there is none or several - guessing between twins would read the wrong one.
+ */
+export function findInvisibleNameMatch(filePath: string): string | undefined {
+  const fs = getFsImplementation()
+  try {
+    const dir = dirname(filePath)
+    const target = filenameMatchKey(basename(filePath))
+    const matches = fs
+      .readdirSync(dir)
+      .filter(
+        entry =>
+          join(dir, entry.name) !== filePath &&
+          filenameMatchKey(entry.name) === target,
+      )
+    return matches.length === 1 ? join(dir, matches[0]!.name) : undefined
+  } catch (error) {
+    // Missing dir (ENOENT) is expected; for other errors log and return undefined.
+    if (!isENOENT(error)) {
+      logError(error)
+    }
+    return undefined
+  }
+}
 
 /**
  * Suggests a corrected path under the current working directory when a file/directory
@@ -434,7 +476,8 @@ export function writeFileSyncAndFlush_DEPRECATED(
     // Atomic rename (on POSIX systems, this is atomic)
     // On Windows, this will overwrite the destination if it exists
     logForDebugging(`Renaming ${tempPath} to ${targetPath}`)
-    fs.renameSync(tempPath, targetPath)
+    // Retried while another process holds the target open (Windows EPERM).
+    renameWithRetry(tempPath, targetPath, 240)
     logForDebugging(`File ${targetPath} written atomically`)
   } catch (atomicError) {
     logForDebugging(`Failed to write file atomically: ${atomicError}`, {

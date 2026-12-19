@@ -142,12 +142,17 @@ interface RetryOptions {
 }
 
 export class CannotRetryError extends Error {
+  readonly originalError: unknown
+  readonly retryContext: RetryContext
+
   constructor(
-    public readonly originalError: unknown,
-    public readonly retryContext: RetryContext,
+    originalError: unknown,
+    retryContext: RetryContext,
   ) {
     const message = errorMessage(originalError)
     super(message)
+    this.originalError = originalError
+    this.retryContext = retryContext
     this.name = 'RetryError'
 
     // Preserve the original stack trace if available
@@ -158,11 +163,16 @@ export class CannotRetryError extends Error {
 }
 
 export class FallbackTriggeredError extends Error {
+  readonly originalModel: string
+  readonly fallbackModel: string
+
   constructor(
-    public readonly originalModel: string,
-    public readonly fallbackModel: string,
+    originalModel: string,
+    fallbackModel: string,
   ) {
     super(`Model fallback triggered: ${originalModel} -> ${fallbackModel}`)
+    this.originalModel = originalModel
+    this.fallbackModel = fallbackModel
     this.name = 'FallbackTriggeredError'
   }
 }

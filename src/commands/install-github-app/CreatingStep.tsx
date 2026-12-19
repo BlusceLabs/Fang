@@ -1,4 +1,3 @@
-import React from 'react'
 import { Box, Text } from '../../ink.js'
 import type { Workflow } from './types.js'
 

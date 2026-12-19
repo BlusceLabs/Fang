@@ -133,6 +133,15 @@ export function renderToolResultMessage(output: Output): React.ReactNode {
           </Text>
         </MessageResponse>;
       }
+    case 'video':
+      {
+        return <MessageResponse height={1}>
+          <Text>
+            Read video (<Text bold>{output.file.frameCount}</Text>{' '}
+            sampled {output.file.frameCount === 1 ? 'frame' : 'frames'})
+          </Text>
+        </MessageResponse>;
+      }
     case 'file_unchanged':
       {
         return <MessageResponse height={1}>

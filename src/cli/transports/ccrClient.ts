@@ -51,8 +51,11 @@ export type CCRInitFailReason =
 
 /** Thrown by initialize(); carries a typed reason for the diag classifier. */
 export class CCRInitError extends Error {
-  constructor(readonly reason: CCRInitFailReason) {
+  readonly reason: CCRInitFailReason
+
+  constructor(reason: CCRInitFailReason) {
     super(`CCRClient init failed: ${reason}`)
+    this.reason = reason
   }
 }
 

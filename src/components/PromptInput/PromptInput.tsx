@@ -429,7 +429,7 @@ function PromptInput({
   const tmuxFooterVisible =
     process.env.USER_TYPE === 'ant' && hasTungstenSession
   // WebBrowser pill — visible when a browser is open
-  const bagelFooterVisible = useAppState(s =>
+  const bagelFooterVisible = useAppState(() =>
         false,
   )
   const teamContext = useAppState(s => s.teamContext)
@@ -677,7 +677,6 @@ function PromptInput({
 
   const tasksSelected = footerItemSelected === 'tasks'
   const tmuxSelected = footerItemSelected === 'tmux'
-  const bagelSelected = footerItemSelected === 'bagel'
   const teamsSelected = footerItemSelected === 'teams'
   const bridgeSelected = footerItemSelected === 'bridge'
 

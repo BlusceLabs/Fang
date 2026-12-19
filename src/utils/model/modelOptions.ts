@@ -90,6 +90,7 @@ function getCustomSonnetOption(): ModelOption | undefined {
       descriptionForModel: `${process.env.ANTHROPIC_DEFAULT_SONNET_MODEL_DESCRIPTION ?? `Custom Sonnet model${is1m ? ' with 1M context' : ''}`} (${customSonnetModel})`,
     }
   }
+  return undefined
 }
 
 // @[MODEL LAUNCH]: Update or add model option functions (getSonnetXXOption, getOpusXXOption, etc.)
@@ -120,6 +121,7 @@ function getCustomOpusOption(): ModelOption | undefined {
       descriptionForModel: `${process.env.ANTHROPIC_DEFAULT_OPUS_MODEL_DESCRIPTION ?? `Custom Opus model${is1m ? ' with 1M context' : ''}`} (${customOpusModel})`,
     }
   }
+  return undefined
 }
 
 function getOpus41Option(): ModelOption {
@@ -177,6 +179,7 @@ function getCustomHaikuOption(): ModelOption | undefined {
       descriptionForModel: `${process.env.ANTHROPIC_DEFAULT_HAIKU_MODEL_DESCRIPTION ?? 'Custom Haiku model'} (${customHaikuModel})`,
     }
   }
+  return undefined
 }
 
 function getHaiku45Option(): ModelOption {

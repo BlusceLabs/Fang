@@ -23,7 +23,11 @@ export interface IDEPathConverter {
  * Converter for Windows IDE + WSL Fang scenario
  */
 export class WindowsToWSLConverter implements IDEPathConverter {
-  constructor(private wslDistroName: string | undefined) {}
+  private wslDistroName: string | undefined
+
+  constructor(wslDistroName: string | undefined) {
+    this.wslDistroName = wslDistroName
+  }
 
   toLocalPath(windowsPath: string): string {
     if (!windowsPath) return windowsPath

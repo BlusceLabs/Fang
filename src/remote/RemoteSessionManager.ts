@@ -97,10 +97,16 @@ export class RemoteSessionManager {
   private pendingPermissionRequests: Map<string, SDKControlPermissionRequest> =
     new Map()
 
+  private readonly config: RemoteSessionConfig
+  private readonly callbacks: RemoteSessionCallbacks
+
   constructor(
-    private readonly config: RemoteSessionConfig,
-    private readonly callbacks: RemoteSessionCallbacks,
-  ) {}
+    config: RemoteSessionConfig,
+    callbacks: RemoteSessionCallbacks,
+  ) {
+    this.config = config
+    this.callbacks = callbacks
+  }
 
   /**
    * Connect to the remote session via WebSocket

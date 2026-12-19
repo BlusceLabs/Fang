@@ -24,11 +24,14 @@ import { jsonStringify } from '../../utils/slowOperations.js'
  * like any other thrown error (exponential backoff).
  */
 export class RetryableError extends Error {
+  readonly retryAfterMs?: number
+
   constructor(
     message: string,
-    readonly retryAfterMs?: number,
+    retryAfterMs?: number,
   ) {
     super(message)
+    this.retryAfterMs = retryAfterMs
   }
 }
 

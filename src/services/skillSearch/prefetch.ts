@@ -46,7 +46,7 @@ async function collectSkillEntries(): Promise<SkillEntry[]> {
 export async function getTurnZeroSkillDiscovery(
   input: string,
   _messages: Message[],
-  context: ToolUseContext,
+  _context: ToolUseContext,
 ): Promise<Attachment[]> {
   if (!isSkillSearchEnabled() || !input.trim()) return []
   try {

@@ -197,6 +197,7 @@ export function useManageMCPConnections(
         })
       }
     }
+    return undefined
   }, [setAppState])
   const { addNotification } = useNotifications()
 

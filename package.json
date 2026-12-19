@@ -2,7 +2,6 @@
   "$schema": "https://json.schemastore.org/package.json",
   "name": "fang",
   "version": "0.0.50",
-  "private": true,
   "license": "MIT",
   "packageManager": "bun@1.4.5",
   "description": "Fang - terminal-based AI coding agent. Entry: src/main.tsx",
@@ -11,6 +10,17 @@
   "bin": {
     "fang": "src/entrypoints/cli.tsx"
   },
+  "files": [
+    "src/",
+    "web/",
+    "packages/",
+    "scripts/",
+    "docs/",
+    "tsconfig.json",
+    "README.md",
+    "LICENSE",
+    "SECURITY.md"
+  ],
   "scripts": {
     "start": "bun run src/entrypoints/cli.tsx",
     "dev": "bun run src/entrypoints/cli.tsx",
@@ -18,6 +28,7 @@
     "setup:windows": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup.ps1",
     "sandbox": "bun scripts/dev-sandbox.ts",
     "prepare": "bun scripts/install-git-hooks.ts",
+    "release": "bun scripts/release.ts",
     "typecheck": "tsc --noEmit",
     "check": "bun scripts/run-checks.ts",
     "prepack": "bun scripts/guard-pack.ts",

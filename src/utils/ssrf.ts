@@ -168,3 +168,83 @@ export function normalizeHostname(hostname: string | null | undefined): string {
     .replace(/^\[|\]$/g, '')
     .replace(/\.$/, '')
 }
+
+// ---------------------------------------------------------------------------
+// URL literals in free text
+// ---------------------------------------------------------------------------
+
+// A URL-shaped literal ends at a quote, whitespace, `)`, `]` or `<>`, except
+// that one `[...]` segment (a bracketed IPv6 host such as `http://[::1]:8080/`)
+// is read whole.
+const QUOTES = "'\"`"
+const EXCLUDING_BRACKETS = `\\s${QUOTES})\\]<>`
+const ALLOWING_BRACKETS = `\\s${QUOTES})\\[\\]<>`
+const URL_BODY =
+  `(?=[^${EXCLUDING_BRACKETS}])(?:[^${ALLOWING_BRACKETS}]*\\[[^${ALLOWING_BRACKETS}]*\\])?[^${EXCLUDING_BRACKETS}]*`
+const JS_URL_LITERAL = new RegExp(`https?://${URL_BODY}`, 'gi')
+// Scheme-relative `//host`, `///host` or `\\host` (browsers fetch each with
+// the page's scheme and read `\` as `/`); never `a//b`.
+const URL_OR_SCHEME_RELATIVE = new RegExp(
+  `(?:https?://|(?<![\\w:/\\\\])[/\\\\]{2,}(?=[^/\\\\\\s]))${URL_BODY}`,
+  'gi',
+)
+const URL_BODY_AT_START = new RegExp(`^${URL_BODY}`)
+// `)`, `]`, `<` and `>` are legal in userinfo, so a literal cut at one inside
+// its authority may be `http://x)@host`: the rest of the authority through
+// its last `@`.
+const USERINFO_TAIL = new RegExp(`^[^\\s${QUOTES}/?#\\\\]*@`)
+const LITERAL_HEAD = /^(?:https?:)?[/\\]+/i
+
+/**
+ * Every `http(s)://` literal in free text (a JS expression, an HTML snippet,
+ * a CDP parameter); with `protocolRelative`, each scheme-relative `//host/...`
+ * literal too, kept scheme-less.
+ *
+ * A literal cut inside its authority with an `@` ahead is also returned as
+ * the host a browser reads after that `@` (`http://x)@host/` yields both
+ * `http://x` and `http://host/`). Trailing `.,;` are dropped.
+ */
+export function urlLiterals(
+  text: string,
+  options: { protocolRelative?: boolean } = {},
+): string[] {
+  if (typeof text !== 'string') return []
+  const pattern = options.protocolRelative ? URL_OR_SCHEME_RELATIVE : JS_URL_LITERAL
+  const found: string[] = []
+  for (const match of text.matchAll(pattern)) {
+    const literal = match[0]
+    found.push(literal)
+    const headMatch = LITERAL_HEAD.exec(literal)
+    if (!headMatch) continue
+    const head = headMatch[0]
+    if (/[/?#\\]/.test(literal.slice(head.length))) {
+      continue // the authority ended inside the literal: its host is fixed
+    }
+    const after = text.slice(match.index + literal.length)
+    const tail = USERINFO_TAIL.exec(after)
+    const host = tail ? URL_BODY_AT_START.exec(after.slice(tail[0].length)) : null
+    if (host) found.push(head + host[0])
+  }
+  return found.map(literal => literal.replace(/[.,;]+$/, ''))
+}
+
+/**
+ * True when a URL literal hits the cloud-metadata floor. Scheme-relative
+ * literals are judged by their literal host only, never resolved, so a
+ * `//TODO` comment costs no DNS lookup. WHATWG parsing normalizes numeric
+ * IPv4 spellings (`0xa9fea9fe`) the way a browser reads them.
+ */
+export function literalTargetsMetadata(literal: string): boolean {
+  let url: URL
+  try {
+    url =
+      literal.startsWith('/') || literal.startsWith('\\')
+        ? new URL(`http://${literal.replace(/^[/\\]+/, '').replace(/\\/g, '/')}`)
+        : new URL(literal)
+  } catch {
+    return false
+  }
+  const host = normalizeHostname(url.hostname)
+  if (isMetadataHostname(host)) return true
+  return isIP(host) !== 0 && isAlwaysBlockedAddress(host)
+}

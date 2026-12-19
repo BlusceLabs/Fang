@@ -24,7 +24,10 @@ export class WebSocketTransport implements Transport {
   private opened: Promise<void>
   private isBun = typeof Bun !== 'undefined'
 
-  constructor(private ws: WebSocketLike) {
+  private ws: WebSocketLike
+
+  constructor(ws: WebSocketLike) {
+    this.ws = ws
     this.opened = new Promise((resolve, reject) => {
       if (this.ws.readyState === WS_OPEN) {
         resolve()

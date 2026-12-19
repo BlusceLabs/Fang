@@ -475,6 +475,7 @@ export function ScrollKeybindingHandler({
       wheelAccel.current ??= initAndLogWheelAccel();
       scrollUp(s_2, computeWheelStep(wheelAccel.current, -1, performance.now()));
       onScroll?.(false, s_2);
+      return undefined;
     },
     'scroll:lineDown': () => {
       selection.clearSelection();
@@ -484,6 +485,7 @@ export function ScrollKeybindingHandler({
       const step = computeWheelStep(wheelAccel.current, 1, performance.now());
       const reachedBottom = scrollDown(s_3, step);
       onScroll?.(reachedBottom, s_3);
+      return undefined;
     },
     'scroll:top': () => {
       const s_4 = scrollRef.current;

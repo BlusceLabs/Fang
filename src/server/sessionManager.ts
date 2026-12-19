@@ -14,7 +14,6 @@ import type {
 } from './backends/dangerousBackend.js'
 import type {
   SessionIndex,
-  SessionIndexEntry,
   SessionInfo,
 } from './types.js'
 

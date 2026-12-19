@@ -46,6 +46,7 @@ bun run check              # every scripts/check-*.ts, discovered from the tree
 bun run sandbox -- <cmd>    # run a command against a throwaway Fang home
 bun run build:docs         # render docs/*.mdx into docs/dist
 bun run build:rust         # build the optional native helper
+bun run release            # npm publish path: gates + pack dry-run (--publish to publish)
 bun run generate:sdk-types # regenerate SDK types
 ```
 
@@ -60,6 +61,7 @@ rustfmt before a commit; typecheck and the check suite before a push). Set
 | [docs/getting-started.mdx](docs/getting-started.mdx) | Requirements, setup, first run |
 | [docs/providers.mdx](docs/providers.mdx) | Provider and model configuration |
 | [docs/tools.mdx](docs/tools.mdx) | The tool catalog and permissions |
+| [docs/dashboard.mdx](docs/dashboard.mdx) | The local web dashboard (`fang dashboard`) |
 | [docs/policies.mdx](docs/policies.mdx) | Permission and approval policy |
 | [docs/references.mdx](docs/references.mdx) | Referencing files and directories |
 | [docs/warming.mdx](docs/warming.mdx) | Prompt-cache warming |

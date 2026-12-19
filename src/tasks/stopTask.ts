@@ -8,11 +8,14 @@ import { emitTaskTerminatedSdk } from '../utils/sdkEventQueue.js'
 import { isLocalShellTask } from './LocalShellTask/guards.js'
 
 export class StopTaskError extends Error {
+  readonly code: 'not_found' | 'not_running' | 'unsupported_type'
+
   constructor(
     message: string,
-    public readonly code: 'not_found' | 'not_running' | 'unsupported_type',
+    code: 'not_found' | 'not_running' | 'unsupported_type',
   ) {
     super(message)
+    this.code = code
     this.name = 'StopTaskError'
   }
 }

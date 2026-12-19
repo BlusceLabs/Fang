@@ -49,23 +49,35 @@ export class ConfigParseError extends Error {
 }
 
 export class ShellError extends Error {
+  readonly stdout: string
+  readonly stderr: string
+  readonly code: number
+  readonly interrupted: boolean
+
   constructor(
-    public readonly stdout: string,
-    public readonly stderr: string,
-    public readonly code: number,
-    public readonly interrupted: boolean,
+    stdout: string,
+    stderr: string,
+    code: number,
+    interrupted: boolean,
   ) {
     super('Shell command failed')
+    this.stdout = stdout
+    this.stderr = stderr
+    this.code = code
+    this.interrupted = interrupted
     this.name = 'ShellError'
   }
 }
 
 export class TeleportOperationError extends Error {
+  readonly formattedMessage: string
+
   constructor(
     message: string,
-    public readonly formattedMessage: string,
+    formattedMessage: string,
   ) {
     super(message)
+    this.formattedMessage = formattedMessage
     this.name = 'TeleportOperationError'
   }
 }

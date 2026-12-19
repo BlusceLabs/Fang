@@ -187,8 +187,10 @@ export class SSETransport implements Transport {
 
   // Runtime epoch for CCR v2 event format
 
+  private readonly url: URL
+
   constructor(
-    private readonly url: URL,
+    url: URL,
     headers: Record<string, string> = {},
     sessionId?: string,
     refreshHeaders?: () => Record<string, string>,
@@ -201,6 +203,7 @@ export class SSETransport implements Transport {
      */
     getAuthHeaders?: () => Record<string, string>,
   ) {
+    this.url = url
     this.headers = headers
     this.sessionId = sessionId
     this.refreshHeaders = refreshHeaders

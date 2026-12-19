@@ -77,6 +77,41 @@ function hostSlug(url: string): string {
 }
 
 /**
+ * Unambiguous binary file signatures. Only formats that are never a page:
+ * HTML, Markdown, JSON and PDF don't start with one.
+ */
+const MAGIC_SIGNATURES: ReadonlyArray<readonly [string, string]> = [
+  ['SQLite format 3', 'SQLite'],
+  ['PK\u0003\u0004', 'ZIP'],
+  ['\u001f\u008b', 'gzip'],
+  ['BZh', 'bzip2'],
+  ['\u00fd7zXZ', 'xz'],
+  ['7z\u00bc\u00af\u0027\u001c', '7-Zip'],
+  ['\u007fELF', 'ELF'],
+  ['\u0089PNG', 'PNG'],
+  ['\u00ff\u00d8\u00ff', 'JPEG'],
+  ['GIF8', 'GIF'],
+  ['II*\u0000', 'TIFF'],
+  ['MM\u0000*', 'TIFF'],
+  ['fLaC', 'FLAC'],
+  ['OggS', 'Ogg'],
+]
+
+/**
+ * The type name of a raw binary payload, or null for text. Backends hand
+ * bytes back as text with NULs dropped, so both sides are compared
+ * NUL-stripped.
+ */
+export function binaryPayloadKind(text: string): string | null {
+  const head = text.slice(0, 32).replaceAll('\u0000', '')
+  for (const [signature, name] of MAGIC_SIGNATURES) {
+    const stripped = signature.replaceAll('\u0000', '')
+    if (stripped && head.startsWith(stripped)) return name
+  }
+  return null
+}
+
+/**
  * Write the full page under `cache/web`; return the absolute path or null.
  *
  * Best effort: the truncated content is still returned when this fails. The

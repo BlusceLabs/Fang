@@ -16,6 +16,8 @@ import { tmpdir } from 'os'
 import { join } from 'path'
 import {
   containsPathTraversal,
+  hasTraversalComponent,
+  hasUnsafePathChars,
   isWithin,
   relativeWithin,
   validateWithinDir,
@@ -122,6 +124,28 @@ try {
   // -- containsPathTraversal (existing helper, kept) ----------------------
   check('a .. component is traversal', containsPathTraversal('a/../b'))
   check('a dotted name is not', !containsPathTraversal('a.b/c'))
+
+  // -- hasTraversalComponent / hasUnsafePathChars -------------------------
+  check('a .. component is found', hasTraversalComponent('a/../b') && hasTraversalComponent('../x'))
+  check('a mixed-separator .. is found', hasTraversalComponent('a\\..\\b'))
+  check('a trailing .. is found', hasTraversalComponent('a/..'))
+  check('a dotted name is not a component', !hasTraversalComponent('a.b/c'))
+  check('a dotted-dot name is not a component', !hasTraversalComponent('a..b'))
+  check(
+    'the two traversal forms agree',
+    ['a/../b', '..', 'x\\..\\y', 'a.b', 'a..b', '', 'src/utils'].every(
+      value => hasTraversalComponent(value) === containsPathTraversal(value),
+    ),
+  )
+
+  check('a plain path is safe', !hasUnsafePathChars('C:/Users/me/file.txt'))
+  check('a newline is unsafe', hasUnsafePathChars('a\nb'))
+  check('a NUL is unsafe', hasUnsafePathChars('a\u0000b'))
+  check('DEL is unsafe', hasUnsafePathChars('a\u007fb'))
+  check('NEL is unsafe', hasUnsafePathChars('a\u0085b'))
+  check('a line separator is unsafe', hasUnsafePathChars('a\u2028b'))
+  check('a paragraph separator is unsafe', hasUnsafePathChars('a\u2029b'))
+  check('unicode text is safe', !hasUnsafePathChars('café/日本語.md'))
 } finally {
   rmSync(sandbox, { recursive: true, force: true })
 }

@@ -33,6 +33,7 @@ import { getErrnoCode, isENOENT } from '../../utils/errors.js'
 import {
   addLineNumbers,
   FILE_NOT_FOUND_CWD_NOTE,
+  findInvisibleNameMatch,
   findSimilarFile,
   getFileModificationTimeAsync,
   suggestPathUnderCwd,
@@ -136,37 +137,6 @@ function isBlockedDevicePath(filePath: string): boolean {
   return false
 }
 
-// Narrow no-break space (U+202F) used by some macOS versions in screenshot filenames
-const THIN_SPACE = String.fromCharCode(8239)
-
-/**
- * Resolves macOS screenshot paths that may have different space characters.
- * macOS uses either regular space or thin space (U+202F) before AM/PM in screenshot
- * filenames depending on the macOS version. This function tries the alternate space
- * character if the file doesn't exist with the given path.
- *
- * @param filePath - The normalized file path to resolve
- * @returns The path to the actual file on disk (may differ in space character)
- */
-/**
- * For macOS screenshot paths with AM/PM, the space before AM/PM may be a
- * regular space or a thin space depending on the macOS version.  Returns
- * the alternate path to try if the original doesn't exist, or undefined.
- */
-function getAlternateScreenshotPath(filePath: string): string | undefined {
-  const filename = path.basename(filePath)
-  const amPmPattern = /^(.+)([ \u202F])(AM|PM)(\.png)$/
-  const match = filename.match(amPmPattern)
-  if (!match) return undefined
-
-  const currentSpace = match[2]
-  const alternateSpace = currentSpace === ' ' ? THIN_SPACE : ' '
-  return filePath.replace(
-    `${currentSpace}${match[3]}${match[4]}`,
-    `${alternateSpace}${match[3]}${match[4]}`,
-  )
-}
-
 // File read listeners - allows other services to be notified when files are read
 type FileReadListener = (filePath: string, content: string) => void
 const fileReadListeners: FileReadListener[] = []
@@ -182,13 +152,18 @@ export function registerFileReadListener(
 }
 
 export class MaxFileReadTokenExceededError extends Error {
+  tokenCount: number
+  maxTokens: number
+
   constructor(
-    public tokenCount: number,
-    public maxTokens: number,
+    tokenCount: number,
+    maxTokens: number,
   ) {
     super(
       `File content (${tokenCount} tokens) exceeds maximum allowed tokens (${maxTokens}). Use offset and limit parameters to read specific portions of the file, or search for specific content instead of reading the whole file.`,
     )
+    this.tokenCount = tokenCount
+    this.maxTokens = maxTokens
     this.name = 'MaxFileReadTokenExceededError'
   }
 }
@@ -640,9 +615,10 @@ export const FileReadTool = buildTool({
       // Handle file-not-found: suggest similar files
       const code = getErrnoCode(error)
       if (code === 'ENOENT') {
-        // macOS screenshots may use a thin space or regular space before
-        // AM/PM — try the alternate before giving up.
-        const altPath = getAlternateScreenshotPath(fullFilePath)
+        // A name that differs only invisibly (a thin space before AM/PM,
+        // NFD vs NFC, a curly apostrophe) is the likely intent - try it
+        // before giving up.
+        const altPath = findInvisibleNameMatch(fullFilePath)
         if (altPath) {
           try {
             return await callInner(

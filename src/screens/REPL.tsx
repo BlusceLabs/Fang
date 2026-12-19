@@ -917,8 +917,8 @@ export function REPL({
   pendingHookMessages,
   initialFileHistorySnapshots,
   initialContentReplacements,
-  initialAgentName,
-  initialAgentColor,
+  initialAgentName: _initialAgentName,
+  initialAgentColor: _initialAgentColor,
   mcpClients: initialMcpClients,
   dynamicMcpConfig: initialDynamicMcpConfig,
   autoConnectIdeFlag,
@@ -1278,6 +1278,7 @@ export function REPL({
         setStreamingThinking(null)
       }
     }
+    return undefined
   }, [streamingThinking])
 
   const [abortController, setAbortController] =
@@ -1603,6 +1604,7 @@ export function REPL({
       startPreventSleep()
       return () => stopPreventSleep()
     }
+    return undefined
   }, [isLoading, isWaitingForApproval, isShowingLocalJSXCommand])
 
   const sessionStatus: TabStatusKind =
@@ -2198,6 +2200,7 @@ export function REPL({
       )
       return () => clearTimeout(timer)
     }
+    return undefined
   }, [toolPermissionContext.mode, setMessages])
 
   // If worktree creation was slow and sparse-checkout isn't configured,
@@ -3158,7 +3161,7 @@ export function REPL({
   const getToolUseContext = useCallback(
     (
       messages: MessageType[],
-      newMessages: MessageType[],
+      _newMessages: MessageType[],
       abortController: AbortController,
       mainLoopModel: string,
     ): ProcessUserInputContext => {

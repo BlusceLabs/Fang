@@ -13,10 +13,14 @@
     // Lint policy adapted from the shared lint configs:
     // - verbatimModuleSyntax stands in for typescript/consistent-type-imports
     // - noFallthroughCasesInSwitch stands in for no-fallthrough
-    // Deferred with pre-existing hits: noUnusedLocals/noUnusedParameters (139),
-    // noImplicitReturns (26), erasableSyntaxOnly (56).
+    // - erasableSyntaxOnly keeps every construct strippable by Bun's type erasure
+    //   (no enums, no parameter properties, no namespaces)
     "verbatimModuleSyntax": true,
     "noFallthroughCasesInSwitch": true,
+    "noImplicitReturns": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "erasableSyntaxOnly": true,
     "noUncheckedSideEffectImports": true,
     "moduleDetection": "force",
     "noEmit": true,

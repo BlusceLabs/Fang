@@ -12,7 +12,8 @@ import {
   normalizeHostname,
 } from '../../utils/ssrf.js'
 import { checkWebsiteAccess } from './websitePolicy.js'
-import { prepareWebContent } from './webContent.js'
+import { binaryPayloadKind, prepareWebContent } from './webContent.js'
+import { createExtractCache } from '../../services/websearch/extractCache.js'
 import { SECRET_URL_REFUSAL, urlCarriesSecret } from './urlSecrets.js'
 import {
   convertDocumentWithMarkItDown,
@@ -233,6 +234,10 @@ export type FetchedContent = {
   codeText: string
 }
 
+// Cross-process cache of extracted pages (services/websearch/extractCache.ts):
+// a repeated fetch of the same URL and format skips the network.
+const extractCache = createExtractCache()
+
 function acceptHeader(format: WebFetchFormat): string {
   switch (format) {
     case 'markdown':
@@ -314,6 +319,15 @@ function isDocumentMimeType(mime: string, url: string): boolean {
 }
 
 function capMarkdown(text: string, url: string): string {
+  // A backend that fetched a raw file (SQLite, archive, executable) hands
+  // back its bytes as text; hundreds of KB of that would enter context.
+  const binaryKind = binaryPayloadKind(text)
+  if (binaryKind) {
+    return (
+      `URL returned binary content (${binaryKind}), not a page. Download it with the terminal ` +
+      '(curl -L -o) and read it with the Read tool (SQLite/Office/PDF auto-extract) or terminal utilities on the file.'
+    )
+  }
   return prepareWebContent(text, url, MAX_MARKDOWN_LENGTH).text
 }
 
@@ -534,6 +548,20 @@ export async function getURLMarkdownContent(
   }
 
   const format = options.format ?? 'markdown'
+  // A previously extracted page is served from disk: no network, same
+  // content. A hit whose final URL (after a redirect) no longer passes the
+  // URL checks is ignored, so a policy added after caching still applies.
+  const cached = extractCache.get(url, format)
+  if (cached && (cached.final_url === url || validateURL(cached.final_url))) {
+    return {
+      content: cached.content,
+      contentType: 'text/markdown; charset=utf-8',
+      bytes: Buffer.byteLength(cached.content, 'utf8'),
+      code: 200,
+      codeText: 'OK (cached)',
+    }
+  }
+
   const timeoutMs =
     Math.min(
       Math.max(1, options.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS),
@@ -588,6 +616,11 @@ export async function getURLMarkdownContent(
     const raw = buffer.toString('utf8')
     const converted = await convertContent(raw, mime, format)
     const content = capMarkdown(converted, url)
+    // Cache only complete textual extractions; documents and binary payloads
+    // depend on external converters or are already refused above.
+    if (response.status === 200) {
+      extractCache.put(url, content, { format })
+    }
 
     return {
       content,

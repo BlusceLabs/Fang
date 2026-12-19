@@ -82,13 +82,6 @@ function tokenizeQuery(input: string): QueryToken[] {
   return tokens
 }
 
-function startsOperand(token: QueryToken | undefined): boolean {
-  return (
-    token !== undefined &&
-    (token.type === 'term' || token.type === 'phrase' || token.type === 'not' || token.type === 'lparen')
-  )
-}
-
 /** Parse a query string into an AST. Returns null when there are no terms. */
 export function parseQuery(input: string): QueryNode | null {
   const raw = tokenizeQuery(input)

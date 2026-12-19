@@ -264,6 +264,7 @@ export function useTextInput({
       return cursor.insert('\n')
     }
     onSubmit?.(originalValue)
+    return cursor
   }
 
   function upOrHistoryUp() {

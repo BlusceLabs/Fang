@@ -108,6 +108,7 @@ export function PreflightStep({
       const timer = setTimeout(() => process.exit(1), 100)
       return () => clearTimeout(timer)
     }
+    return undefined
   }, [result, onSuccess])
 
   return (

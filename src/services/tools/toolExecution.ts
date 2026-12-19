@@ -244,7 +244,8 @@ function decisionReasonToOTelSource(
     case 'other':
       return 'config'
     default: {
-      const _exhaustive: never = reason
+      // Exhaustive: every reason type handled above.
+      reason satisfies never
       return 'config'
     }
   }

@@ -25,7 +25,11 @@ export class FangSearchClientError extends Error {
 }
 
 export class FangSearchClient {
-  constructor(readonly baseUrl: string) {}
+  readonly baseUrl: string
+
+  constructor(baseUrl: string) {
+    this.baseUrl = baseUrl
+  }
 
   /** Discover the local server (starting one if needed). */
   static async ensure(

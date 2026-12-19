@@ -16,7 +16,6 @@ import sample from 'lodash-es/sample.js'
 import {
   formatDuration,
   formatNumber,
-  formatSecondsShort,
 } from '../utils/format.js'
 import type { Theme } from 'src/utils/theme.js'
 import { activityManager } from '../utils/activityManager.js'

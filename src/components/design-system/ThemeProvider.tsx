@@ -91,6 +91,7 @@ export function ThemeProvider({
         cleanup?.()
       }
     }
+    return undefined
   }, [activeSetting, internal_querier])
 
   const currentTheme: ThemeName =

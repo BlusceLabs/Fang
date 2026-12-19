@@ -334,6 +334,7 @@ export function ExitPlanModePermissionRequest({
       const timer = setTimeout(setShowSaveMessage, 5000, false)
       return () => clearTimeout(timer)
     }
+    return undefined
   }, [showSaveMessage])
 
   // Handle Ctrl+G to edit plan in $EDITOR, Shift+Tab for auto-accept edits

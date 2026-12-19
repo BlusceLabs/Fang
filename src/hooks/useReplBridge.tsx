@@ -814,6 +814,7 @@ export function useReplBridge(
         lastWrittenIndexRef.current = 0
       }
     }
+    return undefined
   }, [
     replBridgeEnabled,
     replBridgeOutboundOnly,

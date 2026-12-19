@@ -64,6 +64,7 @@ export function usePromptInputPlaceholder({
     ) {
       return getExampleCommandFromCache()
     }
+    return undefined
   }, [
     input,
     queuedCommands,

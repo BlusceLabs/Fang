@@ -31,6 +31,7 @@ export async function getOauthProfileFromApiKey(): Promise<
     return response.data
   } catch (error) {
     logError(error as Error)
+    return undefined
   }
 }
 
@@ -49,5 +50,6 @@ export async function getOauthProfileFromOauthToken(
     return response.data
   } catch (error) {
     logError(error as Error)
+    return undefined
   }
 }

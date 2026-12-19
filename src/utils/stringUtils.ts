@@ -142,11 +142,15 @@ export class EndTruncatingAccumulator {
   private isTruncated = false
   private totalBytesReceived = 0
 
+  private readonly maxSize: number
+
   /**
    * Creates a new EndTruncatingAccumulator
    * @param maxSize Maximum size in characters before truncation occurs
    */
-  constructor(private readonly maxSize: number = MAX_STRING_LENGTH) {}
+  constructor(maxSize: number = MAX_STRING_LENGTH) {
+    this.maxSize = maxSize
+  }
 
   /**
    * Appends data to the accumulator. If the total size exceeds maxSize,

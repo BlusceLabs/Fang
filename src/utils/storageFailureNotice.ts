@@ -12,7 +12,7 @@
 
 import { getFangConfigHomeDir } from './envUtils.js'
 import { noSpaceAt } from './diskSpace.js'
-import { getErrnoCode, getErrnoPath } from './errors.js'
+import { getErrnoPath } from './errors.js'
 import {
   classifyPersistenceError,
   isDiskFullError,
@@ -118,8 +118,6 @@ export function errorTypeName(error: unknown): string {
   }
   return typeof error
 }
-
-const outOfSpaceMarkers = ['ENOSPC', 'no space left', 'disk is full']
 
 /** `error` reports a full disk: its errno code or its message text. */
 export function saysDiskFull(error: unknown): boolean {

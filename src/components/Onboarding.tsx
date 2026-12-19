@@ -138,6 +138,7 @@ export function Onboarding({ onDone }: Props): React.ReactNode {
     if (getCustomApiKeyStatus(customApiKeyTruncated) === 'new') {
       return customApiKeyTruncated
     }
+    return ''
   }, [])
 
   function handleApiKeyDone(approved: boolean) {

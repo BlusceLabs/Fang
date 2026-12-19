@@ -198,6 +198,7 @@ type Assert<T extends true> = T
 type _assertSDKTypesMatch = Assert<
   IsEqual<SchemaHookJSONOutput, HookJSONOutput>
 >
+export type { _assertSDKTypesMatch }
 
 /** Context passed to callback hooks for state access */
 export type HookCallbackContext = {

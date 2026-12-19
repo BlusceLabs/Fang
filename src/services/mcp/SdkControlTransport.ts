@@ -64,10 +64,16 @@ export class SdkControlClientTransport implements Transport {
   onerror?: (error: Error) => void
   onmessage?: (message: JSONRPCMessage) => void
 
+  private serverName: string
+  private sendMcpMessage: SendMcpMessageCallback
+
   constructor(
-    private serverName: string,
-    private sendMcpMessage: SendMcpMessageCallback,
-  ) {}
+    serverName: string,
+    sendMcpMessage: SendMcpMessageCallback,
+  ) {
+    this.serverName = serverName
+    this.sendMcpMessage = sendMcpMessage
+  }
 
   async start(): Promise<void> {}
 
@@ -109,7 +115,11 @@ export class SdkControlClientTransport implements Transport {
 export class SdkControlServerTransport implements Transport {
   private isClosed = false
 
-  constructor(private sendMcpMessage: (message: JSONRPCMessage) => void) {}
+  private sendMcpMessage: (message: JSONRPCMessage) => void
+
+  constructor(sendMcpMessage: (message: JSONRPCMessage) => void) {
+    this.sendMcpMessage = sendMcpMessage
+  }
 
   onclose?: () => void
   onerror?: (error: Error) => void

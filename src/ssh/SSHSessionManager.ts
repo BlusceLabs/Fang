@@ -95,11 +95,19 @@ export class SSHStreamManager implements SSHSessionManager {
   private closedByUser = false
   private connected = false
 
+  private readonly callbacks: SSHSessionManagerCallbacks
+  private readonly spawnSsh: () => ChildProcess
+  private readonly maxReconnectAttempts: number
+
   constructor(
-    private readonly callbacks: SSHSessionManagerCallbacks,
-    private readonly spawnSsh: () => ChildProcess,
-    private readonly maxReconnectAttempts: number = MAX_RECONNECT_ATTEMPTS,
-  ) {}
+    callbacks: SSHSessionManagerCallbacks,
+    spawnSsh: () => ChildProcess,
+    maxReconnectAttempts: number = MAX_RECONNECT_ATTEMPTS,
+  ) {
+    this.callbacks = callbacks
+    this.spawnSsh = spawnSsh
+    this.maxReconnectAttempts = maxReconnectAttempts
+  }
 
   connect(): void {
     if (this.proc) return

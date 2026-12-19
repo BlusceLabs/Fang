@@ -22,11 +22,14 @@ import { ddgsProvider } from './ddgs.js'
 import { HTML_SEARCH_PROVIDERS } from './htmlSearch.js'
 import { clampTtlMinutes, SearchMemo } from './memo.js'
 import { API_WEB_SEARCH_PROVIDERS } from './providers.js'
+import { rankByRelevance } from './relevance.js'
 import type {
   WebSearchProvider,
   WebSearchResponse,
   WebSearchResult,
 } from './types.js'
+
+export { queryTerms, rankByRelevance } from './relevance.js'
 
 export const WEB_SEARCH_PROVIDERS: readonly WebSearchProvider[] = [
   ...API_WEB_SEARCH_PROVIDERS,
@@ -88,57 +91,6 @@ const KEYLESS_PREFERENCE = [
 const KEYLESS_RANK = new Map<string, number>(
   KEYLESS_PREFERENCE.map((id, index) => [id, index]),
 )
-
-/** Words that carry no signal when checking whether a result matches a query. */
-const STOPWORDS = new Set([
-  'a', 'about', 'an', 'and', 'are', 'as', 'at', 'be', 'by', 'can', 'could',
-  'did', 'do', 'does', 'for', 'from', 'had', 'has', 'have', 'how', 'in', 'is',
-  'it', 'its', 'may', 'might', 'must', 'my', 'no', 'not', 'of', 'on', 'or',
-  'our', 'should', 'so', 'that', 'the', 'their', 'them', 'then', 'there',
-  'these', 'they', 'this', 'to', 'was', 'we', 'were', 'what', 'when', 'where',
-  'which', 'who', 'why', 'will', 'with', 'would', 'yes', 'you', 'your',
-])
-
-/** Meaningful query terms, lowercased and deduplicated. */
-export function queryTerms(query: string): string[] {
-  const terms = query
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter(term => term.length >= 2 && !STOPWORDS.has(term))
-  return [...new Set(terms)]
-}
-
-function scoreResult(result: WebSearchResult, terms: string[]): number {
-  const title = (result.title ?? '').toLowerCase()
-  const content = (result.content ?? '').toLowerCase()
-  const url = result.url.toLowerCase()
-  let score = 0
-  for (const term of terms) {
-    if (title.includes(term)) score += 3
-    else if (content.includes(term)) score += 2
-    else if (url.includes(term)) score += 1
-  }
-  return score
-}
-
-/**
- * Keep only results that share at least one meaningful term with the query,
- * best match first. HTML engines occasionally serve an unrelated page (a
- * cached query, a consent wall, navigation chrome), and an empty list here is
- * the signal that lets the caller fail over instead of returning junk.
- */
-export function rankByRelevance(
-  query: string,
-  results: WebSearchResult[],
-): WebSearchResult[] {
-  const terms = queryTerms(query)
-  if (terms.length === 0) return results
-  return results
-    .map(result => ({ result, score: scoreResult(result, terms) }))
-    .filter(entry => entry.score > 0)
-    .sort((a, b) => b.score - a.score)
-    .map(entry => entry.result)
-}
 
 const providerCooldowns = new Map<string, { until: number; error: Error }>()
 let preferredProviderId: string | undefined

@@ -96,11 +96,14 @@ function isEagainError(stderr: string): boolean {
  * This allows callers to distinguish between "no matches" and "timed out".
  */
 export class RipgrepTimeoutError extends Error {
+  readonly partialResults: string[]
+
   constructor(
     message: string,
-    public readonly partialResults: string[],
+    partialResults: string[],
   ) {
     super(message)
+    this.partialResults = partialResults
     this.name = 'RipgrepTimeoutError'
   }
 }
@@ -516,6 +519,7 @@ export const countFilesRoundedRg = memoize(
     } catch (error) {
       // AbortSignal.timeout firing is expected on large/slow repos, not an error.
       if ((error as Error)?.name !== 'AbortError') logError(error)
+      return undefined
     }
   },
   // lodash memoize's default resolver only uses the first argument.

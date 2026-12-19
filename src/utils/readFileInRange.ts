@@ -55,13 +55,18 @@ export type ReadFileRangeResult = {
 }
 
 export class FileTooLargeError extends Error {
+  sizeInBytes: number
+  maxSizeBytes: number
+
   constructor(
-    public sizeInBytes: number,
-    public maxSizeBytes: number,
+    sizeInBytes: number,
+    maxSizeBytes: number,
   ) {
     super(
       `File content (${formatFileSize(sizeInBytes)}) exceeds maximum allowed size (${formatFileSize(maxSizeBytes)}). Use offset and limit parameters to read specific portions of the file, or search for specific content instead of reading the whole file.`,
     )
+    this.sizeInBytes = sizeInBytes
+    this.maxSizeBytes = maxSizeBytes
     this.name = 'FileTooLargeError'
   }
 }

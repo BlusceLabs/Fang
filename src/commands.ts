@@ -60,6 +60,7 @@ import websearch from './commands/websearch/index.js'
 import theme from './commands/theme/index.js'
 import vim from './commands/vim/index.js'
 import verbose from './commands/verbose/index.js'
+import tour from './commands/tour/index.js'
 import { feature } from 'bun:bundle'
 // Dead code elimination: conditional imports
 /* eslint-disable @typescript-eslint/no-require-imports */
@@ -325,6 +326,7 @@ const COMMANDS = memoize((): Command[] => [
   usageReport,
   vim,
   verbose,
+  tour,
   websearch,
   ...(webCmd ? [webCmd] : []),
   ...(forkCmd ? [forkCmd] : []),

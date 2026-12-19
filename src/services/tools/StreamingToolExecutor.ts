@@ -50,11 +50,16 @@ export class StreamingToolExecutor {
   // Signal to wake up getRemainingResults when progress is available
   private progressAvailableResolve?: () => void
 
+  private readonly toolDefinitions: Tools
+  private readonly canUseTool: CanUseToolFn
+
   constructor(
-    private readonly toolDefinitions: Tools,
-    private readonly canUseTool: CanUseToolFn,
+    toolDefinitions: Tools,
+    canUseTool: CanUseToolFn,
     toolUseContext: ToolUseContext,
   ) {
+    this.toolDefinitions = toolDefinitions
+    this.canUseTool = canUseTool
     this.toolUseContext = toolUseContext
     this.siblingAbortController = createChildAbortController(
       toolUseContext.abortController,

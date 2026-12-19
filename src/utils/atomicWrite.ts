@@ -55,6 +55,46 @@ export type AtomicWriteOptions = {
   mode?: number
   /** Also fsync the target's directory after the rename. */
   fsyncDir?: boolean
+  /** How long a contended Windows rename may retry, in ms (default ~240ms). */
+  retryBudgetMs?: number
+}
+
+/**
+ * Retry budget for a Windows rename onto a file another process holds open
+ * (`EPERM`): CPython and Node open files without FILE_SHARE_DELETE, so a
+ * concurrent reader makes the rename fail. The budget covers a typical
+ * short read; a permanently held target still fails with the original error.
+ */
+const REPLACE_RETRY_BASE_MS = 20
+const REPLACE_RETRY_MAX_MS = 100
+
+function isContendedReplaceError(error: unknown): boolean {
+  if (process.platform !== 'win32') return false
+  const code = (error as NodeJS.ErrnoException | null)?.code
+  return code === 'EPERM' || code === 'EBUSY' || code === 'EACCES'
+}
+
+/** Synchronous sleep (syncing API): blocks the thread without a busy loop. */
+function sleepSync(ms: number): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+}
+
+/** `renameSync` with a bounded retry while a Windows handle contends the target. */
+export function renameWithRetry(from: string, to: string, budgetMs: number): void {
+  const deadline = Date.now() + budgetMs
+  let delay = REPLACE_RETRY_BASE_MS
+  for (;;) {
+    try {
+      renameSync(from, to)
+      return
+    } catch (error) {
+      if (!isContendedReplaceError(error) || Date.now() + delay > deadline) {
+        throw error
+      }
+      sleepSync(delay)
+      delay = Math.min(delay * 2, REPLACE_RETRY_MAX_MS)
+    }
+  }
 }
 
 /**
@@ -87,7 +127,7 @@ export function atomicWriteText(
     if (mode !== null) {
       chmodSync(temporary, mode)
     }
-    renameSync(temporary, path)
+    renameWithRetry(temporary, path, options.retryBudgetMs ?? 240)
   } catch (error) {
     try {
       rmSync(temporary, { force: true })

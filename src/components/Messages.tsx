@@ -409,7 +409,7 @@ const MessagesImpl = ({
   onOpenRateLimitOptions,
   hideLogo = false,
   isLoading,
-  hidePastThinking = false,
+  hidePastThinking: _hidePastThinking = false,
   streamingThinking,
   streamingText,
   isBriefOnly = false,

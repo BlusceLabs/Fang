@@ -1,7 +1,6 @@
 import { feature } from 'bun:bundle';
 import type { ToolResultBlockParam } from '@anthropic-ai/sdk/resources/index.mjs';
 import { copyFile, stat as fsStat, truncate as fsTruncate, link } from 'fs/promises';
-import * as React from 'react';
 import type { CanUseToolFn } from 'src/hooks/useCanUseTool.js';
 import type { AppState } from 'src/state/AppState.js';
 import { z } from 'zod/v4';
@@ -10,6 +9,7 @@ import { TOOL_SUMMARY_MAX_LENGTH } from '../../constants/toolLimits.js';
 import { type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS, logEvent } from '../../services/analytics/index.js';
 import type { SetToolJSXFn, Tool, ToolCallProgress, ValidationResult } from '../../Tool.js';
 import { buildTool, type ToolDef } from '../../Tool.js';
+import { annotateFailure, annotateMaskedSuccess } from '../terminalHints.js';
 import { backgroundExistingForegroundTask, markTaskNotified, registerForeground, spawnShellTask, unregisterForeground } from '../../tasks/LocalShellTask/LocalShellTask.js';
 import type { AgentId } from '../../types/ids.js';
 import type { AssistantMessage } from '../../types/message.js';
@@ -572,6 +572,15 @@ export const PowerShellTool = buildTool({
       if (isMainThread && extracted.hints.length > 0) {
         for (const hint of extracted.hints) maybeRecordPluginHint(hint);
       }
+
+      // One recovery hint from the output patterns (or a masked-success
+      // warning when the exit code is 0 but the output says it failed).
+      // Added after the hint-tag strip so it reaches the model and the
+      // ShellError below.
+      const terminalHint = result.code !== 0
+        ? annotateFailure(input.command, result.code, `${result.stdout || ''}\n${result.stderr || ''}`)
+        : annotateMaskedSuccess(input.command, result.stdout || '');
+      if (terminalHint) stdout = stdout ? `${stdout}\n[hint] ${terminalHint}` : `[hint] ${terminalHint}`;
 
       // preSpawnError means exec() succeeded but the inner shell failed before
       // the command ran (e.g. CWD deleted). createFailedCommand sets code=1,

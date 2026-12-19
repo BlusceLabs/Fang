@@ -8,7 +8,7 @@ import {
 } from 'fs'
 import noop from 'lodash-es/noop.js'
 import throttle from 'lodash-es/throttle.js'
-import React, { type ReactNode } from 'react'
+import { type ReactNode } from 'react'
 import type { FiberRoot } from 'react-reconciler'
 import { ConcurrentRoot } from 'react-reconciler/constants.js'
 import { onExit } from 'signal-exit'
@@ -241,7 +241,10 @@ export default class Ink {
   // this — every frame begins with CSI H. null = no move emitted last frame.
   private displayCursor: { x: number; y: number } | null = null
 
-  constructor(private readonly options: Options) {
+  private readonly options: Options
+
+  constructor(options: Options) {
+    this.options = options
     autoBind(this)
 
     if (this.options.patchConsole) {

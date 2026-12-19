@@ -105,6 +105,56 @@ try {
   fsyncDirectory(sandbox)
   fsyncDirectory(join(sandbox, 'does-not-exist'))
   check('fsyncDirectory tolerates a missing dir', true)
+
+  // -- a contended rename is retried (Windows: a reader holds the target open) --
+  const contended = join(sandbox, 'contended.json')
+  writeFileSync(contended, 'old')
+  // Hold the target open for ~150ms from a child, then release it.
+  const holder = Bun.spawn(
+    [
+      process.execPath,
+      '-e',
+      `const fs = require('fs'); const fd = fs.openSync(${JSON.stringify(contended)}, 'r'); ` +
+        'setTimeout(() => { fs.closeSync(fd) }, 150)',
+    ],
+    { stdio: ['ignore', 'ignore', 'ignore'] },
+  )
+  await Bun.sleep(50) // let the child open it first
+  let contendedError: unknown
+  try {
+    atomicWriteText(contended, 'new')
+  } catch (error) {
+    contendedError = error
+  }
+  await holder.exited
+  if (process.platform === 'win32') {
+    check('a briefly held target is still written', contendedError === undefined, String(contendedError))
+    check('the new content won', readFileSync(contended, 'utf8') === 'new')
+  } else {
+    check('POSIX renames over an open file directly', contendedError === undefined && readFileSync(contended, 'utf8') === 'new')
+  }
+
+  // -- a permanently held target still fails with the original error --------
+  const held = join(sandbox, 'held.json')
+  writeFileSync(held, 'old')
+  const keeper = Bun.spawn(
+    [
+      process.execPath,
+      '-e',
+      `const fs = require('fs'); const fd = fs.openSync(${JSON.stringify(held)}, 'r'); setTimeout(() => {}, 5000)`,
+    ],
+    { stdio: ['ignore', 'ignore', 'ignore'] },
+  )
+  await Bun.sleep(50)
+  const heldError = throws(() => atomicWriteText(held, 'new', { retryBudgetMs: 100 }))
+  keeper.kill()
+  await keeper.exited
+  if (process.platform === 'win32') {
+    check('a permanently held target fails with the original error', heldError)
+    check('the old content survives', readFileSync(held, 'utf8') === 'old')
+  } else {
+    check('POSIX does not need the retry', !heldError)
+  }
 } finally {
   rmSync(sandbox, { recursive: true, force: true })
 }

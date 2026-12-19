@@ -69,7 +69,10 @@ class HighlightSegmenter {
   private charIdx = 0 // offset within current text token (for partial consumption)
   private codes: AnsiCode[] = []
 
-  constructor(private readonly text: string) {
+  private readonly text: string
+
+  constructor(text: string) {
+    this.text = text
     this.tokens = tokenize(text)
   }
 

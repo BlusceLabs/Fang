@@ -87,12 +87,22 @@ export class SessionsWebSocket {
   private pingInterval: NodeJS.Timeout | null = null
   private reconnectTimer: NodeJS.Timeout | null = null
 
+  private readonly sessionId: string
+  private readonly orgUuid: string
+  private readonly getAccessToken: () => string
+  private readonly callbacks: SessionsWebSocketCallbacks
+
   constructor(
-    private readonly sessionId: string,
-    private readonly orgUuid: string,
-    private readonly getAccessToken: () => string,
-    private readonly callbacks: SessionsWebSocketCallbacks,
-  ) {}
+    sessionId: string,
+    orgUuid: string,
+    getAccessToken: () => string,
+    callbacks: SessionsWebSocketCallbacks,
+  ) {
+    this.sessionId = sessionId
+    this.orgUuid = orgUuid
+    this.getAccessToken = getAccessToken
+    this.callbacks = callbacks
+  }
 
   /**
    * Connect to the sessions WebSocket endpoint

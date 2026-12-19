@@ -10,7 +10,9 @@ import {
   ipv6Bytes,
   isAlwaysBlockedAddress,
   isMetadataHostname,
+  literalTargetsMetadata,
   normalizeHostname,
+  urlLiterals,
 } from '../src/utils/ssrf.js'
 
 let passed = 0
@@ -103,6 +105,56 @@ check('a hostname is not an address', !isAlwaysBlockedAddress('example.com'))
 check('metadata.google.internal is blocked', isMetadataHostname('metadata.google.internal'))
 check('metadata.goog is blocked', isMetadataHostname('Metadata.Goog.'))
 check('an ordinary host is not', !isMetadataHostname('example.com'))
+
+// ---------------------------------------------------------------------------
+// URL literals in free text
+// ---------------------------------------------------------------------------
+const literals = (text: string, protocolRelative = false) =>
+  urlLiterals(text, { protocolRelative })
+
+check(
+  'a fetch URL is found',
+  JSON.stringify(literals('fetch("https://example.com/a")')) === JSON.stringify(['https://example.com/a']),
+)
+check(
+  'trailing punctuation is dropped',
+  JSON.stringify(literals('see https://x.com/a.')) === JSON.stringify(['https://x.com/a']),
+)
+check(
+  'several literals are found in order',
+  JSON.stringify(literals('a https://one.com/x b http://two.com/y')) ===
+    JSON.stringify(['https://one.com/x', 'http://two.com/y']),
+)
+check(
+  'a literal stops at a quote, space or paren',
+  JSON.stringify(literals('"https://a.com/x) y"')) === JSON.stringify(['https://a.com/x']),
+)
+check(
+  'a bracketed IPv6 host is read whole',
+  JSON.stringify(literals('http://[::1]:8080/x')) === JSON.stringify(['http://[::1]:8080/x']),
+)
+check('scheme-relative literals are off by default', literals('//evil.com/x').length === 0)
+check(
+  'scheme-relative literals are found on request',
+  JSON.stringify(literals('//evil.com/x', true)) === JSON.stringify(['//evil.com/x']),
+)
+check('a path double slash is not a target', literals('a//b', true).length === 0)
+check(
+  'a // inside an http literal is part of it',
+  JSON.stringify(literals('https://x/?next=//y', true)) === JSON.stringify(['https://x/?next=//y']),
+)
+check(
+  'the host after a cut userinfo is also returned',
+  JSON.stringify(literals('http://x)@host/')) === JSON.stringify(['http://x', 'http://host/']),
+)
+check('plain text has no literals', literals('no links here').length === 0)
+
+check('a metadata URL literal is flagged', literalTargetsMetadata('http://169.254.169.254/latest'))
+check('a metadata hostname literal is flagged', literalTargetsMetadata('http://metadata.google.internal/'))
+check('a numeric IPv4 spelling is flagged', literalTargetsMetadata('http://0xa9fea9fe/'))
+check('a scheme-relative metadata literal is flagged', literalTargetsMetadata('//169.254.169.254/x'))
+check('a public literal is not flagged', !literalTargetsMetadata('https://example.com/x'))
+check('a TODO comment is not a target', !literalTargetsMetadata('//TODO'))
 
 console.log(`\n${passed} passed, ${failed} failed`)
 if (failed > 0) process.exit(1)

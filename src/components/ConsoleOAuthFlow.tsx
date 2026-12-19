@@ -124,6 +124,7 @@ export function ConsoleOAuthFlow({
       const timer = setTimeout(setOAuthStatus, 1000, oauthStatus.nextState);
       return () => clearTimeout(timer);
     }
+    return undefined;
   }, [oauthStatus]);
 
   // Handle Enter to continue on success state
@@ -303,6 +304,7 @@ export function ConsoleOAuthFlow({
       }, 500, loginWithFangAi, onDone);
       return () => clearTimeout(timer_0);
     }
+    return undefined;
   }, [mode, oauthStatus, loginWithFangAi, onDone]);
 
   // Cleanup OAuth service when component unmounts

@@ -1,5 +1,4 @@
 import memoize from 'lodash-es/memoize.js'
-import { existsSync } from 'fs'
 import { homedir } from 'os'
 import { join } from 'path'
 import { currentState, popState, pushState, type StateToken } from './runtimeScope.js'

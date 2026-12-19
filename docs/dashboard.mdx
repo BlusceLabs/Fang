@@ -1,0 +1,40 @@
+# Dashboard
+
+`fang dashboard` serves a local web dashboard for this Fang home:
+
+```bash
+fang dashboard                 # http://127.0.0.1:<port>, opens a browser
+fang dashboard --port 9119 --no-open
+```
+
+| View | Shows |
+| --- | --- |
+| Sessions | every session's title, project, branch, age and size; click one for its transcript |
+| Search | full-text search across transcripts, with match snippets (the CLI's own search engine) |
+| Secrets | secret names and scopes only - values are never sent to the page or logged |
+| Logs | debug logs in this home, with a redacted, auto-refreshing tail |
+| Chat | a chat that runs the real CLI headless (`fang -p ... --output-format stream-json`) and resumes the same session across turns |
+
+## Security
+
+- It binds `127.0.0.1` by default. Binding elsewhere requires `--insecure`, prints a warning, and is the operator's responsibility (put authentication in front of it).
+- While bound to loopback, requests whose `Host` header is not a loopback name are refused (DNS-rebinding protection), and responses carry no permissive CORS header.
+- The chat endpoint requires a JSON body and, when the browser sends an `Origin`, a same-origin one; the transcript views are read-only, and every text a view returns is redacted before it leaves the server.
+- Chat turns run with the CLI's own tools and permission settings - the dashboard never re-implements the agent.
+
+## How it is built
+
+The page is React (`web/App.tsx`), bundled by Bun from `web/index.html` - there is no Vite or separate build step - and served by `web/server.ts` through `Bun.serve`. The API is JSON under `/api/`:
+
+| Endpoint | Returns |
+| --- | --- |
+| `GET /api/health` | liveness and version |
+| `GET /api/sessions?q=&limit=&offset=` | session metadata (filtered, paginated) |
+| `GET /api/sessions/:id` | one transcript (last 40 messages, redacted) |
+| `GET /api/stats` | session/project/byte totals and last activity |
+| `GET /api/secrets` | secret names and scopes |
+| `GET /api/logs`, `GET /api/logs/:name` | debug logs and a redacted tail |
+| `GET /api/search?q=` | transcript search results |
+| `POST /api/chat` | `{ prompt, sessionId? }` - relays the CLI's stream-json events as NDJSON |
+
+See [tools](./tools.mdx) for the tools the chat turns can use, and [policies](./policies.mdx) for the permission model they run under.

@@ -8,7 +8,6 @@ import type {
   BetaMessage,
   BetaRawMessageStreamEvent,
   BetaToolUseBlock,
-  BetaUsage,
 } from '@anthropic-ai/sdk/resources/beta/messages/messages.mjs'
 import type {
   ContentBlockParam,
