@@ -32,4 +32,12 @@ export type WebSearchResponse = {
   providerId: string
   providerName: string
   results: WebSearchResult[]
+  /**
+   * Set when this call was served by a one-shot rescue after the explicitly
+   * selected provider failed: the id of the provider that failed. The next
+   * call attempts the selected provider again (nothing caches this response).
+   */
+  rescuedFrom?: string
+  /** The original failure, shown beside a rescued result. */
+  backendError?: string
 }

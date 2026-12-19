@@ -58,6 +58,16 @@ const outputSchema = lazySchema(() =>
   z.object({
     query: z.string().describe('The search query that was executed'),
     provider: z.string().describe('The web search provider that served the query'),
+    rescuedFrom: z
+      .string()
+      .optional()
+      .describe(
+        'Set when a one-shot rescue served this call after the selected provider failed: its id',
+      ),
+    backendError: z
+      .string()
+      .optional()
+      .describe('The original failure behind a rescued result'),
     results: z
       .array(resultSchema())
       .describe('Normalized search results'),
@@ -200,12 +210,14 @@ export const WebSearchTool = buildTool({
       data: {
         query,
         provider: response.providerName,
+        ...(response.rescuedFrom ? { rescuedFrom: response.rescuedFrom } : {}),
+        ...(response.backendError ? { backendError: response.backendError } : {}),
         results,
         durationSeconds,
       },
     }
   },
-  mapToolResultToToolResultBlockParam({ results }, toolUseID) {
+  mapToolResultToToolResultBlockParam({ results, backendError }, toolUseID) {
     // Same markdown shape as upstream: one "## [title](url)" block per hit.
     const content =
       results.length === 0
@@ -224,7 +236,9 @@ export const WebSearchTool = buildTool({
     return {
       tool_use_id: toolUseID,
       type: 'tool_result',
-      content,
+      // The rescue note rides with the results so the model knows the next
+      // call retries the configured provider.
+      content: backendError ? `${content}\n\n[${backendError}]` : content,
     }
   },
 } satisfies ToolDef<InputSchema, Output, WebSearchProgress>)

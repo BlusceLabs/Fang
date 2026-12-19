@@ -16,10 +16,12 @@
 import {
   closeSync,
   constants,
+  copyFileSync,
+  chmodSync,
+  linkSync,
   lstatSync,
   mkdirSync,
   openSync,
-  chmodSync,
   unlinkSync,
   writeSync,
 } from 'fs'
@@ -82,6 +84,45 @@ export function writeTextExclusive(
     closeSync(fd)
   }
 }
+
+/**
+ * Publish the complete, staged `temporary` to `destination` only if
+ * `destination` does not exist; return whether it was created.
+ *
+ * A hard link is the atomic no-replace move on POSIX and NTFS: readers see no
+ * file or the whole content, and racing first writers agree on one winner
+ * (the loser leaves `temporary` in place for its caller to remove). Where
+ * links are unsupported (FAT/exFAT, some SMB shares), an exclusive copy does
+ * the no-replace check instead - not atomic, but correct about who wins.
+ */
+export function publishFileExclusive(
+  temporary: string,
+  destination: string,
+): boolean {
+  try {
+    linkSync(temporary, destination)
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code ?? ''
+    if (code === 'EEXIST') return false
+    if (!UNSUPPORTED_LINK_ERRORS.has(code)) throw error
+    try {
+      copyFileSync(temporary, destination, constants.COPYFILE_EXCL)
+    } catch (copyError) {
+      if ((copyError as NodeJS.ErrnoException).code === 'EEXIST') return false
+      throw copyError
+    }
+  }
+  unlinkSync(temporary)
+  return true
+}
+
+const UNSUPPORTED_LINK_ERRORS = new Set([
+  'EPERM',
+  'EOPNOTSUPP',
+  'ENOTSUP',
+  'ENOSYS',
+  'EXDEV',
+])
 
 /**
  * Create `path` as an owner-only directory in a SHARED temp root and prove it

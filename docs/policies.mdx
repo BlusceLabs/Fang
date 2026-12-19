@@ -27,3 +27,21 @@ Supported actions:
 | `websearch.use` | Web search provider id (e.g. `exa`, `tavily`, `searxng`, `bing`) |
 
 Invalid statements are dropped with a warning in the debug log; the rest of the list still applies.
+
+## Website blocklist
+
+`websiteBlocklist` in settings is an operator-managed host blocklist for URL-capable tools (WebFetch, checked on every redirect hop):
+
+```json
+{
+  "websiteBlocklist": {
+    "enabled": true,
+    "domains": ["example.com", "*.ads.example"],
+    "sharedFiles": ["lists/blocked-hosts.txt"]
+  }
+}
+```
+
+- A bare host blocks it and its subdomains; a `*.` pattern matches subdomains only (a glob on the host).
+- `sharedFiles` entries hold one rule per line (`#` starts a comment); relative paths resolve under the Fang home.
+- Off unless `enabled` is `true`. A malformed policy is logged and ignored (fail open) so a typo cannot disable web tools - but the cloud-metadata floor still applies regardless.

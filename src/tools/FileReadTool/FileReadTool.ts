@@ -48,7 +48,11 @@ import {
   maybeResizeAndDownsampleImageBuffer,
   sniffImageFormatFromBuffer,
 } from '../../utils/imageResizer.js'
-import { ImageFormatError } from '../../utils/imageValidation.js'
+import {
+  describeUnsupportedImage,
+  detectImageKind,
+  ImageFormatError,
+} from '../../utils/imageValidation.js'
 import { detectMedia } from '../../utils/mime.js'
 import { lazySchema } from '../../utils/lazySchema.js'
 import { logError } from '../../utils/log.js'
@@ -86,6 +90,9 @@ import {
   OFFSET_INSTRUCTION_TARGETED,
   renderPromptTemplate,
 } from './prompt.js'
+import { isVideoExtension, sampleVideoFrames } from './videoFrames.js'
+import { releaseEmbed, repeatRefusal } from './imageEmbedBudget.js'
+import { cropImageRegion, regionNote } from './imageRegion.js'
 import {
   getToolUseSummary,
   renderToolResultMessage,
@@ -241,6 +248,15 @@ const inputSchema = lazySchema(() =>
       .describe(
         `Page range for PDF files (e.g., "1-5", "3", "10-20"). Only applicable to PDF files. Maximum ${PDF_MAX_PAGES_PER_READ} pages per request.`,
       ),
+    region: z
+      .array(z.number().int())
+      .length(4)
+      .optional()
+      .describe(
+        'Optional [x1, y1, x2, y2] crop in ORIGINAL-image pixel coordinates, applied before any ' +
+          'downscaling so the crop keeps full resolution. Read the full image first, then re-read ' +
+          'with a region to zoom into small text or fine detail. Images only.',
+      ),
   }),
 )
 type InputSchema = ReturnType<typeof inputSchema>
@@ -322,6 +338,17 @@ const outputSchema = lazySchema(() => {
         outputDir: z
           .string()
           .describe('Directory containing extracted page images'),
+      }),
+    }),
+    z.object({
+      type: z.literal('video'),
+      file: z.object({
+        filePath: z.string().describe('The path to the video file'),
+        frameCount: z.number().describe('Number of sampled frames sent'),
+        durationSeconds: z
+          .number()
+          .nullable()
+          .describe('Video duration in seconds, when known'),
       }),
     }),
     z.object({
@@ -469,12 +496,13 @@ export const FileReadTool = buildTool({
     }
 
     // Binary extension check (string check on extension only, no I/O).
-    // PDF, images, and SVG are excluded - this tool renders them natively.
+    // PDF, images, SVG and video are excluded - this tool renders them natively.
     const ext = path.extname(fullFilePath).toLowerCase()
     if (
       hasBinaryExtension(fullFilePath) &&
       !isPDFExtension(ext) &&
-      !IMAGE_EXTENSIONS.has(ext.slice(1))
+      !IMAGE_EXTENSIONS.has(ext.slice(1)) &&
+      !isVideoExtension(ext)
     ) {
       return {
         result: false,
@@ -496,7 +524,7 @@ export const FileReadTool = buildTool({
     return { result: true }
   },
   async call(
-    { file_path, offset = 1, limit = undefined, pages },
+    { file_path, offset = 1, limit = undefined, pages, region },
     context,
     _canUseTool?,
     parentMessage?,
@@ -601,6 +629,7 @@ export const FileReadTool = buildTool({
         offset,
         limit,
         pages,
+        region,
         maxSizeBytes,
         maxTokens,
         readFileState,
@@ -624,6 +653,7 @@ export const FileReadTool = buildTool({
               offset,
               limit,
               pages,
+              region,
               maxSizeBytes,
               maxTokens,
               readFileState,
@@ -684,6 +714,17 @@ export const FileReadTool = buildTool({
           tool_use_id: toolUseID,
           type: 'tool_result',
           content: `PDF pages extracted: ${data.file.count} page(s) from ${data.file.filePath} (${formatFileSize(data.file.originalSize)})`,
+        }
+      case 'video':
+        // Sampled frames are sent as image blocks in newMessages.
+        return {
+          tool_use_id: toolUseID,
+          type: 'tool_result',
+          content: `Video read: ${data.file.filePath} (${data.file.frameCount} sampled frame(s)${
+            data.file.durationSeconds !== null
+              ? `, ${data.file.durationSeconds.toFixed(1)}s`
+              : ''
+          })`,
         }
       case 'file_unchanged':
         return {
@@ -780,6 +821,8 @@ type ImageResult = {
     type: Base64ImageSource['media_type']
     originalSize: number
     dimensions?: ImageDimensions
+    /** Coordinate note when the read was cropped to a region. */
+    regionNote?: string
   }
 }
 
@@ -788,6 +831,7 @@ function createImageResponse(
   mediaType: string,
   originalSize: number,
   dimensions?: ImageDimensions,
+  regionNote?: string,
 ): ImageResult {
   return {
     type: 'image',
@@ -796,6 +840,7 @@ function createImageResponse(
       type: `image/${mediaType}` as Base64ImageSource['media_type'],
       originalSize,
       dimensions,
+      ...(regionNote ? { regionNote } : {}),
     },
   }
 }
@@ -811,6 +856,7 @@ async function callInner(
   offset: number,
   limit: number | undefined,
   pages: string | undefined,
+  region: readonly number[] | undefined,
   maxSizeBytes: number,
   maxTokens: number,
   readFileState: ToolUseContext['readFileState'],
@@ -866,9 +912,14 @@ async function callInner(
 
   // --- Image (single read, no double-read) ---
   if (IMAGE_EXTENSIONS.has(ext)) {
-    // Images have their own size limits (token budget + compression) —
+    // Images have their own size limits (token budget + compression) -
     // don't apply the text maxSizeBytes cap.
-    const data = await readImageWithTokenBudget(resolvedFilePath, maxTokens)
+    const data = await readImageWithTokenBudget(
+      resolvedFilePath,
+      maxTokens,
+      undefined,
+      region,
+    )
     context.nestedMemoryAttachmentTriggers?.add(fullFilePath)
 
     logFileOperation({
@@ -878,9 +929,14 @@ async function callInner(
       content: data.file.base64,
     })
 
-    const metadataText = data.file.dimensions
-      ? createImageMetadataText(data.file.dimensions)
-      : null
+    const metadataText = [
+      data.file.dimensions
+        ? createImageMetadataText(data.file.dimensions)
+        : null,
+      data.file.regionNote,
+    ]
+      .filter(Boolean)
+      .join('\n')
 
     return {
       data,
@@ -889,6 +945,55 @@ async function callInner(
           createUserMessage({ content: metadataText, isMeta: true }),
         ],
       }),
+    }
+  }
+
+  // --- Video (sampled frames) ---
+  if (isVideoExtension(ext)) {
+    const sampled = await sampleVideoFrames(resolvedFilePath)
+    context.nestedMemoryAttachmentTriggers?.add(fullFilePath)
+    logFileOperation({
+      operation: 'read',
+      tool: 'FileReadTool',
+      filePath: fullFilePath,
+      content: sampled.note,
+    })
+    const imageBlocks = await Promise.all(
+      sampled.frames.map(async frame => {
+        const resized = await maybeResizeAndDownsampleImageBuffer(
+          frame,
+          frame.length,
+          'jpeg',
+        )
+        return {
+          type: 'image' as const,
+          source: {
+            type: 'base64' as const,
+            media_type:
+              `image/${resized.mediaType}` as Base64ImageSource['media_type'],
+            data: resized.buffer.toString('base64'),
+          },
+        }
+      }),
+    )
+    return {
+      data: {
+        type: 'video' as const,
+        file: {
+          filePath: file_path,
+          frameCount: imageBlocks.length,
+          durationSeconds: sampled.durationSeconds,
+        },
+      },
+      newMessages: [
+        createUserMessage({
+          content: [
+            { type: 'text' as const, text: sampled.note },
+            ...imageBlocks,
+          ],
+          isMeta: true,
+        }),
+      ],
     }
   }
 
@@ -1100,6 +1205,27 @@ export async function readImageWithTokenBudget(
   filePath: string,
   maxTokens: number = getDefaultFileReadingLimits().maxTokens,
   maxBytes?: number,
+  region?: readonly number[],
+): Promise<ImageResult> {
+  // Every native embed is re-sent on each later API call, so the per-image
+  // budget is reserved before any work and given back if the embed fails.
+  const refusal = repeatRefusal(filePath)
+  if (refusal !== null) {
+    throw new Error(refusal)
+  }
+  try {
+    return await readImageUnbudgeted(filePath, maxTokens, maxBytes, region)
+  } catch (error) {
+    releaseEmbed(filePath)
+    throw error
+  }
+}
+
+async function readImageUnbudgeted(
+  filePath: string,
+  maxTokens: number,
+  maxBytes?: number,
+  region?: readonly number[],
 ): Promise<ImageResult> {
   // Read file ONCE — capped to maxBytes to avoid OOM on huge files
   const imageBuffer = await getFsImplementation().readFileBytes(
@@ -1115,30 +1241,52 @@ export async function readImageWithTokenBudget(
   const detectedMediaType = sniffImageFormatFromBuffer(imageBuffer)
   if (!detectedMediaType) {
     const actual = detectMedia(imageBuffer)
+    const kind = detectImageKind(imageBuffer)
+    const guidance = describeUnsupportedImage(kind)
     throw new ImageFormatError(
-      `File is not a valid PNG, JPEG, GIF, or WebP image (detected ${actual}): ${filePath}`,
+      guidance
+        ? `${guidance} ${filePath}`
+        : `File is not a valid PNG, JPEG, GIF, or WebP image (detected ${actual}): ${filePath}`,
     )
   }
   const detectedFormat = detectedMediaType.split('/')[1] || 'png'
+
+  // Crop BEFORE downscaling so the region keeps the full resolution budget.
+  let preparedBuffer = imageBuffer
+  let regionOffset = null
+  if (region !== undefined) {
+    const cropped = await cropImageRegion(imageBuffer, region)
+    preparedBuffer = cropped.buffer
+    regionOffset = cropped.offset
+  }
+  const preparedSize = preparedBuffer.length
+  const note = regionNote(regionOffset)
 
   // Try standard resize
   let result: ImageResult
   try {
     const resized = await maybeResizeAndDownsampleImageBuffer(
-      imageBuffer,
-      originalSize,
+      preparedBuffer,
+      preparedSize,
       detectedFormat,
     )
     result = createImageResponse(
       resized.buffer,
       resized.mediaType,
-      originalSize,
+      preparedSize,
       resized.dimensions,
+      note ?? undefined,
     )
   } catch (e) {
     if (e instanceof ImageResizeError) throw e
     logError(e)
-    result = createImageResponse(imageBuffer, detectedFormat, originalSize)
+    result = createImageResponse(
+      preparedBuffer,
+      detectedFormat,
+      preparedSize,
+      undefined,
+      note ?? undefined,
+    )
   }
 
   // Check if it fits in token budget

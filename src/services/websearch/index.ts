@@ -13,12 +13,14 @@
 
 import { isEnvTruthy } from '../../utils/envUtils.js'
 import {
+  getWebSearchCacheMinutes,
   getWebSearchSelection,
   type WebSearchSelection,
 } from '../../utils/webSearchSettings.js'
 import { isWebSearchProviderDenied } from '../policies/index.js'
 import { ddgsProvider } from './ddgs.js'
 import { HTML_SEARCH_PROVIDERS } from './htmlSearch.js'
+import { clampTtlMinutes, SearchMemo } from './memo.js'
 import { API_WEB_SEARCH_PROVIDERS } from './providers.js'
 import type {
   WebSearchProvider,
@@ -50,6 +52,24 @@ const COOLDOWN_RATE_LIMIT_MS = 60_000
 const COOLDOWN_QUOTA_MS = 15 * 60_000
 /** Bound failover latency when many providers are configured. */
 const MAX_FAILOVER_ATTEMPTS = 3
+
+/**
+ * Response memo for paid search calls (see ./memo.ts).
+ *
+ * The provider is not told the result count (callers slice after ranking), so
+ * the memo key uses the widest bucket. A hit skips only the vendor call: it
+ * sits after selection, policy and cooldown checks. Rescued responses are
+ * never stored.
+ */
+const MEMO_LIMIT = 100
+const searchMemo = new SearchMemo<WebSearchResult[]>({
+  ttlMs: () => clampTtlMinutes(getWebSearchCacheMinutes()) * 60_000,
+})
+
+/** Drop the memo (tests, or after a provider configuration change). */
+export function clearWebSearchMemo(): void {
+  searchMemo.clear()
+}
 
 /**
  * Default preference for keyless engines: open-source engines first. Used
@@ -236,6 +256,37 @@ export function webSearchSetupHint(): string {
     .join(', ')}.`
 }
 
+/**
+ * True for an intentional website-policy refusal. Such a failure is never
+ * rescued: the rescue would fetch content the operator blocked.
+ */
+export function isPolicyBlock(error: unknown): boolean {
+  const message = String(
+    error instanceof Error ? error.message : (error ?? ''),
+  ).toLowerCase()
+  return message.includes('blocked by website policy')
+}
+
+/**
+ * Providers that may serve a one-shot rescue of a failed explicitly-selected
+ * call: keyless ones only (the free tier), never the failed provider, never
+ * one in cooldown, and none for a policy block.
+ */
+export function rescueCandidates(
+  available: readonly WebSearchProvider[],
+  failedProviderId: string,
+  error: unknown,
+  isCoolingDown: (id: string) => boolean = () => false,
+): WebSearchProvider[] {
+  if (isPolicyBlock(error)) return []
+  return available.filter(
+    provider =>
+      provider.id !== failedProviderId &&
+      (provider.keyless === true || provider.keylessByDefault === true) &&
+      !isCoolingDown(provider.id),
+  )
+}
+
 export async function queryWebSearch(
   query: string,
   options: {
@@ -278,13 +329,32 @@ export async function queryWebSearch(
     }
     options.onProvider?.(provider)
     try {
-      const results = await provider.search(query, {
-        signal: options.signal,
-        apiKey: provider.env
-          ? process.env[provider.env]?.trim() || undefined
-          : undefined,
-      })
-      const ranked = rankByRelevance(query, results)
+      const apiKey = provider.env
+        ? process.env[provider.env]?.trim() || undefined
+        : undefined
+      const cached = searchMemo.lookup(provider.id, query, MEMO_LIMIT)
+      if (cached !== null) {
+        const rankedCached = rankByRelevance(query, cached)
+        if (rankedCached.length > 0) {
+          preferredProviderId = provider.id
+          return {
+            providerId: provider.id,
+            providerName: provider.name,
+            results: rankedCached,
+          }
+        }
+      }
+      // Single-flight: concurrent identical queries share one paid request.
+      const rawResults = await searchMemo.flight(
+        provider.id,
+        query,
+        MEMO_LIMIT,
+        () => provider.search(query, { signal: options.signal, apiKey }),
+      )
+      if (rawResults.length > 0) {
+        searchMemo.store(provider.id, query, MEMO_LIMIT, rawResults)
+      }
+      const ranked = rankByRelevance(query, rawResults)
       if (ranked.length === 0 && failover) {
         lastError = new Error(`${provider.name} returned no relevant results`)
         continue
@@ -299,8 +369,44 @@ export async function queryWebSearch(
       const failure = toError(error)
       if (options.signal?.aborted) throw failure
       lastError = failure
-      // An explicitly chosen provider's error stays visible.
-      if (!failover) throw failure
+      if (!failover) {
+        // One-shot rescue: an explicitly chosen backend failed, so this call
+        // (only) may ride the keyless free tier. The response says so, and
+        // nothing caches it - the next call attempts the chosen backend again.
+        const rescuers = rescueCandidates(
+          available,
+          provider.id,
+          failure,
+          id => (providerCooldowns.get(id)?.until ?? 0) > Date.now(),
+        )
+        for (const rescuer of rescuers) {
+          options.onProvider?.(rescuer)
+          try {
+            const results = await rescuer.search(query, {
+              signal: options.signal,
+              apiKey: rescuer.env
+                ? process.env[rescuer.env]?.trim() || undefined
+                : undefined,
+            })
+            const ranked = rankByRelevance(query, results)
+            if (ranked.length === 0) continue
+            return {
+              providerId: rescuer.id,
+              providerName: rescuer.name,
+              results: ranked,
+              rescuedFrom: provider.id,
+              backendError:
+                `Configured backend '${provider.name}' failed this call ` +
+                `(${failure.message.slice(0, 300)}); result served by the keyless free tier. ` +
+                `The next call will use '${provider.name}' again.`,
+            }
+          } catch {
+            // The rescue failed too: keep trying the next keyless provider.
+          }
+        }
+        // Every rescue failed: the ORIGINAL error names the user's setup.
+        throw failure
+      }
       const cooldownMs = cooldownFor(failure)
       if (cooldownMs !== undefined) {
         providerCooldowns.set(provider.id, {

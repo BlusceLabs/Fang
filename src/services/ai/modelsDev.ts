@@ -14,6 +14,7 @@ import { readFile, writeFile } from 'fs/promises'
 import { homedir } from 'os'
 import { join } from 'path'
 import { filterProvidersByPolicy } from '../policies/index.js'
+import { withDiscoveredGatewayModels } from './gatewayCatalog.js'
 
 export const MODELS_DEV_URL = 'https://models.dev/api.json'
 
@@ -110,10 +111,12 @@ async function loadModelsCatalog(): Promise<ModelsDevCatalog> {
 
 /**
  * The models.dev catalog with providers denied by policy removed, so they
- * disappear from model selection and resolution even with valid credentials.
+ * disappear from model selection and resolution even with valid credentials,
+ * and with the active gateway's discovered models merged in.
  */
 export async function getModelsCatalog(): Promise<ModelsDevCatalog> {
-  return filterProvidersByPolicy(await loadModelsCatalog())
+  const catalog = filterProvidersByPolicy(await loadModelsCatalog())
+  return withDiscoveredGatewayModels(catalog)
 }
 
 /** Look up a model by provider and model id. */

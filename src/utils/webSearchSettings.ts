@@ -15,6 +15,8 @@ export type WebSearchSelection = string | 'random' | false | undefined
 
 type FangWebSearchConfig = {
   provider?: string | false
+  /** Response memo TTL in minutes; 0 disables the memo (default 20). */
+  cacheMinutes?: number
 }
 
 function readConfig(): FangWebSearchConfig | undefined {
@@ -56,6 +58,18 @@ export function setWebSearchSelection(selection: WebSearchSelection): void {
     }
     return next
   })
+}
+
+/**
+ * Response memo TTL in minutes from the global config (default 20; 0 disables
+ * the memo). Clamped to 1-1440 by the consumer, so a typo cannot make it
+ * unbounded.
+ */
+export function getWebSearchCacheMinutes(): number {
+  const configured = readConfig()?.cacheMinutes
+  return typeof configured === 'number' && Number.isFinite(configured)
+    ? configured
+    : 20
 }
 
 /** Human-readable label for a selection. */

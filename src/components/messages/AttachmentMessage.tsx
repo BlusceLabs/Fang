@@ -188,7 +188,9 @@ export function AttachmentMessage({
           Read <Text bold>{attachment.displayPath}</Text> (
           {attachment.content.type === 'text'
             ? `${attachment.content.file.numLines}${attachment.truncated ? '+' : ''} lines`
-            : formatFileSize(attachment.content.file.originalSize)}
+            : attachment.content.type === 'video'
+              ? `${attachment.content.file.frameCount} sampled frame(s)`
+              : formatFileSize(attachment.content.file.originalSize)}
           )
         </Line>
       )

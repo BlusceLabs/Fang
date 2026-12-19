@@ -17,13 +17,13 @@
  * caller decides how to tell the user.
  */
 import { createHash } from 'crypto'
-import { closeSync, mkdirSync, readFileSync, rmSync, writeSync } from 'fs'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'fs'
 import { hostname } from 'os'
 import { join, resolve } from 'path'
 import { registerCleanup } from './cleanupRegistry.js'
 import { logForDebugging } from './debug.js'
 import { getFangConfigHomeDir } from './envUtils.js'
-import { openExclusive } from './exclusiveWrite.js'
+import { publishFileExclusive } from './exclusiveWrite.js'
 import { isProcessRunning } from './genericProcessUtils.js'
 import {
   persistentRecordPidnsCheckable,
@@ -130,17 +130,28 @@ export function claimSessionLease(transcriptPath: string): SessionLeaseClaim {
   }
 
   for (let attempt = 0; attempt < 2; attempt++) {
+    mkdirSync(join(getFangConfigHomeDir(), 'session-leases'), {
+      recursive: true,
+      mode: 0o700,
+    })
+    // Stage the complete record, then publish it without replacing: a
+    // reader never sees a half-written lease, and racing writers agree on
+    // one winner.
+    const temporary = `${leasePath}.${process.pid}.${Date.now()}.tmp`
+    let published = false
     try {
-      mkdirSync(join(getFangConfigHomeDir(), 'session-leases'), {
-        recursive: true,
-        mode: 0o700,
+      writeFileSync(temporary, JSON.stringify(record), {
+        flag: 'wx',
+        mode: 0o600,
       })
-      const fd = openExclusive(leasePath)
-      try {
-        writeSync(fd, JSON.stringify(record))
-      } finally {
-        closeSync(fd)
-      }
+      published = publishFileExclusive(temporary, leasePath)
+    } catch (error) {
+      logForDebugging(`[session-lease] claim failed: ${String(error)}`)
+      return { ok: false, holder: null }
+    } finally {
+      rmSync(temporary, { force: true })
+    }
+    if (published) {
       held.set(leasePath, record)
       if (!cleanupRegistered) {
         cleanupRegistered = true
@@ -150,22 +161,17 @@ export function claimSessionLease(transcriptPath: string): SessionLeaseClaim {
         ok: true,
         lease: { path: target, release: () => releaseHeld(leasePath, record) },
       }
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
-        logForDebugging(`[session-lease] claim failed: ${String(error)}`)
-        return { ok: false, holder: null }
-      }
-      const holder = readHolder(leasePath)
-      if (holderBlocks(holder)) {
-        return { ok: false, holder }
-      }
-      // Stale: remove and retry. If another process wins the retry, the next
-      // read sees its fresh record and refuses.
-      try {
-        rmSync(leasePath, { force: true })
-      } catch {
-        // Someone else removed it; the retry decides.
-      }
+    }
+    const holder = readHolder(leasePath)
+    if (holderBlocks(holder)) {
+      return { ok: false, holder }
+    }
+    // Stale: remove and retry. If another process wins the retry, the next
+    // read sees its fresh record and refuses.
+    try {
+      rmSync(leasePath, { force: true })
+    } catch {
+      // Someone else removed it; the retry decides.
     }
   }
   return { ok: false, holder: readHolder(leasePath) }

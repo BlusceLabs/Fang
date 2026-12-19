@@ -131,6 +131,25 @@ check(
 )
 
 // ---------------------------------------------------------------------------
+// Runtime forwarding: the shim really resolves to its target's exports
+// ---------------------------------------------------------------------------
+process.env.FANG_SUPPRESS_DEPRECATIONS = '1'
+const ROOT = join(import.meta.dir, '..')
+for (const [oldPath, entry] of Object.entries(SHIMMED_MODULES)) {
+  const source = entry.sources[0]
+  if (!source) continue
+  const shim = (await import(join(ROOT, 'src', oldPath))) as Record<string, unknown>
+  const target = (await import(join(ROOT, 'src', source.from))) as Record<string, unknown>
+  const missing = Object.keys(target).filter(name => !(name in shim))
+  check(
+    `runtime: ${oldPath} forwards ${source.from}`,
+    missing.length === 0,
+    missing.join(', '),
+  )
+}
+delete process.env.FANG_SUPPRESS_DEPRECATIONS
+
+// ---------------------------------------------------------------------------
 // The registry
 // ---------------------------------------------------------------------------
 check(

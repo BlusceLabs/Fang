@@ -15,6 +15,18 @@ Fang's model can call tools during a turn. The common ones:
 
 MCP servers add more tools at runtime (`mcp__<server>__<tool>`).
 
+## Images and video
+
+`Read` accepts images (PNG, JPEG, GIF, WebP) and video files. Video sampling
+(mp4, mov, webm, mkv, avi, ...) extracts up to 24 JPEG frames and needs
+[FFmpeg](https://ffmpeg.org) on the machine; without it, reading a video fails
+with an install hint.
+
+Every image read is embedded into the conversation and re-sent on each later
+API call, so repeats are budgeted: `visionMaxCallsPerImage` in settings caps
+how often one image may be read per session (`0` = unlimited). When unset,
+delegated subagents are capped at 3 and the main agent is unlimited.
+
 ## Formatting
 
 Fang can format files after `Edit`, `Write` or `Patch` changes them. Formatting is off unless enabled in `.fang/settings.json`:

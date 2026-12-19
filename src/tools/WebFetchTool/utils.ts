@@ -11,6 +11,9 @@ import {
   isMetadataHostname,
   normalizeHostname,
 } from '../../utils/ssrf.js'
+import { checkWebsiteAccess } from './websitePolicy.js'
+import { prepareWebContent } from './webContent.js'
+import { SECRET_URL_REFUSAL, urlCarriesSecret } from './urlSecrets.js'
 import {
   convertDocumentWithMarkItDown,
   isScraplingAvailable,
@@ -310,11 +313,8 @@ function isDocumentMimeType(mime: string, url: string): boolean {
   return DOCUMENT_EXTENSIONS.some(extension => name.endsWith(extension))
 }
 
-function capMarkdown(text: string): string {
-  return text.length > MAX_MARKDOWN_LENGTH
-    ? text.slice(0, MAX_MARKDOWN_LENGTH) +
-        '\n\n[Content truncated due to length...]'
-    : text
+function capMarkdown(text: string, url: string): string {
+  return prepareWebContent(text, url, MAX_MARKDOWN_LENGTH).text
 }
 
 /** Strip tags and scripts for the `text` output format. */
@@ -464,6 +464,13 @@ async function getWithPermittedRedirects(
     throw new Error(`Too many redirects (exceeded ${MAX_REDIRECTS})`)
   }
 
+  // Checked on every hop, like the SSRF guard below: a permitted redirect
+  // must not lead into a blocked site.
+  const blocked = checkWebsiteAccess(url)
+  if (blocked) {
+    throw new Error(blocked.message)
+  }
+
   await assertPublicHost(url)
 
   const response = await fetchPage(url, signal, format, timeoutMs)
@@ -517,6 +524,11 @@ export async function getURLMarkdownContent(
   abortController: AbortController,
   options: FetchOptions = {},
 ): Promise<FetchedContent | RedirectInfo> {
+  // Before every other control: a credential in the URL must never be
+  // fetched, logged or written to the transcript.
+  if (urlCarriesSecret(url)) {
+    throw new Error(SECRET_URL_REFUSAL)
+  }
   if (!validateURL(url)) {
     throw new Error('Invalid URL')
   }
@@ -561,7 +573,7 @@ export async function getURLMarkdownContent(
         signal,
       })
       return {
-        content: capMarkdown(markdown),
+        content: capMarkdown(markdown, url),
         contentType,
         bytes: buffer.length,
         code: response.status,
@@ -575,7 +587,7 @@ export async function getURLMarkdownContent(
 
     const raw = buffer.toString('utf8')
     const converted = await convertContent(raw, mime, format)
-    const content = capMarkdown(converted)
+    const content = capMarkdown(converted, url)
 
     return {
       content,

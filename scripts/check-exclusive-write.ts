@@ -21,6 +21,7 @@ import { join } from 'path'
 import {
   ensureOwnedPrivateDir,
   openExclusive,
+  publishFileExclusive,
   writeTextExclusive,
 } from '../src/utils/exclusiveWrite.js'
 
@@ -124,6 +125,23 @@ try {
       (statSync(file).mode & 0o777).toString(8),
     )
   }
+
+  // -- publishFileExclusive ------------------------------------------------
+  const staged = join(sandbox, 'staged.txt')
+  const published = join(sandbox, 'published.txt')
+  writeFileSync(staged, 'complete content')
+  check('publishes a new file', publishFileExclusive(staged, published))
+  check('the content is complete', readFileSync(published, 'utf8') === 'complete content')
+  check('the staged file is consumed', !existsSync(staged))
+
+  writeFileSync(staged, 'loser')
+  check(
+    'refuses an existing destination',
+    !publishFileExclusive(staged, published),
+  )
+  check('the existing content is untouched', readFileSync(published, 'utf8') === 'complete content')
+  check('the loser keeps its staged file', existsSync(staged))
+  rmSync(staged, { force: true })
 
   // -- ensureOwnedPrivateDir -------------------------------------------------
   const owned = join(sandbox, 'owned')

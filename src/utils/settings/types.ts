@@ -653,6 +653,39 @@ export const SettingsSchema = lazySchema(() =>
           'Skip the WebFetch blocklist check for enterprise environments with restrictive security policies',
         ),
       sandbox: SandboxSettingsSchema().optional(),
+      visionMaxCallsPerImage: z
+        .number()
+        .int()
+        .nonnegative()
+        .optional()
+        .describe(
+          'How often one image may be embedded into a session before Read refuses it ' +
+            '(0 = unlimited). Unset caps delegated subagents at 3 and leaves the main agent unlimited; ' +
+            'each native embed is re-sent on every later API call.',
+        ),
+      websiteBlocklist: z
+        .object({
+          enabled: z
+            .boolean()
+            .optional()
+            .describe('Turn the website blocklist on (default: off)'),
+          domains: z
+            .array(z.string())
+            .optional()
+            .describe(
+              'Hosts or host patterns to block, e.g. "example.com" or "*.ads.example".',
+            ),
+          sharedFiles: z
+            .array(z.string())
+            .optional()
+            .describe(
+              'Blocklist files, one rule per line; relative paths resolve under the Fang home.',
+            ),
+        })
+        .optional()
+        .describe(
+          'Operator managed website blocklist applied to URL-capable tools (WebFetch).',
+        ),
       formatter: z
         .union([
           z.boolean(),

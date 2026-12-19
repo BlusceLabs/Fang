@@ -3,6 +3,16 @@ import { isInBundledMode } from '../../utils/bundledMode.js'
 
 export type SharpInstance = {
   metadata(): Promise<{ width: number; height: number; format: string }>
+  /**
+   * Crop, when the loaded processor implements it. The native bundled
+   * processor's declared surface does not, so region reads check first.
+   */
+  extract?(options: {
+    left: number
+    top: number
+    width: number
+    height: number
+  }): SharpInstance
   resize(
     width: number,
     height: number,
