@@ -25,11 +25,10 @@ import {
   constants,
   existsSync,
   lstatSync,
-  readFileSync,
 } from 'fs'
 import { basename, dirname, join } from 'path'
 import { rm } from 'fs/promises'
-import { atomicWriteJson } from './atomicWrite.js'
+import { atomicWriteJson, readJsonOrEmpty } from './atomicWrite.js'
 import * as lockfile from './lockfile.js'
 import { quote } from './bash/shellQuote.js'
 
@@ -128,21 +127,14 @@ function statePath(root: string): string {
 
 function readState(root: string): Record<string, StuckRecord> {
   // A torn or hand-edited file reads as empty: the worst case is one re-walk.
-  try {
-    const data = JSON.parse(
-      readFileSync(statePath(root), 'utf8').replace(/^\uFEFF/, ''),
-    ) as unknown
-    if (!data || typeof data !== 'object' || Array.isArray(data)) return {}
-    const out: Record<string, StuckRecord> = {}
-    for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
-      if (value && typeof value === 'object' && !Array.isArray(value)) {
-        out[key] = value as StuckRecord
-      }
+  const data = readJsonOrEmpty(statePath(root))
+  const out: Record<string, StuckRecord> = {}
+  for (const [key, value] of Object.entries(data)) {
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      out[key] = value as StuckRecord
     }
-    return out
-  } catch {
-    return {}
   }
+  return out
 }
 
 /** Publish via a unique temp file + rename: a reader sees old or new, never torn. */

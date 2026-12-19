@@ -1,6 +1,6 @@
 import { baseUrlIsLoopback } from '../utils/baseUrl.js'
 
-export const PRODUCT_URL = 'https://claude.com/claude-code'
+export const PRODUCT_URL = 'https://fang.ai'
 
 // Fang Remote session URLs
 export const FANG_AI_BASE_URL = 'https://claude.ai'

@@ -10,7 +10,6 @@ import {
   handleOAuth401Error,
   isFangAISubscriber,
 } from './auth.js'
-import { getFangCodeUserAgent } from './userAgent.js'
 import { getWorkload } from './workloadContext.js'
 
 // WARNING: We rely on `fang-cli` in the user agent for log filtering.
@@ -49,12 +48,11 @@ export function getMCPUserAgent(): string {
   return `claude-code/${MACRO.VERSION}${suffix}`
 }
 
-// User-Agent for WebFetch requests to arbitrary sites. `Fang-User` is
-// Anthropic's publicly documented agent for user-initiated fetches (what site
-// operators match in robots.txt); the fang-code suffix lets them distinguish
-// local CLI traffic from fang.ai server-side fetches.
+// User-Agent for WebFetch requests to arbitrary sites. It names Fang, the
+// product actually making the request, with a contact URL site operators can
+// use in their robots.txt rules.
 export function getWebFetchUserAgent(): string {
-  return `Claude-User (${getFangCodeUserAgent()}; +https://support.anthropic.com/)`
+  return `Fang-User (fang/${MACRO.VERSION}; +https://fang.ai)`
 }
 
 export type AuthHeaders = {

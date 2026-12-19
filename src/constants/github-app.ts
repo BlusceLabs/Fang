@@ -61,7 +61,7 @@ This PR adds a GitHub Actions workflow that enables Fang integration in our repo
 
 ### What is Fang?
 
-[Fang](https://claude.com/claude-code) is an AI coding agent that can help with:
+[Fang](https://fang.ai) is an AI coding agent that can help with:
 - Bug fixes and improvements  
 - Documentation updates
 - Implementing new features

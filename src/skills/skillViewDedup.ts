@@ -123,3 +123,17 @@ export function createSkillViewDedup(
     },
   }
 }
+
+// One process-wide registry: the skill paths and the compaction cleanup are
+// different modules that must agree on the same cache.
+let shared: SkillViewDedup | undefined
+
+export function sharedSkillViewDedup(): SkillViewDedup {
+  shared ??= createSkillViewDedup()
+  return shared
+}
+
+/** Clear the shared registry after compaction (the earlier content may be gone). */
+export function resetSharedSkillViewDedup(): void {
+  shared?.reset()
+}

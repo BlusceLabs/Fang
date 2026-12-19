@@ -14,6 +14,7 @@ import {
 import { checkWebsiteAccess } from './websitePolicy.js'
 import { binaryPayloadKind, prepareWebContent } from './webContent.js'
 import { createExtractCache } from '../../services/websearch/extractCache.js'
+import { DebugSession } from '../debugSession.js'
 import { SECRET_URL_REFUSAL, urlCarriesSecret } from './urlSecrets.js'
 import {
   convertDocumentWithMarkItDown,
@@ -548,11 +549,16 @@ export async function getURLMarkdownContent(
   }
 
   const format = options.format ?? 'markdown'
+  // Structured per-call debug log, written to <Fang home>/logs only when
+  // WEB_FETCH_DEBUG is set; inactive otherwise.
+  const debug = new DebugSession('webfetch', { envVar: 'WEB_FETCH_DEBUG' })
   // A previously extracted page is served from disk: no network, same
   // content. A hit whose final URL (after a redirect) no longer passes the
   // URL checks is ignored, so a policy added after caching still applies.
   const cached = extractCache.get(url, format)
   if (cached && (cached.final_url === url || validateURL(cached.final_url))) {
+    debug.logCall('cache-hit', { url, format, bytes: Buffer.byteLength(cached.content, 'utf8') })
+    debug.save()
     return {
       content: cached.content,
       contentType: 'text/markdown; charset=utf-8',
@@ -581,6 +587,7 @@ export async function getURLMarkdownContent(
     const { response } = result
     const contentType = response.headers.get('content-type') ?? ''
     const mime = contentType.split(';')[0]?.trim().toLowerCase() ?? ''
+    debug.logCall('fetch', { url, format, status: response.status, mime })
 
     if (mime.startsWith('image/') && mime !== 'image/svg+xml') {
       throw new Error(`Unsupported fetched image content type: ${mime}`)
@@ -630,6 +637,7 @@ export async function getURLMarkdownContent(
       codeText: response.statusText,
     }
   } finally {
+    debug.save()
     cleanup()
   }
 }

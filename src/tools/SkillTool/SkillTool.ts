@@ -58,6 +58,7 @@ import { createUserMessage, normalizeMessages } from '../../utils/messages.js'
 import type { ModelAlias } from '../../utils/model/aliases.js'
 import { resolveSkillModelOverride } from '../../utils/model/model.js'
 import { recordSkillUsage } from '../../utils/suggestions/skillUsageTracking.js'
+import { sharedSkillViewDedup } from '../../skills/skillViewDedup.js'
 import { createAgentId } from '../../utils/uuid.js'
 import { runAgent } from '../AgentTool/runAgent.js'
 import {
@@ -1098,10 +1099,19 @@ async function executeRemoteSkill(
     parentMessage,
     SKILL_TOOL_NAME,
   )
+  // A repeat view of the same text returns a short stub; the shared registry
+  // is cleared after compaction, when the earlier content may be gone.
+  const repeatStub = sharedSkillViewDedup().dedup({
+    sessionId: getSessionId(),
+    name: commandName,
+    filePath: skillPath,
+    result: finalContent,
+    ...(toolUseID !== undefined && { toolCallId: toolUseID }),
+  })
   return {
     data: { success: true, commandName, status: 'inline' },
     newMessages: tagMessagesWithToolUseID(
-      [createUserMessage({ content: finalContent, isMeta: true })],
+      [createUserMessage({ content: repeatStub ?? finalContent, isMeta: true })],
       toolUseID,
     ),
   }

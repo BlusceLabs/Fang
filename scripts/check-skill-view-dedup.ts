@@ -7,6 +7,8 @@
  */
 import {
   createSkillViewDedup,
+  resetSharedSkillViewDedup,
+  sharedSkillViewDedup,
   SKILL_VIEW_DEDUP_MESSAGE,
 } from '../src/skills/skillViewDedup.js'
 
@@ -106,6 +108,17 @@ const base = { sessionId: 'session-1', name: 'review', filePath: 'SKILL.md', res
   check('another session keeps its entries', dedup.dedup({ ...base, sessionId: 'session-2' }) !== undefined)
   dedup.reset()
   check('reset clears every session', dedup.dedup({ ...base, sessionId: 'session-2' }) === undefined)
+}
+
+// --- the shared registry used by the skill paths ---------------------------
+{
+  const shared = sharedSkillViewDedup()
+  check('the shared registry is one instance', sharedSkillViewDedup() === shared)
+  const entry = { sessionId: 'shared-session', name: 'review', result: 'content' }
+  shared.dedup(entry)
+  check('the shared registry deduplicates', shared.dedup(entry) !== undefined)
+  resetSharedSkillViewDedup()
+  check('the shared registry resets after compaction', shared.dedup(entry) === undefined)
 }
 
 if (failures > 0) {

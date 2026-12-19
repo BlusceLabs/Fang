@@ -8,6 +8,7 @@ import { resetGetMemoryFilesCache } from '../../utils/fangmd.js'
 import { clearSessionMessagesCache } from '../../utils/sessionStorage.js'
 import { clearBetaTracingState } from '../../utils/telemetry/betaSessionTracing.js'
 import { resetMicrocompactState } from './microCompact.js'
+import { resetSharedSkillViewDedup } from '../../skills/skillViewDedup.js'
 
 /**
  * Run cleanup of caches and tracking state after compaction.
@@ -60,6 +61,9 @@ export function runPostCompactCleanup(querySource?: QuerySource): void {
     resetGetMemoryFilesCache('compact')
   }
   clearSystemPromptSections()
+  // A stub that says "unchanged since earlier" is only true while the
+  // earlier content is still in context; compaction may have replaced it.
+  resetSharedSkillViewDedup()
   clearClassifierApprovals()
   clearSpeculativeChecks()
   // Intentionally NOT calling resetSentSkillNames(): re-injecting the full

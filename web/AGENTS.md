@@ -26,9 +26,11 @@ command, and `scripts/check-dashboard.ts` its check.
   A non-loopback bind requires the explicit `--insecure` flag and a warning;
   if authentication is ever added for that case, it is ONE scheme for every
   route and WebSocket endpoint - never a second one beside it.
-- **Read-only over session data.** The dashboard may read transcripts, metadata
-  and secret *names*, but never secret values; writes belong to the CLI. Never
-  open a transcript for writing.
+- **Writes go through the CLI's own layers, never a parallel config path.**
+  The Model view updates the route with `setTokenEnvOverrides` (the same
+  layer as `/model`), and chat turns run the real CLI child. The dashboard
+  never writes session transcripts, and secret VALUES never cross into it:
+  reads expose names and scopes only, and no route accepts a credential.
 - **Split by surface, not by growth.** `web/server.ts` holds the API today; a
   new surface gets its own module rather than a longer switch.
 - **Checks are the tests.** Extend `scripts/check-dashboard.ts` (sandboxed

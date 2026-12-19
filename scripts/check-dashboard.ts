@@ -8,7 +8,7 @@
  *
  * Run: bun scripts/check-dashboard.ts
  */
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs'
 import { request } from 'http'
 import { tmpdir } from 'os'
 import { join } from 'path'
@@ -159,8 +159,14 @@ try {
     const health = (await fetch(`${empty.url}/api/health`).then(r => r.json())) as {
       ok: boolean
       version: string
+      home?: string
     }
     check('health reports the version', health.ok && health.version === 'test')
+    check(
+      'health names the served home',
+      health.home === sandbox,
+      health.home,
+    )
 
     const page = await fetch(empty.url).then(r => r.text())
     check('the page is served', page.includes('<title>Fang Dashboard</title>'))
@@ -309,6 +315,68 @@ try {
       (await fetch(`${seeded.url}/api/sessions/bad!id`)).status === 400,
     )
 
+    // -- transcript paging ---------------------------------------------------
+    type Page = { total: number; offset: number; limit: number; messages: Array<{ role: string }> }
+    const latest = (await fetch(`${seeded.url}/api/sessions/${sessionId}`).then(r => r.json())) as Page
+    check(
+      'the default window is the last page',
+      latest.total === 2 && latest.offset === 0 && latest.limit === 40 && latest.messages.length === 2,
+      JSON.stringify({ offset: latest.offset, limit: latest.limit }),
+    )
+    const windowed = (await fetch(
+      `${seeded.url}/api/sessions/${sessionId}?offset=1&limit=1`,
+    ).then(r => r.json())) as Page
+    check(
+      'an explicit window is honored',
+      windowed.offset === 1 && windowed.limit === 1 && windowed.messages.length === 1 &&
+        windowed.messages[0]?.role === 'assistant',
+      JSON.stringify(windowed.messages.map(m => m.role)),
+    )
+    const fromStart = (await fetch(
+      `${seeded.url}/api/sessions/${sessionId}?offset=0&limit=10`,
+    ).then(r => r.json())) as Page
+    check('offset 0 reads the beginning', fromStart.offset === 0 && fromStart.messages[0]?.role === 'user')
+    const clamped = (await fetch(
+      `${seeded.url}/api/sessions/${sessionId}?offset=99`,
+    ).then(r => r.json())) as Page
+    check('an offset past the end clamps', clamped.offset === 2 && clamped.messages.length === 0)
+    const badLimit = (await fetch(
+      `${seeded.url}/api/sessions/${sessionId}?limit=abc`,
+    ).then(r => r.json())) as Page
+    check('a non-numeric limit falls back', badLimit.limit === 40)
+    const bigLimit = (await fetch(
+      `${seeded.url}/api/sessions/${sessionId}?limit=1000`,
+    ).then(r => r.json())) as Page
+    check('an oversized limit is clamped', bigLimit.limit === 40)
+
+    // -- transcript export ---------------------------------------------------
+    const exported = await fetch(`${seeded.url}/api/sessions/${sessionId}/export`)
+    const exportBody = await exported.text()
+    check(
+      'the export is an attachment',
+      exported.status === 200 &&
+        (exported.headers.get('content-type') ?? '').startsWith('text/markdown') &&
+        (exported.headers.get('content-disposition') ?? '').includes(
+          `fang-session-${sessionId}.md`,
+        ),
+      exported.headers.get('content-disposition') ?? '',
+    )
+    check(
+      'the export carries the whole transcript',
+      exportBody.includes('# Session') &&
+        exportBody.includes('Fix the login button') &&
+        exportBody.includes('Looking at it.'),
+    )
+    check(
+      'the export is redacted',
+      !exportBody.includes(secretValue),
+      exportBody.includes('[REDACTED') ? 'redacted' : '',
+    )
+    check(
+      'an unknown session export is 404',
+      (await fetch(`${seeded.url}/api/sessions/nope/export`)).status === 404,
+    )
+
     // -- secrets (names only) ---------------------------------------------
     const secrets = (await fetch(`${seeded.url}/api/secrets`).then(r =>
       r.json(),
@@ -355,6 +423,89 @@ try {
     check(
       'an unknown log is 404',
       (await fetch(`${seeded.url}/api/logs/nope.txt`)).status === 404,
+    )
+
+    // -- model route -------------------------------------------------------
+    const modelGet = (await fetch(`${seeded.url}/api/model`).then(r =>
+      r.json(),
+    )) as { provider: string; model: string; baseUrl: string; recent: unknown[] }
+    check(
+      'the model route is readable',
+      typeof modelGet.provider === 'string' &&
+        typeof modelGet.model === 'string' &&
+        Array.isArray(modelGet.recent),
+      JSON.stringify({ provider: modelGet.provider, model: modelGet.model }),
+    )
+
+    const postModel = (
+      body: string,
+      options: { origin?: string; contentType?: string } = {},
+    ): Promise<Response> =>
+      fetch(`${seeded.url}/api/model`, {
+        method: 'POST',
+        headers: {
+          'content-type': options.contentType ?? 'application/json',
+          ...(options.origin ? { origin: options.origin } : {}),
+        },
+        body,
+      })
+
+    const saved = await postModel(
+      JSON.stringify({ provider: 'openrouter', model: 'anthropic/sonnet-4-6' }),
+    )
+    const savedPayload = (await saved.json()) as { provider: string; model: string; recent: Array<{ providerId: string; modelId: string }> }
+    check(
+      'a model update is applied',
+      saved.status === 200 && savedPayload.provider === 'openrouter' && savedPayload.model === 'anthropic/sonnet-4-6',
+      JSON.stringify(savedPayload.provider ? { provider: savedPayload.provider, model: savedPayload.model } : savedPayload),
+    )
+    check(
+      'the update is remembered as recent',
+      savedPayload.recent.some(ref => ref.providerId === 'openrouter' && ref.modelId === 'anthropic/sonnet-4-6'),
+    )
+    const reread = (await fetch(`${seeded.url}/api/model`).then(r => r.json())) as { provider: string; model: string }
+    check(
+      'a later read sees the update',
+      reread.provider === 'openrouter' && reread.model === 'anthropic/sonnet-4-6',
+      // The write goes through the CLI's config layer, which keeps writes
+      // in memory under NODE_ENV=test (a check never touches real config).
+    )
+
+    check(
+      'a base URL update is accepted',
+      (await postModel(JSON.stringify({ baseUrl: 'https://gateway.example/v1' }))).status === 200,
+    )
+    check(
+      'a non-http base URL is refused',
+      (await postModel(JSON.stringify({ baseUrl: 'ftp://x' }))).status === 400,
+    )
+    check(
+      'an empty field is refused',
+      (await postModel(JSON.stringify({ model: '   ' }))).status === 400,
+    )
+    check(
+      'an oversized field is refused',
+      (await postModel(JSON.stringify({ model: 'x'.repeat(500) }))).status === 400,
+    )
+    check(
+      'an empty update is refused',
+      (await postModel('{}')).status === 400,
+    )
+    check(
+      'invalid json is refused',
+      (await postModel('{nope')).status === 400,
+    )
+    check(
+      'a non-json body is refused',
+      (await postModel('model=x', { contentType: 'text/plain' })).status === 415,
+    )
+    check(
+      'a cross-origin update is refused',
+      (await postModel(JSON.stringify({ model: 'x' }), { origin: 'http://evil.example' })).status === 403,
+    )
+    check(
+      'a same-origin update is accepted',
+      (await postModel(JSON.stringify({ baseUrl: 'https://ok.example/v1' }), { origin: seeded.url })).status === 200,
     )
 
     // -- full-text search --------------------------------------------------

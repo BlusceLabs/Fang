@@ -5,7 +5,14 @@
  * read-only JSON API in server.ts. Bundled by Bun from index.html - there is
  * no Vite or other build tool.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from 'react'
 import { marked } from 'marked'
 import xss from 'xss'
 import {
@@ -51,6 +58,10 @@ type Detail = {
   id: string
   path: string
   total: number
+  /** Start index of the returned window. */
+  offset: number
+  /** Page size of the returned window. */
+  limit: number
   messages: DetailMessage[]
 }
 
@@ -63,6 +74,50 @@ async function api<T>(path: string): Promise<T> {
     throw new Error(body.error ?? response.statusText)
   }
   return (await response.json()) as T
+}
+
+/**
+ * Run `callback` every `intervalMs`, skipping ticks while the tab is hidden
+ * and refreshing once as soon as it becomes visible again - a background tab
+ * must not keep polling the server.
+ */
+function usePolling(callback: () => void, intervalMs: number): void {
+  const latest = useRef(callback)
+  latest.current = callback
+  useEffect(() => {
+    const tick = (): void => {
+      if (!document.hidden) latest.current()
+    }
+    const timer = setInterval(tick, intervalMs)
+    document.addEventListener('visibilitychange', tick)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', tick)
+    }
+  }, [intervalMs])
+}
+
+/**
+ * Props making a table row behave like a button (rows are not focusable or
+ * keyboard-activatable on their own).
+ */
+function clickableRow(onActivate: () => void): {
+  role: 'button'
+  tabIndex: number
+  onClick: () => void
+  onKeyDown: (event: ReactKeyboardEvent<HTMLElement>) => void
+} {
+  return {
+    role: 'button',
+    tabIndex: 0,
+    onClick: onActivate,
+    onKeyDown: event => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault()
+        onActivate()
+      }
+    },
+  }
 }
 
 function formatBytes(bytes: number): string {
@@ -92,6 +147,7 @@ type Route =
   | { view: 'secrets' }
   | { view: 'logs' }
   | { view: 'search' }
+  | { view: 'model' }
   | { view: 'chat' }
 
 function parseRoute(): Route {
@@ -102,6 +158,7 @@ function parseRoute(): Route {
   if (name === 'secrets') return { view: 'secrets' }
   if (name === 'logs') return { view: 'logs' }
   if (name === 'search') return { view: 'search' }
+  if (name === 'model') return { view: 'model' }
   if (name === 'chat') return { view: 'chat' }
   return { view: 'sessions' }
 }
@@ -170,10 +227,34 @@ function renderMarkdown(text: string): { __html: string } {
  * headless and relays its stream-json events, and the next turn resumes the
  * session id the result event named.
  */
+const CHAT_STORAGE_KEY = 'fang-dashboard-chat'
+type PersistedChat = { entries: ChatEntry[]; sessionId: string | null }
+
+/** The last conversation, restored across reloads (empty when storage is unusable). */
+function loadPersistedChat(): PersistedChat {
+  try {
+    const raw = window.localStorage.getItem(CHAT_STORAGE_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<PersistedChat>
+      if (Array.isArray(parsed.entries)) {
+        return {
+          entries: parsed.entries as ChatEntry[],
+          sessionId:
+            typeof parsed.sessionId === 'string' ? parsed.sessionId : null,
+        }
+      }
+    }
+  } catch {
+    // Corrupt or unavailable storage: start fresh.
+  }
+  return { entries: [], sessionId: null }
+}
+
 function ChatView() {
-  const [entries, setEntries] = useState<ChatEntry[]>([])
+  const [restored] = useState(loadPersistedChat)
+  const [entries, setEntries] = useState<ChatEntry[]>(restored.entries)
   const [input, setInput] = useState('')
-  const [sessionId, setSessionId] = useState<string | null>(null)
+  const [sessionId, setSessionId] = useState<string | null>(restored.sessionId)
   const [streaming, setStreaming] = useState<{
     text: string
     tools: string[]
@@ -187,6 +268,18 @@ function ChatView() {
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: 'end' })
   }, [entries, streaming])
+
+  // Persist the conversation (bounded) so a reload resumes it.
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        CHAT_STORAGE_KEY,
+        JSON.stringify({ entries: entries.slice(-200), sessionId }),
+      )
+    } catch {
+      // Storage full or unavailable: the chat still works for this page.
+    }
+  }, [entries, sessionId])
 
   const send = async (): Promise<void> => {
     const prompt = input.trim()
@@ -391,16 +484,19 @@ function ChatView() {
       </div>
       {error && <div className="error">{error}</div>}
       <div className="toolbar">
-        <input
+        <textarea
+          className="composer"
+          rows={2}
           value={input}
           onChange={event => setInput(event.target.value)}
           onKeyDown={event => {
+            // Enter sends, Shift+Enter is a newline.
             if (event.key === 'Enter' && !event.shiftKey) {
               event.preventDefault()
               void send()
             }
           }}
-          placeholder="Message Fang..."
+          placeholder="Message Fang... (Shift+Enter for a new line)"
           disabled={busy}
         />
         {busy ? (
@@ -416,6 +512,11 @@ function ChatView() {
             setSessionId(null)
             setError(null)
             setStreaming(null)
+            try {
+              window.localStorage.removeItem(CHAT_STORAGE_KEY)
+            } catch {
+              // Unavailable storage: nothing was persisted anyway.
+            }
           }}
           disabled={busy}
         >
@@ -432,23 +533,25 @@ const SECTION_LABELS: Record<string, string> = {
   secrets: 'Secrets',
   logs: 'Logs',
   search: 'Search',
+  model: 'Model',
   chat: 'Chat',
 }
 
 const NAV_LINKS: Array<{
-  view: 'sessions' | 'search' | 'secrets' | 'logs' | 'chat'
+  view: 'sessions' | 'search' | 'secrets' | 'logs' | 'model' | 'chat'
   label: string
 }> = [
   { view: 'sessions', label: 'Sessions' },
   { view: 'search', label: 'Search' },
   { view: 'secrets', label: 'Secrets' },
   { view: 'logs', label: 'Logs' },
+  { view: 'model', label: 'Model' },
   { view: 'chat', label: 'Chat' },
 ]
 
 export function App() {
   const route = useRoute()
-  const [health, setHealth] = useState<{ version: string } | null>(null)
+  const [health, setHealth] = useState<{ version: string; home?: string } | null>(null)
   const [online, setOnline] = useState<boolean | null>(null)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [theme, setTheme] = useState<ThemeName>(readStoredTheme)
@@ -528,7 +631,9 @@ export function App() {
           <b>Fang</b> dashboard
         </h1>
         <span className="dim">/ {SECTION_LABELS[active] ?? active}</span>
-        <span className="dim">{health ? `v${health.version}` : ''}</span>
+        <span className="dim" title={health?.home ?? undefined}>
+          {health ? `v${health.version}` : ''}
+        </span>
         <span className="spacer" />
         <button
           className="icon theme-button"
@@ -593,10 +698,14 @@ export function App() {
         </nav>
         <main>
           {route.view === 'sessions' && <SessionsView />}
-          {route.view === 'session' && <SessionDetail id={route.id} />}
+          {route.view === 'session' && (
+            // Keyed: switching sessions resets the paging window.
+            <SessionDetail key={route.id} id={route.id} />
+          )}
           {route.view === 'secrets' && <SecretsView />}
           {route.view === 'logs' && <LogsView />}
           {route.view === 'search' && <SearchView />}
+          {route.view === 'model' && <ModelView />}
           {/* Kept mounted: navigating away (e.g. to the session it named) must
               not drop the conversation or an in-flight turn. */}
           <div hidden={route.view !== 'chat'}>
@@ -644,9 +753,10 @@ function SessionsView() {
 
   useEffect(() => {
     void load()
-    const timer = setInterval(() => void load(), 5000)
-    return () => clearInterval(timer)
   }, [load])
+  usePolling(() => {
+    void load()
+  }, 5000)
 
   const sorted = useMemo(() => {
     const copy = [...(payload?.sessions ?? [])]
@@ -721,9 +831,9 @@ function SessionsView() {
             sorted.map(session => (
               <tr
                 key={session.id}
-                onClick={() => {
+                {...clickableRow(() => {
                   window.location.hash = `#/session/${encodeURIComponent(session.id)}`
-                }}
+                })}
               >
                 <td>{session.title}</td>
                 <td>{session.cwd ?? '-'}</td>
@@ -742,12 +852,16 @@ function SessionsView() {
 function SessionDetail({ id }: { id: string }) {
   const [detail, setDetail] = useState<Detail | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // null = the latest page; a number = the window starting there.
+  const [offset, setOffset] = useState<number | null>(null)
+  const [copied, setCopied] = useState(false)
 
   useEffect(() => {
     let alive = true
-    setDetail(null)
     setError(null)
-    api<Detail>(`/api/sessions/${encodeURIComponent(id)}`)
+    api<Detail>(
+      `/api/sessions/${encodeURIComponent(id)}${offset === null ? '' : `?offset=${offset}`}`,
+    )
       .then(next => {
         if (alive) setDetail(next)
       })
@@ -757,7 +871,18 @@ function SessionDetail({ id }: { id: string }) {
     return () => {
       alive = false
     }
-  }, [id])
+  }, [id, offset])
+
+  const resumeCommand = `fang --resume ${id}`
+  const copyResume = async (): Promise<void> => {
+    try {
+      await navigator.clipboard.writeText(resumeCommand)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1500)
+    } catch {
+      setCopied(false)
+    }
+  }
 
   return (
     <>
@@ -765,6 +890,26 @@ function SessionDetail({ id }: { id: string }) {
         &larr; Sessions
       </a>
       <h2 style={{ margin: '0 0 6px' }}>{id}</h2>
+      <div className="toolbar">
+        <button className="chip" onClick={() => void copyResume()}>
+          {copied ? 'Copied' : 'Copy resume command'}
+        </button>
+        <a className="chip" href={`/api/sessions/${encodeURIComponent(id)}/export`} download>
+          Download transcript
+        </a>
+        {detail && detail.offset > 0 && (
+          <button
+            onClick={() =>
+              setOffset(Math.max(0, detail.offset - detail.limit))
+            }
+          >
+            Load earlier
+          </button>
+        )}
+        {offset !== null && (
+          <button onClick={() => setOffset(null)}>Latest</button>
+        )}
+      </div>
       {detail && (
         <div className="meta">
           <b>{detail.path}</b> &middot; {detail.total} message
@@ -777,7 +922,8 @@ function SessionDetail({ id }: { id: string }) {
       {!detail && !error && <div className="dim">Loading transcript...</div>}
       {detail && detail.messages.length < detail.total && (
         <div className="dim" style={{ marginBottom: 10 }}>
-          Showing the last {detail.messages.length} of {detail.total} messages.
+          Showing messages {detail.offset + 1}-
+          {detail.offset + detail.messages.length} of {detail.total}.
         </div>
       )}
       {detail?.messages.map((message, index) => (
@@ -801,11 +947,32 @@ function SessionDetail({ id }: { id: string }) {
 
 type LogRow = { name: string; size: number; modified: number }
 
+/**
+ * The tail's lines matching `filter` (case-insensitive), or the whole tail
+ * when the filter is empty; null passes through as "not loaded yet".
+ */
+function filteredTail(tail: string | null, filter: string): string | null {
+  if (tail === null || !filter.trim()) return tail
+  const needle = filter.trim().toLowerCase()
+  return tail
+    .split('\n')
+    .filter(line => line.toLowerCase().includes(needle))
+    .join('\n')
+}
+
 function LogsView() {
   const [logs, setLogs] = useState<LogRow[] | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const [tail, setTail] = useState<string | null>(null)
+  const [filter, setFilter] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const tailRef = useRef<HTMLPreElement | null>(null)
+
+  // Keep the newest line in view as the tail grows.
+  useEffect(() => {
+    const element = tailRef.current
+    if (element) element.scrollTop = element.scrollHeight
+  }, [tail, filter])
 
   useEffect(() => {
     let alive = true
@@ -822,28 +989,20 @@ function LogsView() {
   }, [])
 
   // Refresh the selected tail while it is open.
+  const loadTail = useCallback((): void => {
+    if (selected === null) return
+    api<{ text: string }>(`/api/logs/${encodeURIComponent(selected)}`)
+      .then(payload => setTail(payload.text))
+      .catch(failure => setError(errorText(failure)))
+  }, [selected])
   useEffect(() => {
     if (selected === null) {
       setTail(null)
       return
     }
-    let alive = true
-    const load = (): void => {
-      api<{ text: string }>(`/api/logs/${encodeURIComponent(selected)}`)
-        .then(payload => {
-          if (alive) setTail(payload.text)
-        })
-        .catch(failure => {
-          if (alive) setError(errorText(failure))
-        })
-    }
-    load()
-    const timer = setInterval(load, 5000)
-    return () => {
-      alive = false
-      clearInterval(timer)
-    }
-  }, [selected])
+    loadTail()
+  }, [selected, loadTail])
+  usePolling(loadTail, 5000)
 
   return (
     <>
@@ -875,9 +1034,9 @@ function LogsView() {
               <tr
                 key={log.name}
                 className={log.name === selected ? 'selected' : ''}
-                onClick={() =>
-                  setSelected(current => (current === log.name ? null : log.name))
-                }
+                {...clickableRow(() =>
+                  setSelected(current => (current === log.name ? null : log.name)),
+                )}
               >
                 <td>{log.name}</td>
                 <td>{formatAgo(log.modified)}</td>
@@ -889,8 +1048,23 @@ function LogsView() {
       </table>
       {selected !== null && (
         <>
-          <div className="meta" style={{ marginTop: 16 }}>{selected}</div>
-          <pre className="log-tail">{tail ?? 'Loading...'}</pre>
+          <div className="toolbar" style={{ marginTop: 16 }}>
+            <span className="meta" style={{ margin: 0 }}>{selected}</span>
+            <input
+              value={filter}
+              onChange={event => setFilter(event.target.value)}
+              placeholder="Filter lines..."
+              autoComplete="off"
+            />
+            {filter && (
+              <button className="chip" onClick={() => setFilter('')}>
+                Clear
+              </button>
+            )}
+          </div>
+          <pre className="log-tail" ref={tailRef}>
+            {filteredTail(tail, filter) ?? 'Loading...'}
+          </pre>
         </>
       )}
     </>
@@ -908,39 +1082,44 @@ type SearchHit = {
 function SearchView() {
   const [query, setQuery] = useState('')
   const [hits, setHits] = useState<SearchHit[] | null>(null)
+  const [nextOffset, setNextOffset] = useState<number | undefined>(undefined)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  /** Fetch one page; `append` adds it to the current hits (Load more). */
+  const run = useCallback(
+    async (text: string, offset: number, append: boolean): Promise<void> => {
+      setBusy(true)
+      try {
+        const payload = await api<{ results: SearchHit[]; next?: number }>(
+          `/api/search?q=${encodeURIComponent(text)}&limit=20${offset ? `&offset=${offset}` : ''}`,
+        )
+        setHits(previous =>
+          append && previous !== null
+            ? [...previous, ...payload.results]
+            : payload.results,
+        )
+        setNextOffset(typeof payload.next === 'number' ? payload.next : undefined)
+        setError(null)
+      } catch (failure) {
+        setError(errorText(failure))
+      } finally {
+        setBusy(false)
+      }
+    },
+    [],
+  )
 
   useEffect(() => {
     const text = query.trim()
     if (!text) {
       setHits(null)
+      setNextOffset(undefined)
       return
     }
-    let alive = true
-    const timer = setTimeout(() => {
-      setBusy(true)
-      api<{ results: SearchHit[] }>(
-        `/api/search?q=${encodeURIComponent(text)}&limit=20`,
-      )
-        .then(payload => {
-          if (alive) {
-            setHits(payload.results)
-            setError(null)
-          }
-        })
-        .catch(failure => {
-          if (alive) setError(errorText(failure))
-        })
-        .finally(() => {
-          if (alive) setBusy(false)
-        })
-    }, 300)
-    return () => {
-      alive = false
-      clearTimeout(timer)
-    }
-  }, [query])
+    const timer = setTimeout(() => void run(text, 0, false), 300)
+    return () => clearTimeout(timer)
+  }, [query, run])
 
   return (
     <>
@@ -967,24 +1146,184 @@ function SearchView() {
       ) : hits.length === 0 && !busy ? (
         <div className="dim">No matches.</div>
       ) : (
-        hits.map(hit => (
+        hits.map((hit, index) => (
           <div
-            key={hit.sessionId}
+            key={`${hit.sessionId}:${index}`}
             className="hit"
+            role="button"
+            tabIndex={0}
             onClick={() => {
               window.location.hash = `#/session/${encodeURIComponent(hit.sessionId)}`
+            }}
+            onKeyDown={event => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault()
+                window.location.hash = `#/session/${encodeURIComponent(hit.sessionId)}`
+              }
             }}
           >
             <div className="hit-title">{hit.title || hit.sessionId}</div>
             <div className="dim">{hit.directory}</div>
-            {hit.matches.map((match, index) => (
-              <div key={index} className="snippet">
+            {hit.matches.map((match, matchIndex) => (
+              <div key={matchIndex} className="snippet">
                 <span className="dim">{match.type}: </span>
                 {match.snippet}
               </div>
             ))}
           </div>
         ))
+      )}
+      {nextOffset !== undefined && (
+        <button
+          disabled={busy}
+          onClick={() => void run(query.trim(), nextOffset, true)}
+        >
+          Load more
+        </button>
+      )}
+    </>
+  )
+}
+
+type ModelRef = { providerId: string; modelId: string }
+type ModelState = {
+  provider: string
+  model: string
+  baseUrl: string
+  recent: ModelRef[]
+}
+
+/**
+ * The model route: read the active provider/model/base URL and change them.
+ *
+ * Writes go through the same settings layer as the CLI's /model (never a
+ * second config path); provider credentials are deliberately not editable
+ * here - they stay in the CLI or the secret store.
+ */
+function ModelView() {
+  const [state, setState] = useState<ModelState | null>(null)
+  const [provider, setProvider] = useState('')
+  const [model, setModel] = useState('')
+  const [baseUrl, setBaseUrl] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<{ tone: 'ok' | 'bad'; text: string } | null>(null)
+
+  const adopt = useCallback((next: ModelState): void => {
+    setState(next)
+    setProvider(next.provider)
+    setModel(next.model)
+    setBaseUrl(next.baseUrl)
+  }, [])
+
+  useEffect(() => {
+    let alive = true
+    api<ModelState>('/api/model')
+      .then(next => {
+        if (alive) adopt(next)
+      })
+      .catch(failure => {
+        if (alive) setMessage({ tone: 'bad', text: errorText(failure) })
+      })
+    return () => {
+      alive = false
+    }
+  }, [adopt])
+
+  const save = async (patch: {
+    provider?: string
+    model?: string
+    baseUrl?: string
+  }): Promise<void> => {
+    setBusy(true)
+    setMessage(null)
+    try {
+      const response = await fetch('/api/model', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(patch),
+      })
+      const payload = (await response.json()) as ModelState & { error?: string }
+      if (!response.ok) throw new Error(payload.error ?? response.statusText)
+      adopt(payload)
+      setMessage({ tone: 'ok', text: 'Saved. New Fang processes start with this.' })
+    } catch (failure) {
+      setMessage({ tone: 'bad', text: errorText(failure) })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      <h2 style={{ margin: '0 0 6px' }}>Model</h2>
+      <div className="meta">
+        The route new Fang processes start with - the same setting as
+        <code> /model</code>. Provider credentials stay in the CLI or the
+        secret store and are never edited here.
+      </div>
+      {state && (
+        <div className="meta">
+          Active: <b>{state.provider || 'default provider'}</b> &middot;{' '}
+          <b>{state.model || 'default model'}</b>
+          {state.baseUrl ? ` \u00b7 ${state.baseUrl}` : ''}
+        </div>
+      )}
+      <div className="form">
+        <label>
+          <span className="dim">Provider</span>
+          <input
+            value={provider}
+            onChange={event => setProvider(event.target.value)}
+            placeholder="auto"
+            autoComplete="off"
+          />
+        </label>
+        <label>
+          <span className="dim">Model</span>
+          <input
+            value={model}
+            onChange={event => setModel(event.target.value)}
+            placeholder="provider/model"
+            autoComplete="off"
+          />
+        </label>
+        <label>
+          <span className="dim">Base URL</span>
+          <input
+            value={baseUrl}
+            onChange={event => setBaseUrl(event.target.value)}
+            placeholder="https://..."
+            autoComplete="off"
+          />
+        </label>
+        <div>
+          <button
+            disabled={busy}
+            onClick={() => void save({ provider, model, baseUrl })}
+          >
+            Save
+          </button>
+        </div>
+      </div>
+      {message && (
+        <div className={message.tone === 'ok' ? 'dim' : 'error'}>{message.text}</div>
+      )}
+      {state && state.recent.length > 0 && (
+        <>
+          <div className="meta" style={{ marginTop: 16 }}>Recent models</div>
+          {state.recent.map(ref => (
+            <button
+              key={`${ref.providerId}/${ref.modelId}`}
+              className="chip"
+              disabled={busy}
+              onClick={() =>
+                void save({ provider: ref.providerId, model: ref.modelId })
+              }
+            >
+              {ref.providerId}/{ref.modelId}
+            </button>
+          ))}
+        </>
       )}
     </>
   )

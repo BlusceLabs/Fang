@@ -13,6 +13,8 @@ import { readdirSync, readFileSync, statSync } from 'fs'
 import { join } from 'path'
 import { getFangConfigHomeDir } from '../src/utils/envUtils.js'
 import { isLoopbackHostname } from '../src/utils/baseUrl.js'
+import { getFangEnvOverrides, setTokenEnvOverrides } from '../src/utils/fangEnv.js'
+import { addRecentModel, getFavoriteModels, getRecentModels } from '../src/utils/modelPreferences.js'
 import {
   listSecretSummaries,
   redactSecretsText,
@@ -113,6 +115,8 @@ function matchesQuery(session: SessionInfo, query: string): boolean {
 
 const MAX_DETAIL_MESSAGES = 40
 const MAX_MESSAGE_CHARS = 4_000
+/** Cap on one exported transcript file. */
+const MAX_EXPORT_CHARS = 2_000_000
 const SESSION_ID = /^[0-9a-zA-Z-]{1,64}$/
 
 const LOG_NAME = /^[A-Za-z0-9._-]{1,128}\.txt$/
@@ -213,9 +217,17 @@ function messageText(content: unknown): string {
 
 /**
  * One session's transcript, in file order: role, redacted text and timestamp.
- * Read-only; a huge transcript is capped, never streamed whole.
+ * Read-only; a huge transcript is windowed, never streamed whole.
+ *
+ * Without `offset` the window is the LAST page (the most recent messages).
+ * `offset` is a 0-based start index into the transcript and `limit` is
+ * clamped, so `offset=0` reads the beginning and the UI can page backwards.
  */
-async function sessionDetail(sessionId: string): Promise<Response> {
+async function sessionDetail(
+  sessionId: string,
+  offsetParam: string | null,
+  limitParam: string | null,
+): Promise<Response> {
   if (!SESSION_ID.test(sessionId)) {
     return json({ error: 'invalid session id' }, 400)
   }
@@ -223,10 +235,22 @@ async function sessionDetail(sessionId: string): Promise<Response> {
   if (!path) {
     return json({ error: 'session not found' }, 404)
   }
+  const requestedLimit = Number(limitParam ?? MAX_DETAIL_MESSAGES)
+  const limit = Math.min(
+    Math.max(
+      Number.isFinite(requestedLimit) ? Math.trunc(requestedLimit) : MAX_DETAIL_MESSAGES,
+      1,
+    ),
+    MAX_DETAIL_MESSAGES,
+  )
   const loaded = await loadTranscriptFile(path)
   // The Map preserves file order: entries are inserted as lines are read.
   const all = [...loaded.messages.values()]
-  const messages = all.slice(-MAX_DETAIL_MESSAGES).map(raw => {
+  const requestedOffset = Number(offsetParam)
+  const offset = Number.isFinite(requestedOffset) && offsetParam !== null
+    ? Math.min(Math.max(Math.trunc(requestedOffset), 0), all.length)
+    : Math.max(all.length - limit, 0)
+  const messages = all.slice(offset, offset + limit).map(raw => {
     const entry = raw as unknown as {
       type?: string
       message?: { content?: unknown }
@@ -244,7 +268,64 @@ async function sessionDetail(sessionId: string): Promise<Response> {
       sidechain: entry.isSidechain === true,
     }
   })
-  return json({ id: sessionId, path, total: all.length, messages })
+  return json({ id: sessionId, path, total: all.length, offset, limit, messages })
+}
+
+/**
+ * The whole transcript as one redacted Markdown file
+ * (`GET /api/sessions/:id/export`), capped so a huge session cannot stream
+ * unbounded bytes. Read-only.
+ */
+async function exportSession(sessionId: string): Promise<Response> {
+  if (!SESSION_ID.test(sessionId)) {
+    return json({ error: 'invalid session id' }, 400)
+  }
+  const path = findTranscript(sessionId)
+  if (!path) {
+    return json({ error: 'session not found' }, 404)
+  }
+  const loaded = await loadTranscriptFile(path)
+  const all = [...loaded.messages.values()]
+  const lines: string[] = [`# Session ${sessionId}`, '', `Source: ${path}`, '']
+  let size = lines.join('\n').length
+  for (const raw of all) {
+    const entry = raw as unknown as {
+      type?: string
+      message?: { content?: unknown }
+      timestamp?: string
+    }
+    const text = redactSecretsText(messageText(entry.message?.content ?? ''))
+    const block = `## ${entry.type ?? 'unknown'}${entry.timestamp ? ` \u00b7 ${entry.timestamp}` : ''}\n\n${text}\n`
+    if (size + block.length > MAX_EXPORT_CHARS) {
+      lines.push('', '[... export truncated; open the session in Fang for the rest ...]')
+      break
+    }
+    size += block.length
+    lines.push(block)
+  }
+  return new Response(lines.join('\n'), {
+    headers: {
+      'content-type': 'text/markdown; charset=utf-8',
+      'content-disposition': `attachment; filename="fang-session-${sessionId}.md"`,
+      'cache-control': 'no-store',
+      'x-content-type-options': 'nosniff',
+    },
+  })
+}
+
+/**
+ * True when the request is not cross-site: no Origin header, or one naming
+ * this server. A cross-origin page can still POST (CORS hides the reply, not
+ * the side effect), so state-changing routes check this.
+ */
+function isSameOrigin(request: Request): boolean {
+  const origin = request.headers.get('origin')
+  if (origin === null) return true
+  try {
+    return new URL(origin).host === request.headers.get('host')
+  } catch {
+    return false
+  }
 }
 
 /**
@@ -262,17 +343,8 @@ async function chatTurn(request: Request, cliEntry: string): Promise<Response> {
   if (contentType !== 'application/json') {
     return json({ error: 'expected application/json' }, 415)
   }
-  // A cross-origin page can still POST (CORS hides the reply, not the side
-  // effect: a started turn costs tokens), so an Origin, when sent, must be us.
-  const origin = request.headers.get('origin')
-  if (origin !== null) {
-    try {
-      if (new URL(origin).host !== request.headers.get('host')) {
-        return json({ error: 'cross-origin request refused' }, 403)
-      }
-    } catch {
-      return json({ error: 'invalid origin' }, 403)
-    }
+  if (!isSameOrigin(request)) {
+    return json({ error: 'cross-origin request refused' }, 403)
   }
   let body: { prompt?: unknown; sessionId?: unknown }
   try {
@@ -385,6 +457,112 @@ async function searchTranscripts(
 }
 
 /**
+ * The active model route: persisted overrides first, then the process env
+ * (which applyFangEnvOverrides seeds from the same overrides at startup).
+ */
+function modelState(): Record<string, unknown> {
+  const overrides = getFangEnvOverrides()
+  return {
+    provider: overrides.FANG_PROVIDER ?? process.env.FANG_PROVIDER ?? '',
+    model: overrides.FANG_MODEL ?? process.env.FANG_MODEL ?? '',
+    baseUrl: overrides.FANG_BASE_URL ?? process.env.FANG_BASE_URL ?? '',
+    recent: getRecentModels(),
+    favorites: getFavoriteModels(),
+  }
+}
+
+/** At most this many bytes of JSON are accepted for a model update. */
+const MODEL_UPDATE_MAX_BYTES = 4096
+/** Field cap: a provider slug, model id or base URL is far shorter. */
+const MODEL_FIELD_MAX_CHARS = 200
+const MODEL_FIELDS = ['provider', 'model', 'baseUrl'] as const
+
+/**
+ * Update the model route (`POST /api/model`).
+ *
+ * The write goes through the SAME layer the CLI's `/model` uses
+ * (setTokenEnvOverrides, backed by the global config), never a second config
+ * path. Provider credentials are not accepted here: keys never cross into the
+ * dashboard (see web/AGENTS.md).
+ */
+async function updateModel(request: Request): Promise<Response> {
+  const contentType = (request.headers.get('content-type') ?? '')
+    .split(';')[0]!
+    .trim()
+  if (contentType !== 'application/json') {
+    return json({ error: 'expected application/json' }, 415)
+  }
+  if (!isSameOrigin(request)) {
+    return json({ error: 'cross-origin request refused' }, 403)
+  }
+  const declared = Number(request.headers.get('content-length') ?? 0)
+  if (declared > MODEL_UPDATE_MAX_BYTES) {
+    return json({ error: 'body too large' }, 413)
+  }
+  const text = await request.text()
+  if (text.length > MODEL_UPDATE_MAX_BYTES) {
+    return json({ error: 'body too large' }, 413)
+  }
+  let body: Record<string, unknown>
+  try {
+    body = JSON.parse(text) as Record<string, unknown>
+  } catch {
+    return json({ error: 'invalid json' }, 400)
+  }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return json({ error: 'expected a JSON object' }, 400)
+  }
+
+  const update: { FANG_PROVIDER?: string; FANG_MODEL?: string; FANG_BASE_URL?: string } = {}
+  for (const field of MODEL_FIELDS) {
+    const value = body[field]
+    if (value === undefined) continue
+    if (typeof value !== 'string') {
+      return json({ error: `${field} must be a string` }, 400)
+    }
+    const trimmed = value.trim()
+    if (!trimmed || trimmed.length > MODEL_FIELD_MAX_CHARS) {
+      return json(
+        { error: `${field} must be 1-${MODEL_FIELD_MAX_CHARS} characters` },
+        400,
+      )
+    }
+    if (field === 'baseUrl') {
+      try {
+        const parsed = new URL(trimmed)
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+          throw new Error('scheme')
+        }
+      } catch {
+        return json({ error: 'baseUrl must be an http(s) URL' }, 400)
+      }
+    }
+    update[
+      field === 'provider' ? 'FANG_PROVIDER' : field === 'model' ? 'FANG_MODEL' : 'FANG_BASE_URL'
+    ] = trimmed
+  }
+  if (Object.keys(update).length === 0) {
+    return json({ error: 'nothing to update' }, 400)
+  }
+
+  try {
+    setTokenEnvOverrides(update)
+    if (update.FANG_PROVIDER && update.FANG_MODEL) {
+      addRecentModel({
+        providerId: update.FANG_PROVIDER,
+        modelId: update.FANG_MODEL,
+      })
+    }
+  } catch (error) {
+    logForDebugging(`[dashboard] model update failed: ${errorMessage(error)}`, {
+      level: 'error',
+    })
+    return json({ error: errorMessage(error) }, 500)
+  }
+  return json(modelState())
+}
+
+/**
  * Start the dashboard server. Returns synchronously with the bound port.
  */
 export function startDashboard(
@@ -425,10 +603,29 @@ export function startDashboard(
         }
         return await chatTurn(request, cliEntry)
       }
+      if (url.pathname === '/api/model') {
+        if (request.method === 'POST') {
+          return await updateModel(request)
+        }
+        if (request.method === 'GET' || request.method === 'HEAD') {
+          return json(modelState())
+        }
+        return json({ error: 'method not allowed' }, 405)
+      }
       if (request.method !== 'GET' && request.method !== 'HEAD') {
         return json({ error: 'method not allowed' }, 405)
       }
       try {
+        const exported = /^\/api\/sessions\/([^/]+)\/export$/.exec(url.pathname)
+        if (exported) {
+          let id: string
+          try {
+            id = decodeURIComponent(exported[1]!)
+          } catch {
+            return json({ error: 'invalid session id' }, 400)
+          }
+          return await exportSession(id)
+        }
         const detail = /^\/api\/sessions\/([^/]+)$/.exec(url.pathname)
         if (detail) {
           let id: string
@@ -437,7 +634,11 @@ export function startDashboard(
           } catch {
             return json({ error: 'invalid session id' }, 400)
           }
-          return await sessionDetail(id)
+          return await sessionDetail(
+            id,
+            url.searchParams.get('offset'),
+            url.searchParams.get('limit'),
+          )
         }
         const log = /^\/api\/logs\/([^/]+)$/.exec(url.pathname)
         if (log) {
@@ -462,6 +663,8 @@ export function startDashboard(
             return json({
               ok: true,
               version: MACRO.VERSION,
+              // Which Fang home this dashboard serves (profiles make it ambiguous).
+              home: getFangConfigHomeDir(),
               uptimeMs: Date.now() - startedAt,
             })
           case '/api/sessions': {

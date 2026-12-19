@@ -147,3 +147,24 @@ tbody tr:last-child td { border-bottom: none; }
 }
 .menu-button { padding: 4px 10px; }
 .theme-button { padding: 4px 10px; text-transform: uppercase; letter-spacing: .8px; font-size: 12px; }
+
+.chip {
+  margin: 6px 6px 0 0; padding: 4px 10px; border-radius: 999px;
+  font-size: 12px;
+}
+.form { margin: 14px 0; max-width: 560px; }
+.form label { display: block; margin-bottom: 10px; }
+.form label span {
+  display: block; margin-bottom: 4px; font-size: 12px;
+  text-transform: uppercase; letter-spacing: .8px;
+}
+.form input { width: 100%; }
+textarea.composer {
+  flex: 1; min-width: 160px; resize: vertical;
+  background: var(--panel); border: 1px solid var(--border); color: var(--text);
+  padding: 8px 12px; border-radius: 6px; font: inherit; outline: none;
+}
+textarea.composer:focus { border-color: var(--accent); }
+tbody tr:focus-visible, .hit:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: -2px;
+}

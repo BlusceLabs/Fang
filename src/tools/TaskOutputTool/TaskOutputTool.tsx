@@ -22,6 +22,11 @@ import { countCharInString } from '../../utils/stringUtils.js'
 import { getTaskOutput } from '../../utils/task/diskOutput.js'
 import { updateTaskState } from '../../utils/task/framework.js'
 import { formatTaskOutput } from '../../utils/task/outputFormatting.js'
+import {
+  createWaitPolicy,
+  shouldPromote,
+  waitStopNote,
+} from '../../tasks/waitPolicy.js'
 import type { ThemeName } from '../../utils/theme.js'
 import { AgentPromptDisplay, AgentResponseDisplay } from '../AgentTool/UI.js'
 import BashToolResultMessage from '../BashTool/BashToolResultMessage.js'
@@ -62,6 +67,18 @@ type TaskOutput = {
 type TaskOutputToolOutput = {
   retrieval_status: 'success' | 'timeout' | 'not_ready'
   task: TaskOutput | null
+  /** Guidance when the task has been checked repeatedly with no new output. */
+  note?: string
+}
+
+// Counts consecutive waits/polls with no new output per task, so a silent
+// running process isn't checked again and again one model turn at a time.
+const waitPolicy = createWaitPolicy()
+
+/** The stop note once repeated unchanged waits justify it. */
+function waitNote(taskId: string, output: string): string | undefined {
+  const unchanged = waitPolicy.observe(taskId, output.length)
+  return shouldPromote(unchanged) ? waitStopNote(taskId) : undefined
 }
 
 // Re-export Progress from centralized types to break import cycles
@@ -268,10 +285,13 @@ export const TaskOutputTool: Tool<InputSchema, TaskOutputToolOutput> =
             },
           }
         }
+        const pendingTask = await getTaskOutputData(task)
+        const note = waitNote(task_id, pendingTask.output)
         return {
           data: {
             retrieval_status: 'not_ready' as const,
-            task: await getTaskOutputData(task),
+            task: pendingTask,
+            ...(note !== undefined && { note }),
           },
         }
       }
@@ -296,6 +316,7 @@ export const TaskOutputTool: Tool<InputSchema, TaskOutputToolOutput> =
       )
 
       if (!completedTask) {
+        waitPolicy.forget(task_id)
         return {
           data: {
             retrieval_status: 'timeout' as const,
@@ -308,10 +329,13 @@ export const TaskOutputTool: Tool<InputSchema, TaskOutputToolOutput> =
         completedTask.status === 'running' ||
         completedTask.status === 'pending'
       ) {
+        const pendingTask = await getTaskOutputData(completedTask)
+        const note = waitNote(task_id, pendingTask.output)
         return {
           data: {
             retrieval_status: 'timeout' as const,
-            task: await getTaskOutputData(completedTask),
+            task: pendingTask,
+            ...(note !== undefined && { note }),
           },
         }
       }
@@ -321,6 +345,7 @@ export const TaskOutputTool: Tool<InputSchema, TaskOutputToolOutput> =
         ...t,
         notified: true,
       }))
+      waitPolicy.forget(task_id)
 
       return {
         data: {
@@ -357,6 +382,10 @@ export const TaskOutputTool: Tool<InputSchema, TaskOutputToolOutput> =
         if (data.task.error) {
           parts.push(`<error>${data.task.error}</error>`)
         }
+      }
+
+      if (data.note) {
+        parts.push(`<note>${data.note}</note>`)
       }
 
       return {

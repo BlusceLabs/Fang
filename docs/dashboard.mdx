@@ -13,6 +13,7 @@ fang dashboard --port 9119 --no-open
 | Search | full-text search across transcripts, with match snippets (the CLI's own search engine) |
 | Secrets | secret names and scopes only - values are never sent to the page or logged |
 | Logs | debug logs in this home, with a redacted, auto-refreshing tail |
+| Model | the active provider/model/base URL, editable (the same setting as `/model`); recent models are one click away |
 | Chat | a chat that runs the real CLI headless (`fang -p ... --output-format stream-json`) and resumes the same session across turns |
 
 ## Security
@@ -35,6 +36,7 @@ The page is React (`web/App.tsx`), bundled by Bun from `web/index.html` - there 
 | `GET /api/secrets` | secret names and scopes |
 | `GET /api/logs`, `GET /api/logs/:name` | debug logs and a redacted tail |
 | `GET /api/search?q=` | transcript search results |
+| `GET /api/model`, `POST /api/model` | the active provider/model/base URL, and updating it |
 | `POST /api/chat` | `{ prompt, sessionId? }` - relays the CLI's stream-json events as NDJSON |
 
 See [tools](./tools.mdx) for the tools the chat turns can use, and [policies](./policies.mdx) for the permission model they run under.
