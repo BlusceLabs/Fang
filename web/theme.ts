@@ -85,9 +85,16 @@ export const THEME_STORAGE_KEY = 'fang-dashboard-theme'
 export function readStoredTheme(): ThemeName {
   try {
     const stored = window.localStorage.getItem(THEME_STORAGE_KEY)
-    return stored === 'light' ? 'light' : 'dark'
+    if (stored === 'light' || stored === 'dark') return stored
   } catch {
     // localStorage can be unavailable (private browsing, embedded views).
+  }
+  // Nothing stored yet: follow the OS preference.
+  try {
+    return window.matchMedia('(prefers-color-scheme: light)').matches
+      ? 'light'
+      : 'dark'
+  } catch {
     return 'dark'
   }
 }

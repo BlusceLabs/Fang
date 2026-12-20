@@ -14,7 +14,7 @@ import { join } from 'path'
 import { getFangConfigHomeDir } from '../src/utils/envUtils.js'
 import { isLoopbackHostname } from '../src/utils/baseUrl.js'
 import { getFangEnvOverrides, setTokenEnvOverrides } from '../src/utils/fangEnv.js'
-import { addRecentModel, getFavoriteModels, getRecentModels } from '../src/utils/modelPreferences.js'
+import { addRecentModel, getFavoriteModels, getRecentModels, toggleFavoriteModel } from '../src/utils/modelPreferences.js'
 import {
   listSecretSummaries,
   redactSecretsText,
@@ -151,6 +151,38 @@ function listLogs(): Response {
   return json({ logs: logs.slice(0, 50) })
 }
 
+/** Cap on one exported log file. */
+const MAX_LOG_EXPORT_BYTES = 5 * 1024 * 1024
+
+/**
+ * A whole debug log as a redacted text attachment
+ * (`GET /api/logs/:name/export`), capped at 5 MB.
+ */
+function exportLog(name: string): Response {
+  if (!LOG_NAME.test(name)) {
+    return json({ error: 'invalid log name' }, 400)
+  }
+  let raw: string
+  try {
+    raw = readFileSync(join(debugLogsDir(), name), 'utf8')
+  } catch {
+    return json({ error: 'log not found' }, 404)
+  }
+  const capped =
+    raw.length > MAX_LOG_EXPORT_BYTES ? raw.slice(0, MAX_LOG_EXPORT_BYTES) : raw
+  const text =
+    redactSecretsText(capped) +
+    (raw.length > capped.length ? '\n[... log truncated at the export cap ...]\n' : '')
+  return new Response(text, {
+    headers: {
+      'content-type': 'text/plain; charset=utf-8',
+      'content-disposition': `attachment; filename="${name}"`,
+      'cache-control': 'no-store',
+      'x-content-type-options': 'nosniff',
+    },
+  })
+}
+
 /** The tail of one log, secret-redacted. The name is validated before it joins a path. */
 function readLog(name: string): Response {
   if (!LOG_NAME.test(name)) {
@@ -227,6 +259,7 @@ async function sessionDetail(
   sessionId: string,
   offsetParam: string | null,
   limitParam: string | null,
+  aroundParam: string | null = null,
 ): Promise<Response> {
   if (!SESSION_ID.test(sessionId)) {
     return json({ error: 'invalid session id' }, 400)
@@ -246,10 +279,21 @@ async function sessionDetail(
   const loaded = await loadTranscriptFile(path)
   // The Map preserves file order: entries are inserted as lines are read.
   const all = [...loaded.messages.values()]
+  let offset: number
   const requestedOffset = Number(offsetParam)
-  const offset = Number.isFinite(requestedOffset) && offsetParam !== null
-    ? Math.min(Math.max(Math.trunc(requestedOffset), 0), all.length)
-    : Math.max(all.length - limit, 0)
+  if (offsetParam !== null) {
+    offset = Number.isFinite(requestedOffset)
+      ? Math.min(Math.max(Math.trunc(requestedOffset), 0), all.length)
+      : Math.max(all.length - limit, 0)
+  } else if (aroundParam !== null) {
+    // Open the window centered on a specific message (a search hit).
+    const index = all.findIndex(
+      raw => (raw as unknown as { uuid?: string }).uuid === aroundParam,
+    )
+    offset = index >= 0 ? Math.max(0, index - Math.floor(limit / 2)) : Math.max(all.length - limit, 0)
+  } else {
+    offset = Math.max(all.length - limit, 0)
+  }
   const messages = all.slice(offset, offset + limit).map(raw => {
     const entry = raw as unknown as {
       type?: string
@@ -364,7 +408,16 @@ async function chatTurn(request: Request, cliEntry: string): Promise<Response> {
     return json({ error: 'invalid session id' }, 400)
   }
 
-  const args = [cliEntry, '-p', prompt, '--output-format', 'stream-json']
+  const args = [
+    cliEntry,
+    '-p',
+    prompt,
+    '--output-format',
+    'stream-json',
+    // Token-level text deltas (`stream_event` records), so the page streams
+    // as the model writes rather than per completed message.
+    '--include-partial-messages',
+  ]
   if (typeof sessionId === 'string') {
     args.push('--resume', sessionId)
   }
@@ -563,6 +616,41 @@ async function updateModel(request: Request): Promise<Response> {
 }
 
 /**
+ * Toggle a model favorite (`POST /api/model/favorite`):
+ * `{ provider, model }` -> the new model state.
+ *
+ * Goes through `toggleFavoriteModel`, the same preferences layer the CLI's
+ * model picker uses.
+ */
+async function toggleFavorite(request: Request): Promise<Response> {
+  if (!isSameOrigin(request)) {
+    return json({ error: 'cross-origin request refused' }, 403)
+  }
+  let body: { provider?: unknown; model?: unknown }
+  try {
+    body = (await request.json()) as typeof body
+  } catch {
+    return json({ error: 'invalid json' }, 400)
+  }
+  const provider = typeof body.provider === 'string' ? body.provider.trim() : ''
+  const model = typeof body.model === 'string' ? body.model.trim() : ''
+  if (
+    !provider ||
+    !model ||
+    provider.length > MODEL_FIELD_MAX_CHARS ||
+    model.length > MODEL_FIELD_MAX_CHARS
+  ) {
+    return json({ error: 'provider and model are required' }, 400)
+  }
+  try {
+    toggleFavoriteModel({ providerId: provider, modelId: model })
+  } catch (error) {
+    return json({ error: errorMessage(error) }, 500)
+  }
+  return json(modelState())
+}
+
+/**
  * Start the dashboard server. Returns synchronously with the bound port.
  */
 export function startDashboard(
@@ -603,6 +691,12 @@ export function startDashboard(
         }
         return await chatTurn(request, cliEntry)
       }
+      if (url.pathname === '/api/model/favorite') {
+        if (request.method !== 'POST') {
+          return json({ error: 'method not allowed' }, 405)
+        }
+        return await toggleFavorite(request)
+      }
       if (url.pathname === '/api/model') {
         if (request.method === 'POST') {
           return await updateModel(request)
@@ -638,7 +732,18 @@ export function startDashboard(
             id,
             url.searchParams.get('offset'),
             url.searchParams.get('limit'),
+            url.searchParams.get('around'),
           )
+        }
+        const exportedLog = /^\/api\/logs\/([^/]+)\/export$/.exec(url.pathname)
+        if (exportedLog) {
+          let name: string
+          try {
+            name = decodeURIComponent(exportedLog[1]!)
+          } catch {
+            return json({ error: 'invalid log name' }, 400)
+          }
+          return exportLog(name)
         }
         const log = /^\/api\/logs\/([^/]+)$/.exec(url.pathname)
         if (log) {

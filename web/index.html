@@ -7,10 +7,16 @@
     <link rel="stylesheet" href="./style.css" />
     <script>
       // Pre-apply the stored theme before the bundle loads: no flash of the
-      // default palette. Keep the key in sync with web/theme.ts.
+      // default palette. With nothing stored, follow the OS preference.
+      // Keep the key in sync with web/theme.ts.
       try {
+        var stored = localStorage.getItem('fang-dashboard-theme')
         document.documentElement.dataset.theme =
-          localStorage.getItem('fang-dashboard-theme') === 'light' ? 'light' : 'dark'
+          stored === 'light' || stored === 'dark'
+            ? stored
+            : matchMedia('(prefers-color-scheme: light)').matches
+              ? 'light'
+              : 'dark'
       } catch {}
     </script>
   </head>

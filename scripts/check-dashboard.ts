@@ -348,6 +348,26 @@ try {
       `${seeded.url}/api/sessions/${sessionId}?limit=1000`,
     ).then(r => r.json())) as Page
     check('an oversized limit is clamped', bigLimit.limit === 40)
+    const aroundFirst = (await fetch(
+      `${seeded.url}/api/sessions/${sessionId}?around=u1&limit=1`,
+    ).then(r => r.json())) as Page
+    check(
+      'around opens the window at the message',
+      aroundFirst.offset === 0 && aroundFirst.messages[0]?.role === 'user',
+      JSON.stringify({ offset: aroundFirst.offset, role: aroundFirst.messages[0]?.role }),
+    )
+    const aroundUnknown = (await fetch(
+      `${seeded.url}/api/sessions/${sessionId}?around=no-such-message&limit=1`,
+    ).then(r => r.json())) as Page
+    check(
+      'an unknown around falls back to the latest page',
+      aroundUnknown.offset === 1 && aroundUnknown.messages[0]?.role === 'assistant',
+      String(aroundUnknown.offset),
+    )
+    const offsetWins = (await fetch(
+      `${seeded.url}/api/sessions/${sessionId}?around=u1&offset=1&limit=1`,
+    ).then(r => r.json())) as Page
+    check('an explicit offset wins over around', offsetWins.offset === 1)
 
     // -- transcript export ---------------------------------------------------
     const exported = await fetch(`${seeded.url}/api/sessions/${sessionId}/export`)
@@ -423,6 +443,25 @@ try {
     check(
       'an unknown log is 404',
       (await fetch(`${seeded.url}/api/logs/nope.txt`)).status === 404,
+    )
+    const exportedLog = await fetch(`${seeded.url}/api/logs/session.txt/export`)
+    const exportedBody = await exportedLog.text()
+    check(
+      'a whole log is exported as an attachment',
+      exportedLog.status === 200 &&
+        (exportedLog.headers.get('content-disposition') ?? '').includes(
+          'session.txt',
+        ),
+      exportedLog.headers.get('content-disposition') ?? '',
+    )
+    check('the export is redacted', !exportedBody.includes(secretValue), exportedBody.slice(0, 60))
+    check(
+      'an invalid log export is 400',
+      (await fetch(`${seeded.url}/api/logs/bad%20name/export`)).status === 400,
+    )
+    check(
+      'an unknown log export is 404',
+      (await fetch(`${seeded.url}/api/logs/nope.txt/export`)).status === 404,
     )
 
     // -- model route -------------------------------------------------------
@@ -508,6 +547,36 @@ try {
       (await postModel(JSON.stringify({ baseUrl: 'https://ok.example/v1' }), { origin: seeded.url })).status === 200,
     )
 
+    // -- favorites ---------------------------------------------------------
+    const postFavorite = (body: string): Promise<Response> =>
+      fetch(`${seeded.url}/api/model/favorite`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body,
+      })
+    const favorited = (await postFavorite(
+      JSON.stringify({ provider: 'openrouter', model: 'anthropic/sonnet-4-6' }),
+    ).then(r => r.json())) as { favorites: Array<{ providerId: string; modelId: string }> }
+    check(
+      'a favorite is recorded',
+      favorited.favorites.some(
+        ref => ref.providerId === 'openrouter' && ref.modelId === 'anthropic/sonnet-4-6',
+      ),
+      JSON.stringify(favorited.favorites),
+    )
+    const unfavorited = (await postFavorite(
+      JSON.stringify({ provider: 'openrouter', model: 'anthropic/sonnet-4-6' }),
+    ).then(r => r.json())) as { favorites: unknown[] }
+    check('toggling again removes it', unfavorited.favorites.length === 0)
+    check(
+      'a favorite needs both fields',
+      (await postFavorite(JSON.stringify({ provider: 'openrouter' }))).status === 400,
+    )
+    check(
+      'GET on the favorite route is refused',
+      (await fetch(`${seeded.url}/api/model/favorite`)).status === 405,
+    )
+
     // -- full-text search --------------------------------------------------
     const found = (await fetch(`${seeded.url}/api/search?q=login`).then(r =>
       r.json(),
@@ -551,6 +620,7 @@ try {
       'const args = process.argv.slice(2)',
       "const promptIndex = args.indexOf('-p')",
       "const prompt = promptIndex >= 0 ? (args[promptIndex + 1] ?? '') : ''",
+      "console.log(JSON.stringify({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'partial' } } }))",
       "console.log(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: 'echo: ' + prompt }] } }))",
       "console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id: 'stub-session', result: args.join(' ') }))",
     ].join('\n'),
@@ -597,6 +667,14 @@ try {
         turn.body.includes('echo: hello') &&
         turn.body.includes('stub-session'),
       turn.body.slice(0, 140),
+    )
+    check(
+      'partial-message streaming is requested',
+      turn.body.includes('--include-partial-messages'),
+    )
+    check(
+      'stream_event records are relayed',
+      turn.body.includes('"type":"stream_event"') && turn.body.includes('text_delta'),
     )
     const resumed = await postChat(
       null,

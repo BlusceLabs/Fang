@@ -6,15 +6,18 @@
  * no Vite or other build tool.
  */
 import {
+  Component,
   useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
 } from 'react'
 import { marked } from 'marked'
 import xss from 'xss'
+import { createTwoFilesPatch } from 'diff'
 import {
   applyFontOverride,
   FONT_CHOICES,
@@ -35,6 +38,7 @@ type SessionRow = {
   title: string
   cwd?: string
   branch?: string
+  tag?: string
   size: number
   createdAt?: number
   lastModified: number
@@ -74,6 +78,33 @@ async function api<T>(path: string): Promise<T> {
     throw new Error(body.error ?? response.statusText)
   }
   return (await response.json()) as T
+}
+
+/**
+ * Catches a render error in one view so the rest of the dashboard (nav,
+ * theme) keeps working. Keyed by route at its call site, so navigating away
+ * resets it.
+ */
+class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
+  state: { error: Error | null } = { error: null }
+
+  static getDerivedStateFromError(error: Error): { error: Error } {
+    return { error }
+  }
+
+  render(): ReactNode {
+    if (this.state.error !== null) {
+      return (
+        <div className="error">
+          This view failed to render: {this.state.error.message}
+          <div style={{ marginTop: 8 }}>
+            <button onClick={() => this.setState({ error: null })}>Try again</button>
+          </div>
+        </div>
+      )
+    }
+    return this.props.children
+  }
 }
 
 /**
@@ -120,6 +151,97 @@ function clickableRow(onActivate: () => void): {
   }
 }
 
+type PaletteAction = { label: string; hint?: string; run: () => void }
+
+/**
+ * Ctrl/Cmd+K command palette: fuzzy-filter the actions and run one with
+ * Enter (or click). Escape closes it.
+ */
+function CommandPalette({
+  actions,
+  onClose,
+}: {
+  actions: PaletteAction[]
+  onClose: () => void
+}) {
+  const [filter, setFilter] = useState('')
+  const [index, setIndex] = useState(0)
+  const inputRef = useRef<HTMLInputElement | null>(null)
+
+  useEffect(() => {
+    inputRef.current?.focus()
+  }, [])
+
+  const matches = useMemo(() => {
+    const needle = filter.trim().toLowerCase()
+    if (!needle) return actions
+    return actions.filter(action =>
+      `${action.label} ${action.hint ?? ''}`.toLowerCase().includes(needle),
+    )
+  }, [actions, filter])
+  const active = Math.min(index, Math.max(matches.length - 1, 0))
+
+  const run = (action: PaletteAction | undefined): void => {
+    if (!action) return
+    onClose()
+    action.run()
+  }
+
+  return (
+    <div className="palette-backdrop" onClick={onClose}>
+      <div
+        className="palette"
+        role="dialog"
+        aria-label="Command palette"
+        onClick={event => event.stopPropagation()}
+      >
+        <input
+          ref={inputRef}
+          value={filter}
+          placeholder="Jump to a view or run an action..."
+          autoComplete="off"
+          onChange={event => {
+            setFilter(event.target.value)
+            setIndex(0)
+          }}
+          onKeyDown={event => {
+            if (event.key === 'Escape') {
+              event.preventDefault()
+              onClose()
+            } else if (event.key === 'ArrowDown') {
+              event.preventDefault()
+              setIndex(current => Math.min(current + 1, matches.length - 1))
+            } else if (event.key === 'ArrowUp') {
+              event.preventDefault()
+              setIndex(current => Math.max(current - 1, 0))
+            } else if (event.key === 'Enter') {
+              event.preventDefault()
+              run(matches[active])
+            }
+          }}
+        />
+        <ul>
+          {matches.length === 0 ? (
+            <li className="dim">No matching action.</li>
+          ) : (
+            matches.map((action, position) => (
+              <li
+                key={action.label}
+                className={position === active ? 'active' : ''}
+                onMouseEnter={() => setIndex(position)}
+                onClick={() => run(action)}
+              >
+                {action.label}
+                {action.hint && <span className="dim"> {action.hint}</span>}
+              </li>
+            ))
+          )}
+        </ul>
+      </div>
+    </div>
+  )
+}
+
 function formatBytes(bytes: number): string {
   if (!bytes) return '0 B'
   const units = ['B', 'KB', 'MB', 'GB', 'TB']
@@ -143,7 +265,7 @@ function formatAgo(timestamp?: number): string {
 
 type Route =
   | { view: 'sessions' }
-  | { view: 'session'; id: string }
+  | { view: 'session'; id: string; around?: string }
   | { view: 'secrets' }
   | { view: 'logs' }
   | { view: 'search' }
@@ -153,7 +275,9 @@ type Route =
 function parseRoute(): Route {
   const [name, ...rest] = window.location.hash.replace(/^#\/?/, '').split('/')
   if (name === 'session' && rest.length > 0) {
-    return { view: 'session', id: decodeURIComponent(rest.join('/')) }
+    // #/session/<id>/<messageId> opens around a search hit.
+    const around = rest.length > 1 ? decodeURIComponent(rest.slice(1).join('/')) : undefined
+    return { view: 'session', id: decodeURIComponent(rest[0]!), ...(around ? { around } : {}) }
   }
   if (name === 'secrets') return { view: 'secrets' }
   if (name === 'logs') return { view: 'logs' }
@@ -177,7 +301,7 @@ function errorText(failure: unknown): string {
   return failure instanceof Error ? failure.message : String(failure)
 }
 
-type ToolResult = { name: string; text: string }
+type ToolResult = { name: string; text: string; input?: unknown }
 
 type ChatEntry = {
   role: 'user' | 'assistant'
@@ -228,7 +352,22 @@ function renderMarkdown(text: string): { __html: string } {
  * session id the result event named.
  */
 const CHAT_STORAGE_KEY = 'fang-dashboard-chat'
+const HISTORY_STORAGE_KEY = 'fang-dashboard-chat-history'
+const MAX_PROMPT_HISTORY = 50
 type PersistedChat = { entries: ChatEntry[]; sessionId: string | null }
+
+/** Recent submitted prompts, newest last (empty when storage is unusable). */
+function loadPromptHistory(): string[] {
+  try {
+    const raw = window.localStorage.getItem(HISTORY_STORAGE_KEY)
+    const parsed = raw ? (JSON.parse(raw) as unknown) : null
+    return Array.isArray(parsed)
+      ? parsed.filter((item): item is string => typeof item === 'string')
+      : []
+  } catch {
+    return []
+  }
+}
 
 /** The last conversation, restored across reloads (empty when storage is unusable). */
 function loadPersistedChat(): PersistedChat {
@@ -264,6 +403,55 @@ function ChatView() {
   const [error, setError] = useState<string | null>(null)
   const abort = useRef<AbortController | null>(null)
   const bottom = useRef<HTMLDivElement | null>(null)
+  /** The last submitted prompt, resent by Retry. */
+  const lastPrompt = useRef('')
+  /** Submitted prompts, newest last; -1 while composing a new one. */
+  const historyRef = useRef<string[]>(loadPromptHistory())
+  const [historyIndex, setHistoryIndex] = useState(-1)
+  const [copiedAt, setCopiedAt] = useState<number | null>(null)
+  /** The active model route and the choices around it, shown in the header line. */
+  const [modelRoute, setModelRoute] = useState('')
+  const [modelChoices, setModelChoices] = useState<ModelState | null>(null)
+
+  useEffect(() => {
+    let alive = true
+    api<ModelState>('/api/model')
+      .then(next => {
+        if (!alive) return
+        setModelChoices(next)
+        if (next.provider || next.model) {
+          setModelRoute([next.provider, next.model].filter(Boolean).join('/'))
+        }
+      })
+      .catch(() => {
+        // The route line is informational; the chat works without it.
+      })
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  /** Switch the route for new turns (same settings layer as the Model view). */
+  const changeModel = async (value: string): Promise<void> => {
+    const slash = value.indexOf('/')
+    if (slash <= 0) return
+    const provider = value.slice(0, slash)
+    const model = value.slice(slash + 1)
+    try {
+      const response = await fetch('/api/model', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ provider, model }),
+      })
+      const payload = (await response.json()) as ModelState & { error?: string }
+      if (!response.ok) throw new Error(payload.error ?? response.statusText)
+      setModelChoices(payload)
+      setModelRoute([payload.provider, payload.model].filter(Boolean).join('/'))
+      setError(null)
+    } catch (failure) {
+      setError(errorText(failure))
+    }
+  }
 
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: 'end' })
@@ -281,10 +469,25 @@ function ChatView() {
     }
   }, [entries, sessionId])
 
-  const send = async (): Promise<void> => {
-    const prompt = input.trim()
+  const send = async (promptOverride?: string): Promise<void> => {
+    const prompt = (promptOverride ?? input).trim()
     if (!prompt || busy) return
-    setInput('')
+    lastPrompt.current = prompt
+    // Prompt history: skip a consecutive repeat, keep it bounded.
+    const history = historyRef.current
+    if (history[history.length - 1] !== prompt) {
+      historyRef.current = [...history, prompt].slice(-MAX_PROMPT_HISTORY)
+      try {
+        window.localStorage.setItem(
+          HISTORY_STORAGE_KEY,
+          JSON.stringify(historyRef.current),
+        )
+      } catch {
+        // Unavailable storage: history lasts for this page.
+      }
+    }
+    setHistoryIndex(-1)
+    if (promptOverride === undefined) setInput('')
     setError(null)
     setBusy(true)
     setEntries(previous => [
@@ -294,12 +497,17 @@ function ChatView() {
     const controller = new AbortController()
     abort.current = controller
     let text = ''
+    // Live text deltas of the message being streamed. Kept apart from
+    // ``text`` (complete messages) so the final message does not double-count
+    // what was already shown, and reset when it arrives.
+    let live = ''
     let tools: string[] = []
     let results: ToolResult[] = []
     let meta: string | undefined
     const callNames = new Map<string, string>()
+    const callInputs = new Map<string, unknown>()
     const publish = (): void =>
-      setStreaming({ text, tools: [...tools], results: [...results] })
+      setStreaming({ text: text + live, tools: [...tools], results: [...results] })
     try {
       const response = await fetch('/api/chat', {
         method: 'POST',
@@ -328,12 +536,17 @@ function ChatView() {
           if (!line) continue
           let event: {
             type?: string
+            event?: {
+              type?: string
+              delta?: { type?: string; text?: string }
+            }
             message?: {
               content?: Array<{
                 type?: string
                 text?: string
                 name?: string
                 id?: string
+                input?: unknown
                 tool_use_id?: string
                 content?: unknown
               }>
@@ -355,8 +568,24 @@ function ChatView() {
                 text += (text ? '\n' : '') + block.text
               } else if (block.type === 'tool_use' && block.name) {
                 tools = [...tools, block.name]
-                if (block.id) callNames.set(block.id, block.name)
+                if (block.id) {
+                  callNames.set(block.id, block.name)
+                  callInputs.set(block.id, block.input)
+                }
               }
+              publish()
+            }
+            // The complete message supersedes its streamed deltas.
+            live = ''
+            publish()
+          } else if (event.type === 'stream_event') {
+            const delta = event.event?.delta
+            if (
+              event.event?.type === 'content_block_delta' &&
+              delta?.type === 'text_delta' &&
+              delta.text
+            ) {
+              live += delta.text
               publish()
             }
           } else if (event.type === 'user') {
@@ -367,6 +596,7 @@ function ChatView() {
                   {
                     name: callNames.get(block.tool_use_id) ?? 'tool',
                     text: toolResultText(block.content),
+                    input: callInputs.get(block.tool_use_id),
                   },
                 ]
                 publish()
@@ -399,6 +629,10 @@ function ChatView() {
         setError(errorText(failure))
       }
     } finally {
+      // A stream cut before its final message keeps the deltas it showed.
+      if (live) {
+        text += live
+      }
       if (text || tools.length > 0 || results.length > 0) {
         setEntries(previous => [
           ...previous,
@@ -425,6 +659,36 @@ function ChatView() {
             </a>
           </>
         ) : null}
+        {modelChoices ? (
+          <>
+            {' '}
+            &middot; model{' '}
+            <select
+              value={modelRoute}
+              title="Model for new turns"
+              onChange={event => void changeModel(event.target.value)}
+            >
+              {!modelRoute && <option value="">default</option>}
+              {[...new Set([
+                modelRoute,
+                ...modelChoices.favorites.map(ref => `${ref.providerId}/${ref.modelId}`),
+                ...modelChoices.recent.map(ref => `${ref.providerId}/${ref.modelId}`),
+              ])]
+                .filter(Boolean)
+                .map(route => (
+                  <option key={route} value={route}>
+                    {route}
+                  </option>
+                ))}
+            </select>{' '}
+            <a href="#/model" className="dim">manage</a>
+          </>
+        ) : modelRoute ? (
+          <>
+            {' '}
+            &middot; model <b>{modelRoute}</b>
+          </>
+        ) : null}
         . It uses the same tools and permissions as a terminal session.
       </div>
       <div className="chat">
@@ -437,6 +701,25 @@ function ChatView() {
               {entry.role}
               {entry.tools.length > 0 ? ` \u00b7 ${entry.tools.join(', ')}` : ''}
               {entry.meta ? ` \u00b7 ${entry.meta}` : ''}
+              {entry.role === 'assistant' && entry.text && (
+                <>
+                  {' '}
+                  <button
+                    className="chip"
+                    onClick={() => {
+                      void navigator.clipboard
+                        .writeText(entry.text)
+                        .then(() => {
+                          setCopiedAt(index)
+                          setTimeout(() => setCopiedAt(null), 1500)
+                        })
+                        .catch(() => setCopiedAt(null))
+                    }}
+                  >
+                    {copiedAt === index ? 'Copied' : 'Copy'}
+                  </button>
+                </>
+              )}
             </div>
             {entry.role === 'assistant' ? (
               <div
@@ -450,6 +733,7 @@ function ChatView() {
             {entry.results.map((result, resultIndex) => (
               <details key={resultIndex} className="tool-result">
                 <summary>{result.name}</summary>
+                {isEditInput(result.input) && <DiffBlock input={result.input} />}
                 <pre>{result.text}</pre>
               </details>
             ))}
@@ -475,6 +759,7 @@ function ChatView() {
             {streaming.results.map((result, resultIndex) => (
               <details key={resultIndex} className="tool-result">
                 <summary>{result.name}</summary>
+                {isEditInput(result.input) && <DiffBlock input={result.input} />}
                 <pre>{result.text}</pre>
               </details>
             ))}
@@ -482,18 +767,57 @@ function ChatView() {
         )}
         <div ref={bottom} />
       </div>
-      {error && <div className="error">{error}</div>}
+      {error && (
+        <div className="error">
+          {error}{' '}
+          {lastPrompt.current !== '' && (
+            <button
+              className="chip"
+              disabled={busy}
+              onClick={() => void send(lastPrompt.current)}
+            >
+              Retry
+            </button>
+          )}
+        </div>
+      )}
       <div className="toolbar">
         <textarea
           className="composer"
           rows={2}
           value={input}
-          onChange={event => setInput(event.target.value)}
+          onChange={event => {
+            setInput(event.target.value)
+            // Auto-grow up to a cap, then scroll inside the box.
+            const element = event.target
+            element.style.height = 'auto'
+            element.style.height = `${Math.min(element.scrollHeight, 240)}px`
+          }}
           onKeyDown={event => {
             // Enter sends, Shift+Enter is a newline.
             if (event.key === 'Enter' && !event.shiftKey) {
               event.preventDefault()
               void send()
+              return
+            }
+            // Up/Down walk the prompt history (only at the edges, so normal
+            // editing inside a multi-line draft is untouched).
+            const history = historyRef.current
+            if (event.key === 'ArrowUp' && input === '' && history.length > 0) {
+              event.preventDefault()
+              const next = historyIndex < 0 ? history.length - 1 : Math.max(0, historyIndex - 1)
+              setHistoryIndex(next)
+              setInput(history[next] ?? '')
+            } else if (event.key === 'ArrowDown' && historyIndex >= 0) {
+              event.preventDefault()
+              const next = historyIndex + 1
+              if (next >= history.length) {
+                setHistoryIndex(-1)
+                setInput('')
+              } else {
+                setHistoryIndex(next)
+                setInput(history[next] ?? '')
+              }
             }
           }}
           placeholder="Message Fang... (Shift+Enter for a new line)"
@@ -554,6 +878,7 @@ export function App() {
   const [health, setHealth] = useState<{ version: string; home?: string } | null>(null)
   const [online, setOnline] = useState<boolean | null>(null)
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [paletteOpen, setPaletteOpen] = useState(false)
   const [theme, setTheme] = useState<ThemeName>(readStoredTheme)
   const [fontId, setFontId] = useState<string>(readStoredFont)
 
@@ -570,6 +895,32 @@ export function App() {
       return next
     })
   }, [])
+
+  // Ctrl/Cmd+K opens the palette from anywhere.
+  useEffect(() => {
+    const onKey = (event: globalThis.KeyboardEvent): void => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        setPaletteOpen(current => !current)
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [])
+
+  const paletteActions: PaletteAction[] = [
+    ...NAV_LINKS.map(link => ({
+      label: `Go to ${link.label}`,
+      run: () => {
+        window.location.hash = `#/${link.view}`
+      },
+    })),
+    { label: 'Toggle theme', hint: `(${nextTheme(theme)})`, run: toggleTheme },
+    {
+      label: 'Reload data',
+      run: () => window.dispatchEvent(new Event('hashchange')),
+    },
+  ]
 
   useEffect(() => {
     let alive = true
@@ -697,10 +1048,15 @@ export function App() {
           </div>
         </nav>
         <main>
+          <ErrorBoundary key={`${route.view}:${route.view === 'session' ? route.id : ''}`}>
           {route.view === 'sessions' && <SessionsView />}
           {route.view === 'session' && (
             // Keyed: switching sessions resets the paging window.
-            <SessionDetail key={route.id} id={route.id} />
+            <SessionDetail
+              key={`${route.id}:${route.around ?? ''}`}
+              id={route.id}
+              around={route.around}
+            />
           )}
           {route.view === 'secrets' && <SecretsView />}
           {route.view === 'logs' && <LogsView />}
@@ -711,8 +1067,15 @@ export function App() {
           <div hidden={route.view !== 'chat'}>
             <ChatView />
           </div>
+          </ErrorBoundary>
         </main>
       </div>
+      {paletteOpen && (
+        <CommandPalette
+          actions={paletteActions}
+          onClose={() => setPaletteOpen(false)}
+        />
+      )}
     </>
   )
 }
@@ -729,6 +1092,27 @@ function SessionsView() {
   const [debounced, setDebounced] = useState('')
   const [sort, setSort] = useState<SortKey>('updated')
   const [error, setError] = useState<string | null>(null)
+  const filterRef = useRef<HTMLInputElement | null>(null)
+
+  // "/" jumps to the filter, Escape clears it (only while this view is shown).
+  useEffect(() => {
+    const onKey = (event: globalThis.KeyboardEvent): void => {
+      const target = event.target as HTMLElement | null
+      const typing =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target?.isContentEditable === true
+      if (event.key === '/' && !typing) {
+        event.preventDefault()
+        filterRef.current?.focus()
+      } else if (event.key === 'Escape' && target === filterRef.current) {
+        setQuery('')
+        filterRef.current?.blur()
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [])
 
   useEffect(() => {
     const timer = setTimeout(() => setDebounced(query), 150)
@@ -788,9 +1172,10 @@ function SessionsView() {
       </section>
       <div className="toolbar">
         <input
+          ref={filterRef}
           value={query}
           onChange={event => setQuery(event.target.value)}
-          placeholder="Filter by title, project, branch or id..."
+          placeholder="Filter by title, project, branch or id...  ( / )"
           autoComplete="off"
         />
         <select
@@ -816,6 +1201,7 @@ function SessionsView() {
             <th>Title</th>
             <th>Project</th>
             <th>Branch</th>
+            <th>Tag</th>
             <th>Updated</th>
             <th>Size</th>
           </tr>
@@ -823,7 +1209,7 @@ function SessionsView() {
         <tbody>
           {sorted.length === 0 ? (
             <tr>
-              <td colSpan={5} className="dim">
+              <td colSpan={6} className="dim">
                 {payload ? 'No sessions yet.' : 'Loading...'}
               </td>
             </tr>
@@ -836,8 +1222,24 @@ function SessionsView() {
                 })}
               >
                 <td>{session.title}</td>
-                <td>{session.cwd ?? '-'}</td>
+                <td>
+                  {session.cwd ? (
+                    <button
+                      className="link"
+                      title="Filter by this project"
+                      onClick={event => {
+                        event.stopPropagation()
+                        setQuery(session.cwd ?? '')
+                      }}
+                    >
+                      {session.cwd}
+                    </button>
+                  ) : (
+                    '-'
+                  )}
+                </td>
                 <td>{session.branch ?? '-'}</td>
+                <td>{session.tag ?? '-'}</td>
                 <td>{formatAgo(session.lastModified)}</td>
                 <td>{formatBytes(session.size)}</td>
               </tr>
@@ -849,19 +1251,23 @@ function SessionsView() {
   )
 }
 
-function SessionDetail({ id }: { id: string }) {
+function SessionDetail({ id, around }: { id: string; around?: string }) {
   const [detail, setDetail] = useState<Detail | null>(null)
   const [error, setError] = useState<string | null>(null)
-  // null = the latest page; a number = the window starting there.
+  // null = the latest page (or the page around `around`); a number = the window starting there.
   const [offset, setOffset] = useState<number | null>(null)
   const [copied, setCopied] = useState(false)
 
   useEffect(() => {
     let alive = true
     setError(null)
-    api<Detail>(
-      `/api/sessions/${encodeURIComponent(id)}${offset === null ? '' : `?offset=${offset}`}`,
-    )
+    const query =
+      offset !== null
+        ? `?offset=${offset}`
+        : around
+          ? `?around=${encodeURIComponent(around)}`
+          : ''
+    api<Detail>(`/api/sessions/${encodeURIComponent(id)}${query}`)
       .then(next => {
         if (alive) setDetail(next)
       })
@@ -973,6 +1379,7 @@ function LogsView() {
   const [selected, setSelected] = useState<string | null>(null)
   const [tail, setTail] = useState<string | null>(null)
   const [filter, setFilter] = useState('')
+  const [wrap, setWrap] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const tailRef = useRef<HTMLPreElement | null>(null)
 
@@ -1069,8 +1476,18 @@ function LogsView() {
                 Clear
               </button>
             )}
+            <a
+              className="chip"
+              href={`/api/logs/${encodeURIComponent(selected)}/export`}
+              download
+            >
+              Download log
+            </a>
+            <button className="chip" onClick={() => setWrap(current => !current)}>
+              Wrap: {wrap ? 'on' : 'off'}
+            </button>
           </div>
-          <pre className="log-tail" ref={tailRef}>
+          <pre className={wrap ? 'log-tail' : 'log-tail nowrap'} ref={tailRef}>
             {filteredTail(tail, filter) ?? 'Loading...'}
           </pre>
         </>
@@ -1079,12 +1496,37 @@ function LogsView() {
   )
 }
 
+type SearchMatch = { type: string; snippet: string; messageId?: string }
 type SearchHit = {
   sessionId: string
   title: string
   directory: string
   updated: string
-  matches: Array<{ type: string; snippet: string }>
+  matches: SearchMatch[]
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+/**
+ * `text` with every occurrence of the query's terms wrapped in `<mark>`.
+ * Operators and prefix markers are ignored, so `foo "bar baz" -qux AND y`
+ * highlights foo, bar, baz, qux and y.
+ */
+function highlightTerms(text: string, query: string): ReactNode {
+  const terms = query
+    .split(/\s+/)
+    .map(term => term.replace(/["()*]/g, '').replace(/^-/, ''))
+    .filter(term => term && !/^(AND|OR|NOT)$/i.test(term))
+  if (terms.length === 0 || !text) return text
+  const pattern = new RegExp(`(${terms.map(escapeRegExp).join('|')})`, 'gi')
+  const lowered = new Set(terms.map(term => term.toLowerCase()))
+  return text
+    .split(pattern)
+    .map((part, index) =>
+      lowered.has(part.toLowerCase()) ? <mark key={index}>{part}</mark> : part,
+    )
 }
 
 function SearchView() {
@@ -1172,12 +1614,36 @@ function SearchView() {
           >
             <div className="hit-title">{hit.title || hit.sessionId}</div>
             <div className="dim">{hit.directory}</div>
-            {hit.matches.map((match, matchIndex) => (
-              <div key={matchIndex} className="snippet">
-                <span className="dim">{match.type}: </span>
-                {match.snippet}
-              </div>
-            ))}
+            {hit.matches.map((match, matchIndex) => {
+              const openAt = (): void => {
+                if (!match.messageId) return
+                window.location.hash = `#/session/${encodeURIComponent(hit.sessionId)}/${encodeURIComponent(match.messageId)}`
+              }
+              return (
+                <div
+                  key={matchIndex}
+                  className={`snippet${match.messageId ? ' snippet-link' : ''}`}
+                  role={match.messageId ? 'button' : undefined}
+                  tabIndex={match.messageId ? 0 : undefined}
+                  title={match.messageId ? 'Open at this message' : undefined}
+                  onClick={event => {
+                    if (!match.messageId) return
+                    event.stopPropagation()
+                    openAt()
+                  }}
+                  onKeyDown={event => {
+                    if (match.messageId && (event.key === 'Enter' || event.key === ' ')) {
+                      event.preventDefault()
+                      event.stopPropagation()
+                      openAt()
+                    }
+                  }}
+                >
+                  <span className="dim">{match.type}: </span>
+                  {highlightTerms(match.snippet, query)}
+                </div>
+              )
+            })}
           </div>
         ))
       )}
@@ -1199,6 +1665,7 @@ type ModelState = {
   model: string
   baseUrl: string
   recent: ModelRef[]
+  favorites: ModelRef[]
 }
 
 /**
@@ -1261,6 +1728,25 @@ function ModelView() {
     }
   }
 
+  const toggle = async (ref: ModelRef): Promise<void> => {
+    setBusy(true)
+    setMessage(null)
+    try {
+      const response = await fetch('/api/model/favorite', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ provider: ref.providerId, model: ref.modelId }),
+      })
+      const payload = (await response.json()) as ModelState & { error?: string }
+      if (!response.ok) throw new Error(payload.error ?? response.statusText)
+      adopt(payload)
+    } catch (failure) {
+      setMessage({ tone: 'bad', text: errorText(failure) })
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <>
       <h2 style={{ margin: '0 0 6px' }}>Model</h2>
@@ -1310,11 +1796,34 @@ function ModelView() {
             onClick={() => void save({ provider, model, baseUrl })}
           >
             Save
+          </button>{' '}
+          <button
+            className="chip"
+            disabled={busy || !provider || !model}
+            onClick={() => void toggle({ providerId: provider, modelId: model })}
+          >
+            ☆ Favorite this model
           </button>
         </div>
       </div>
       {message && (
         <div className={message.tone === 'ok' ? 'dim' : 'error'}>{message.text}</div>
+      )}
+      {state && state.favorites.length > 0 && (
+        <>
+          <div className="meta" style={{ marginTop: 16 }}>Favorites</div>
+          {state.favorites.map(ref => (
+            <button
+              key={`fav:${ref.providerId}/${ref.modelId}`}
+              className="chip"
+              disabled={busy}
+              title="Remove from favorites"
+              onClick={() => void toggle(ref)}
+            >
+              ★ {ref.providerId}/{ref.modelId}
+            </button>
+          ))}
+        </>
       )}
       {state && state.recent.length > 0 && (
         <>
@@ -1334,6 +1843,66 @@ function ModelView() {
         </>
       )}
     </>
+  )
+}
+
+type EditInput = {
+  file_path?: string
+  old_string?: string
+  new_string?: string
+  content?: string
+}
+
+/** True for a file-edit tool input worth diffing (Edit's old/new, Write's content). */
+function isEditInput(input: unknown): input is EditInput {
+  return (
+    !!input &&
+    typeof input === 'object' &&
+    ('old_string' in input || 'content' in input)
+  )
+}
+
+const MAX_DIFF_CHARS = 4_000
+
+/** A unified diff of the edit, capped: the tool result already names the file. */
+function editDiff(input: EditInput): string {
+  const file = input.file_path ?? 'file'
+  const before = typeof input.old_string === 'string' ? input.old_string : ''
+  const after =
+    typeof input.new_string === 'string'
+      ? input.new_string
+      : typeof input.content === 'string'
+        ? input.content
+        : ''
+  const patch = createTwoFilesPatch(file, file, before, after, '', '', {
+    context: 2,
+  })
+  return patch.length > MAX_DIFF_CHARS
+    ? `${patch.slice(0, MAX_DIFF_CHARS)}\n[... diff truncated ...]`
+    : patch
+}
+
+/** One diff line, colored by its prefix. */
+function DiffBlock({ input }: { input: EditInput }) {
+  return (
+    <pre className="diff">
+      {editDiff(input)
+        .split('\n')
+        .map((line, index) => (
+          <div
+            key={index}
+            className={
+              line.startsWith('+') && !line.startsWith('+++')
+                ? 'add'
+                : line.startsWith('-') && !line.startsWith('---')
+                  ? 'del'
+                  : undefined
+            }
+          >
+            {line || ' '}
+          </div>
+        ))}
+    </pre>
   )
 }
 
