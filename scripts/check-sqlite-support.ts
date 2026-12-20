@@ -70,8 +70,10 @@ check('sshfs is detected', mountinfoFstype('/mnt/share/x', mountinfoPath) === 'f
 check('root fallback is ext4', mountinfoFstype('/srv/app', mountinfoPath) === 'ext4')
 check('unreadable mountinfo is empty', mountinfoFstype('/x', join(mountinfoPath, 'nope')) === '')
 const onLinux = process.platform === 'linux'
-check('non-linux is never cross-VM', !onLinux || pathOnCrossVmFs('/mnt/host/project/x') === false) // real mountinfo, not the fake one
-check('non-linux is never network', !onLinux || typeof pathOnNetworkFs('/mnt/share/x') === 'boolean')
+// On Linux the answer depends on the machine's real mounts, so only the
+// contract is asserted there; elsewhere it is always false.
+check('non-linux is never cross-VM', onLinux ? typeof pathOnCrossVmFs('/mnt/host/project/x') === 'boolean' : pathOnCrossVmFs('/mnt/host/project/x') === false)
+check('non-linux is never network', onLinux ? typeof pathOnNetworkFs('/mnt/share/x') === 'boolean' : pathOnNetworkFs('/mnt/share/x') === false)
 
 // ── file helpers ────────────────────────────────────────────────────
 const dir = mkdtempSync(join(tmpdir(), 'fang-sqlite-'))
