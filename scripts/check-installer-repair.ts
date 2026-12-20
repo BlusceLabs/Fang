@@ -35,6 +35,9 @@ const versions = join(sandbox, 'data', 'claude', 'versions')
 const staging = join(sandbox, 'cache', 'claude', 'staging')
 const locks = join(sandbox, 'state', 'claude', 'locks')
 const binDir = join(sandbox, '.local', 'bin')
+// The installer's executable name differs by platform (claude.exe on Windows).
+const binaryName = process.platform === 'win32' ? 'claude.exe' : 'claude'
+const backupName = `${binaryName}.old.123`
 for (const dir of [versions, staging, locks, binDir]) mkdirSync(dir, { recursive: true })
 
 // A killed update leaves:
@@ -42,7 +45,7 @@ writeFileSync(join(versions, '1.0.0.tmp.123.456'), 'half written') // partial bi
 writeFileSync(join(versions, '1.0.0'), '') // zero-byte placeholder
 writeFileSync(join(versions, '1.0.1'), 'valid binary') // fully installed
 writeFileSync(join(staging, '1.0.1'), 'leftover download') // staging leftover
-writeFileSync(join(binDir, 'claude.exe.old.123'), 'old exe') // exe backup
+writeFileSync(join(binDir, backupName), 'old exe') // exe backup
 writeFileSync(
   join(locks, '1.0.0.lock'),
   JSON.stringify({ pid: 999999, version: '1.0.0', execPath: 'x', acquiredAt: new Date().toISOString() }),
@@ -55,7 +58,7 @@ check('removed partial binary', !existsSync(join(versions, '1.0.0.tmp.123.456'))
 check('removed zero-byte version', !existsSync(join(versions, '1.0.0')))
 check('kept valid version', existsSync(join(versions, '1.0.1')))
 check('removed staging leftover', !existsSync(join(staging, '1.0.1')))
-check('removed executable backup', !existsSync(join(binDir, 'claude.exe.old.123')))
+check('removed executable backup', !existsSync(join(binDir, backupName)))
 check('removed stale lock', !existsSync(join(locks, '1.0.0.lock')))
 check('reported each repair', repaired.length >= 5)
 console.log(`  repaired: ${repaired.join('; ')}`)
