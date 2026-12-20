@@ -235,12 +235,33 @@ const directoryFilter = await searchSessions({
   query: 'flux',
   directory: 'c:\\work\\projectb',
 })
-check(
-  'directory filter matches session cwd prefix case-insensitively on Windows',
-  directoryFilter.results?.length === 1 &&
-    directoryFilter.results[0]?.sessionId === sessionC,
-  directoryFilter.results?.map(result => result.sessionId).join(','),
-)
+// Windows paths are case-insensitive; POSIX paths are not, so the same
+// filter is expected to match only on Windows.
+if (process.platform === 'win32') {
+  check(
+    'directory filter matches session cwd prefix case-insensitively on Windows',
+    directoryFilter.results?.length === 1 &&
+      directoryFilter.results[0]?.sessionId === sessionC,
+    directoryFilter.results?.map(result => result.sessionId).join(','),
+  )
+} else {
+  check(
+    'directory filter is case-sensitive on POSIX',
+    directoryFilter.results?.length === 0,
+    directoryFilter.results?.map(result => result.sessionId).join(','),
+  )
+  const exactCase = await searchSessions({
+    projectsDir: projectsRoot,
+    scope: 'all',
+    query: 'flux',
+    directory: 'C:\\Work\\ProjectB',
+  })
+  check(
+    'directory filter matches the exact cwd prefix',
+    exactCase.results?.length === 1 && exactCase.results[0]?.sessionId === sessionC,
+    exactCase.results?.map(result => result.sessionId).join(','),
+  )
+}
 
 const singleSession = await searchSessions({
   ...base,
