@@ -1,0 +1,124 @@
+name: release-cli
+
+# Builds the standalone Fang CLI on every supported OS and attaches the
+# archives to a GitHub release. Tags are v<version> (matching package.json);
+# a manual dispatch builds the artifacts without publishing.
+#
+# Asset names follow scripts/install.sh:
+#   fang-<os>-<arch>.tar.gz   (Linux)
+#   fang-<os>-<arch>.zip     (macOS, Windows)
+# with a SHA256SUMS file beside them.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+concurrency:
+  group: release-cli-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: linux-x64, runner: ubuntu-latest }
+          - { target: linux-arm64, runner: ubuntu-24.04-arm }
+          - { target: darwin-arm64, runner: macos-latest }
+          - { target: darwin-x64, runner: macos-13 }
+          - { target: windows-x64, runner: windows-latest }
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+
+      - name: Setup Bun
+        uses: ./.github/actions/setup-bun
+
+      # The three ANT-only modules are gated behind USER_TYPE=ant and do not
+      # exist in this repository; leaving them external keeps the build from
+      # failing while never loading them for other users.
+      - name: Build the standalone CLI
+        shell: bash
+        run: |
+          bun build --compile src/entrypoints/cli.tsx \
+            --outfile dist/fang \
+            --external '*/AntModelSwitchCallout.js' \
+            --external '*/UndercoverAutoCallout.js' \
+            --external '*/useProactive.js'
+
+      - name: Smoke test
+        shell: bash
+        run: |
+          ./dist/fang --version
+          ./dist/fang --help > /dev/null
+
+      - name: Package (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          mkdir -p out
+          cp dist/fang out/fang
+          tar -czf "fang-${{ matrix.target }}.tar.gz" -C out fang
+
+      - name: Package (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          mkdir -p out
+          cp dist/fang out/fang
+          (cd out && zip -q "../fang-${{ matrix.target }}.zip" fang)
+
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item dist/fang.exe out/fang.exe
+          Compress-Archive -Path out/fang.exe -DestinationPath "fang-${{ matrix.target }}.zip" -CompressionLevel Optimal
+
+      - name: Upload archive
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fang-${{ matrix.target }}
+          path: |
+            fang-${{ matrix.target }}.tar.gz
+            fang-${{ matrix.target }}.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: publish
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download archives
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: assets
+          merge-multiple: true
+
+      - name: Checksums
+        working-directory: assets
+        run: |
+          sha256sum -- * > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: assets
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --title "Fang $GITHUB_REF_NAME" --generate-notes \
+            ./*.tar.gz ./*.zip SHA256SUMS
