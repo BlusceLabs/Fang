@@ -314,7 +314,16 @@ export async function getAnthropicClient({
     const vertexArgs: ConstructorParameters<typeof AnthropicVertex>[0] = {
       ...ARGS,
       region: getVertexRegionForModel(model),
-      googleAuth,
+      // The vertex-sdk pins its own google-auth-library range, so its
+      // nominal GoogleAuth type differs from the root package's even though
+      // the runtime object is the same class of client.
+      googleAuth: googleAuth as unknown as ConstructorParameters<
+        typeof AnthropicVertex
+      >[0] extends infer Options
+        ? Options extends { googleAuth?: infer Auth }
+          ? Auth
+          : never
+        : never,
       ...(isDebugToStdErr() && { logger: createStderrLogger() }),
     }
     // we have always been lying about the return type - this doesn't support batching or models
