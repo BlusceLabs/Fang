@@ -17,23 +17,34 @@ import {
 } from 'ai'
 
 import { mapFinishReason, mapUsage, type InternalUsage } from './convert.js'
-import { getLanguageModel } from './provider.js'
+import { toProviderError } from './errors.js'
+import { clampOutputTokens, getLanguageModel } from './provider.js'
 
 // ── Tool definitions ─────────────────────────────────────────────────────
 
 export interface FangToolDef {
   name: string
   description: string
-  input_schema: Record<string, unknown>
+  /** Plain JSON schema. */
+  input_schema?: Record<string, unknown>
+  /** Plain JSON schema under the AI SDK streaming name. */
+  inputJSONSchema?: Record<string, unknown>
+  /** Zod or another Standard Schema validator. */
+  inputSchema?: unknown
 }
 
 function toToolSet(tools: readonly FangToolDef[] | undefined): ToolSet | undefined {
   if (!tools || tools.length === 0) return undefined
   const set: ToolSet = {}
   for (const def of tools) {
+    const schema = def.inputJSONSchema ?? def.input_schema
     set[def.name] = tool({
       description: def.description,
-      inputSchema: jsonSchema(def.input_schema),
+      inputSchema: schema
+        ? jsonSchema(schema)
+        : def.inputSchema
+          ? (def.inputSchema as never)
+          : jsonSchema({ type: 'object', properties: {} }),
     })
   }
   return set
@@ -72,19 +83,25 @@ export interface FangQueryOptions {
 export async function queryText(
   options: FangQueryOptions,
 ): Promise<FangQueryResult> {
-  const result = await generateText({
-    model: options.model ?? (await getLanguageModel()),
-    ...(options.system ? { system: options.system } : {}),
-    messages: options.messages,
-    ...(options.tools ? { tools: toToolSet(options.tools) } : {}),
-    ...(options.signal ? { abortSignal: options.signal } : {}),
-    ...(options.maxOutputTokens !== undefined
-      ? { maxOutputTokens: options.maxOutputTokens }
-      : {}),
-    ...(options.temperature !== undefined
-      ? { temperature: options.temperature }
-      : {}),
-  })
+  const maxOutputTokens = options.model
+    ? options.maxOutputTokens
+    : await clampOutputTokens(options.maxOutputTokens)
+  let result: Awaited<ReturnType<typeof generateText>>
+  try {
+    result = await generateText({
+      model: options.model ?? (await getLanguageModel()),
+      ...(options.system ? { system: options.system } : {}),
+      messages: options.messages,
+      ...(options.tools ? { tools: toToolSet(options.tools) } : {}),
+      ...(options.signal ? { abortSignal: options.signal } : {}),
+      ...(maxOutputTokens !== undefined ? { maxOutputTokens } : {}),
+      ...(options.temperature !== undefined
+        ? { temperature: options.temperature }
+        : {}),
+    })
+  } catch (error) {
+    throw toProviderError(error)
+  }
 
   return {
     text: result.text,
@@ -111,18 +128,21 @@ export async function queryStream(
   options: FangQueryOptions,
   handlers: FangStreamHandlers = {},
 ): Promise<FangQueryResult> {
+  const maxOutputTokens = options.model
+    ? options.maxOutputTokens
+    : await clampOutputTokens(options.maxOutputTokens)
   const result = streamText({
     model: options.model ?? (await getLanguageModel()),
     ...(options.system ? { system: options.system } : {}),
     messages: options.messages,
     ...(options.tools ? { tools: toToolSet(options.tools) } : {}),
     ...(options.signal ? { abortSignal: options.signal } : {}),
-    ...(options.maxOutputTokens !== undefined
-      ? { maxOutputTokens: options.maxOutputTokens }
-      : {}),
+    ...(maxOutputTokens !== undefined ? { maxOutputTokens } : {}),
     ...(options.temperature !== undefined
       ? { temperature: options.temperature }
       : {}),
+    // See streaming.ts: the default handler leaks raw errors to stderr.
+    onError: () => {},
   })
 
   let text = ''
@@ -156,9 +176,7 @@ export async function queryStream(
         usage = mapUsage(part.totalUsage)
         break
       case 'error':
-        throw part.error instanceof Error
-          ? part.error
-          : new Error(String(part.error))
+        throw toProviderError(part.error)
     }
   }
 

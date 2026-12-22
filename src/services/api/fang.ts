@@ -526,15 +526,7 @@ export async function queryModelWithoutStreaming({
     result = await queryText({
       system: systemPrompt.join('\n\n'),
       messages: modelMessages,
-      ...(tools.length > 0 && {
-        tools: tools.map(t => ({
-          name: t.name,
-          description: String(
-            (t as { description?: unknown }).description ?? '',
-          ),
-          input_schema: { type: 'object', properties: {} },
-        })),
-      }),
+      ...(tools.length > 0 && { tools: toNativeTools(tools) }),
       signal,
       maxOutputTokens: getMaxOutputTokensForModel(options.model),
     })
@@ -863,6 +855,17 @@ export function stripExcessMediaItems(
   }) as (UserMessage | AssistantMessage)[]
 }
 
+/** Tool definitions in the shape both AI SDK query paths accept. */
+function toNativeTools(tools: Tools) {
+  return tools.map(t => ({
+    name: t.name,
+    description: String((t as { description?: unknown }).description ?? ''),
+    ...(t.inputJSONSchema
+      ? { inputJSONSchema: t.inputJSONSchema as Record<string, unknown> }
+      : { inputSchema: t.inputSchema }),
+  }))
+}
+
 async function* queryModel(
   messages: Message[],
   systemPrompt: SystemPrompt,
@@ -885,13 +888,7 @@ async function* queryModel(
   for await (const item of streamAssistant({
     messages: messages as unknown as InternalMessage[],
     system: systemPrompt.join('\n\n'),
-    tools: tools.map(t => ({
-      name: t.name,
-      description: String((t as { description?: unknown }).description ?? ''),
-      ...(t.inputJSONSchema
-        ? { inputJSONSchema: t.inputJSONSchema as Record<string, unknown> }
-        : { inputSchema: t.inputSchema }),
-    })),
+    tools: toNativeTools(tools),
     model: options.model,
     signal,
     maxOutputTokens: getMaxOutputTokensForModel(options.model),

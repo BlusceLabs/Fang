@@ -11,7 +11,8 @@ import { jsonSchema, streamText, tool, type ToolSet } from 'ai'
 import { randomUUID } from 'crypto'
 
 import { toModelMessages, type InternalMessage } from './convert.js'
-import { getLanguageModel } from './provider.js'
+import { toProviderError } from './errors.js'
+import { clampOutputTokens, getLanguageModel } from './provider.js'
 import { recordRequestUsage } from '../../utils/requestMetrics.js'
 
 // ── Tool input ───────────────────────────────────────────────────────────
@@ -98,18 +99,22 @@ export async function* streamAssistant(
   const startedAt = Date.now()
   let firstChunkAt: number | undefined
 
+  const tools = toToolSet(opts.tools)
+  const maxOutputTokens = await clampOutputTokens(opts.maxOutputTokens)
   const result = streamText({
     model: await getLanguageModel(),
     system: opts.system,
     messages: toModelMessages(opts.messages),
-    ...(toToolSet(opts.tools) ? { tools: toToolSet(opts.tools) } : {}),
+    ...(tools ? { tools } : {}),
     abortSignal: opts.signal,
-    ...(opts.maxOutputTokens !== undefined
-      ? { maxOutputTokens: opts.maxOutputTokens }
-      : {}),
+    ...(maxOutputTokens !== undefined ? { maxOutputTokens } : {}),
     ...(opts.temperature !== undefined
       ? { temperature: opts.temperature }
       : {}),
+    // The default handler dumps the raw error (and stack) to stderr, which
+    // corrupts the TUI and bypasses log redaction. The error part is yielded
+    // and normalized below instead.
+    onError: () => {},
   })
 
   // Accumulators for the content block currently being produced.
@@ -123,6 +128,12 @@ export async function* streamAssistant(
     cache_creation_input_tokens: 0,
   }
   let stopReason: string | null = null
+  // Blocks are yielded as they complete, before the provider reports usage
+  // and the finish reason. Keep references so the final metadata can be
+  // stamped onto every message from this turn, matching the transcript's
+  // existing convention (one assistant message per content block, final
+  // usage/stop_reason on each).
+  const emitted: NativeAssistantMessage[] = []
 
   const makeMessage = (block: AssistantContentBlock): NativeAssistantMessage => ({
     type: 'assistant',
@@ -140,6 +151,11 @@ export async function* streamAssistant(
     timestamp: new Date().toISOString(),
   })
 
+  const trackMessage = (message: NativeAssistantMessage): NativeAssistantMessage => {
+    emitted.push(message)
+    return message
+  }
+
   for await (const part of result.fullStream) {
     if (firstChunkAt === undefined) firstChunkAt = Date.now()
     const ttftMs = firstChunkAt - startedAt
@@ -155,7 +171,7 @@ export async function* streamAssistant(
         break
       case 'text-end':
         if (text) {
-          yield makeMessage({ type: 'text', text })
+          yield trackMessage(makeMessage({ type: 'text', text }))
           text = ''
         }
         break
@@ -164,21 +180,25 @@ export async function* streamAssistant(
         break
       case 'reasoning-end':
         if (thinking) {
-          yield makeMessage({
-            type: 'thinking',
-            thinking,
-            signature: '',
-          })
+          yield trackMessage(
+            makeMessage({
+              type: 'thinking',
+              thinking,
+              signature: '',
+            }),
+          )
           thinking = ''
         }
         break
       case 'tool-call':
-        yield makeMessage({
-          type: 'tool_use',
-          id: part.toolCallId,
-          name: part.toolName,
-          input: part.input,
-        })
+        yield trackMessage(
+          makeMessage({
+            type: 'tool_use',
+            id: part.toolCallId,
+            name: part.toolName,
+            input: part.input,
+          }),
+        )
         break
       case 'finish': {
         const total = part.totalUsage
@@ -197,11 +217,14 @@ export async function* streamAssistant(
             : part.finishReason === 'length'
               ? 'max_tokens'
               : 'end_turn'
+        for (const message of emitted) {
+          message.message.usage = { ...usage }
+          message.message.stop_reason = stopReason
+        }
         break
       }
       case 'error': {
-        const error = part.error
-        throw error instanceof Error ? error : new Error(String(error))
+        throw toProviderError(part.error)
       }
     }
   }

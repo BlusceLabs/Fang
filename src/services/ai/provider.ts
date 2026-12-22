@@ -140,6 +140,22 @@ export async function getModelLimits(): Promise<{
 }
 
 /**
+ * Clamp a requested output budget to the configured model's documented
+ * output limit. Providers reject `max_tokens` above the model's ceiling, so
+ * a generous default turns into a 400 on models with smaller limits.
+ */
+export async function clampOutputTokens(
+  maxTokens: number | undefined,
+): Promise<number | undefined> {
+  if (maxTokens === undefined) return undefined
+  const { model } = await resolveModelConfig()
+  const limit = model?.limit?.output
+  return limit !== undefined && limit > 0
+    ? Math.min(maxTokens, limit)
+    : maxTokens
+}
+
+/**
  * Connection failures worth retrying. Bun's fetch reports some of them (for
  * example EHOSTUNREACH when a proxy blips) as a plain Error with a `code`,
  * which the AI SDK's classifier does not recognize — it only retries errors
@@ -239,6 +255,9 @@ export async function getLanguageModel(): Promise<LanguageModel> {
       return createOpenAICompatible({
         name: provider.name ?? provider.id,
         baseURL: baseURL ?? '',
+        // Ask for the final usage chunk so token counts and cost are real.
+        includeUsage: true,
+        fetch: retryingFetch,
         ...(apiKey ? { apiKey } : {}),
       })(modelId)
   }

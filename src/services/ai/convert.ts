@@ -39,6 +39,10 @@ export interface InternalMessage {
   content?: string | InternalContentBlock[]
 }
 
+type AssistantPart = Exclude<AssistantModelMessage['content'], string>[number]
+type UserPart = Exclude<UserModelMessage['content'], string>[number]
+type ToolResultPart = ToolModelMessage['content'][number]
+
 // ── Mapping ──────────────────────────────────────────────────────────────
 
 function roleOf(message: InternalMessage): 'user' | 'assistant' | undefined {
@@ -51,13 +55,58 @@ function blocksOf(message: InternalMessage): InternalContentBlock[] {
   return Array.isArray(content) ? content : []
 }
 
+function toolResultText(
+  content: Extract<InternalContentBlock, { type: 'tool_result' }>['content'],
+): string {
+  if (typeof content === 'string') return content
+  if (Array.isArray(content)) {
+    return content
+      .map(block => (typeof block?.text === 'string' ? block.text : ''))
+      .join('\n')
+  }
+  return ''
+}
+
 /**
  * Convert internal messages to AI SDK `ModelMessage`s, grouping tool results
  * into the `tool` role the AI SDK expects. Non-conversation messages
  * (system, progress, attachment…) are skipped.
+ *
+ * The transcript stores one assistant message per content block, so a single
+ * turn (thinking, text, several tool calls) arrives as several consecutive
+ * assistant messages. OpenAI-compatible providers reject consecutive
+ * assistant messages, so adjacent same-role messages are merged.
  */
 export function toModelMessages(messages: readonly InternalMessage[]): ModelMessage[] {
   const out: ModelMessage[] = []
+  const toolNames = new Map<string, string>()
+
+  const appendAssistant = (parts: AssistantPart[]): void => {
+    const last = out.at(-1)
+    if (last?.role === 'assistant' && Array.isArray(last.content)) {
+      last.content.push(...parts)
+      return
+    }
+    out.push({ role: 'assistant', content: parts })
+  }
+
+  const appendUser = (parts: UserPart[]): void => {
+    const last = out.at(-1)
+    if (last?.role === 'user' && Array.isArray(last.content)) {
+      last.content.push(...parts)
+      return
+    }
+    out.push({ role: 'user', content: parts })
+  }
+
+  const appendToolResults = (parts: ToolResultPart[]): void => {
+    const last = out.at(-1)
+    if (last?.role === 'tool' && Array.isArray(last.content)) {
+      last.content.push(...parts)
+      return
+    }
+    out.push({ role: 'tool', content: parts })
+  }
 
   for (const message of messages) {
     const role = roleOf(message)
@@ -65,54 +114,41 @@ export function toModelMessages(messages: readonly InternalMessage[]): ModelMess
     const blocks = blocksOf(message)
 
     if (role === 'user') {
-      const parts: UserModelMessage['content'] = []
-      const pending = Array.isArray(parts) ? parts : []
+      const userParts: UserPart[] = []
+      const toolResults: ToolResultPart[] = []
       for (const block of blocks) {
         if (block.type === 'text') {
-          pending.push({ type: 'text', text: block.text })
+          if (block.text) userParts.push({ type: 'text', text: block.text })
         } else if (block.type === 'image') {
-          pending.push({
+          userParts.push({
             type: 'image',
             image: block.source.data,
           })
         } else if (block.type === 'tool_result') {
-          const text =
-            typeof block.content === 'string'
-              ? block.content
-              : Array.isArray(block.content)
-                ? block.content
-                    .map(b => (typeof b?.text === 'string' ? b.text : ''))
-                    .join('\n')
-                : ''
-          const toolMessage: ToolModelMessage = {
-            role: 'tool',
-            content: [
-              {
-                type: 'tool-result',
-                toolCallId: block.tool_use_id,
-                toolName: '',
-                output: { type: 'text', value: text },
-              },
-            ],
-          }
-          out.push(toolMessage)
+          toolResults.push({
+            type: 'tool-result',
+            toolCallId: block.tool_use_id,
+            toolName: toolNames.get(block.tool_use_id) ?? '',
+            output: { type: 'text', value: toolResultText(block.content) },
+          })
         }
       }
-      if (pending.length > 0) {
-        out.push({ role: 'user', content: pending })
-      }
+      // Tool results must lead the user turn so they sit directly after the
+      // assistant message that requested them.
+      if (toolResults.length > 0) appendToolResults(toolResults)
+      if (userParts.length > 0) appendUser(userParts)
       continue
     }
 
-    const parts: AssistantModelMessage['content'] = []
-    const pending = Array.isArray(parts) ? parts : []
+    const parts: AssistantPart[] = []
     for (const block of blocks) {
       if (block.type === 'text') {
-        pending.push({ type: 'text', text: block.text })
+        if (block.text) parts.push({ type: 'text', text: block.text })
       } else if (block.type === 'thinking') {
-        pending.push({ type: 'reasoning', text: block.thinking })
+        if (block.thinking) parts.push({ type: 'reasoning', text: block.thinking })
       } else if (block.type === 'tool_use') {
-        pending.push({
+        toolNames.set(block.id, block.name)
+        parts.push({
           type: 'tool-call',
           toolCallId: block.id,
           toolName: block.name,
@@ -120,9 +156,7 @@ export function toModelMessages(messages: readonly InternalMessage[]): ModelMess
         })
       }
     }
-    if (pending.length > 0) {
-      out.push({ role: 'assistant', content: pending })
-    }
+    if (parts.length > 0) appendAssistant(parts)
   }
 
   return out
