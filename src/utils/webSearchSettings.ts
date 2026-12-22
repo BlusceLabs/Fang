@@ -9,6 +9,8 @@
 
 import { getGlobalConfig, saveGlobalConfig } from './config.js'
 import { isEnvTruthy } from './envUtils.js'
+import { getSecureStorage } from './secureStorage/index.js'
+import type { SecureStorageData } from './secureStorage/types.js'
 
 /** Provider id, 'random' (with failover), false (disabled), or automatic. */
 export type WebSearchSelection = string | 'random' | false | undefined
@@ -80,4 +82,37 @@ export function describeWebSearchSelection(
   if (selection === 'random') return 'random provider'
   if (selection) return selection
   return 'automatic'
+}
+
+function readWebSearchKeys(data: SecureStorageData | null): Record<string, string> {
+  const values = data?.fangWebSearchApiKeys
+  if (!values || typeof values !== 'object') return {}
+  return { ...values }
+}
+
+/** Stored web-search API key for one provider, if any. */
+export function getStoredWebSearchApiKey(providerId: string): string | undefined {
+  try {
+    return readWebSearchKeys(getSecureStorage().read())[providerId.toLowerCase()]
+  } catch {
+    return undefined
+  }
+}
+
+/** Save (or replace) a web-search provider API key. */
+export function setStoredWebSearchApiKey(
+  providerId: string,
+  apiKey: string,
+): { success: boolean; warning?: string } {
+  try {
+    const storage = getSecureStorage()
+    const data = storage.read() ?? {}
+    const keys = {
+      ...readWebSearchKeys(data),
+      [providerId.toLowerCase()]: apiKey,
+    }
+    return storage.update({ ...data, fangWebSearchApiKeys: keys })
+  } catch {
+    return { success: false }
+  }
 }

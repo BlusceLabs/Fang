@@ -5,7 +5,7 @@ export const WEB_SEARCH_TOOL_NAME = 'WebSearch'
 export function getWebSearchPrompt(): string {
   const currentMonthYear = getLocalMonthYear()
   return `
-- Searches the web using the search provider the user configured (Exa, Tavily, Parallel, Firecrawl, or TinyFish)
+- Searches the web using the configured search provider (API providers like Exa/Tavily/Parallel/Firecrawl/TinyFish, or built-in engines like SearXNG/DDGS/DuckDuckGo/Bing/Brave/Mojeek/Marginalia when available)
 - Provides up-to-date information for current events and recent data
 - Returns result titles, URLs, and excerpts in the tool result
 - Use this tool for information beyond your knowledge cutoff
@@ -25,7 +25,7 @@ CRITICAL REQUIREMENT - You MUST follow this:
 
 Usage notes:
   - Domain filtering is supported to include or block specific websites
-  - The search provider is chosen by the user (\`/websearch\`); API providers are preferred when configured, otherwise built-in engines are used
+  - The search provider is chosen by the user (\`/websearch\`); free/keyless engines are preferred by default to minimize credit usage, with API-key providers as fallback (or when explicitly selected)
   - Prefer a single well-phrased query over many narrow ones; result excerpts are usually enough to answer
 `
 }

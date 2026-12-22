@@ -43,6 +43,9 @@ const DEFAULT_TIMEOUT_SECONDS = 30
 export const MAX_TIMEOUT_SECONDS = 120
 
 export const MAX_MARKDOWN_LENGTH = 100_000
+// HTML-to-markdown conversion is expensive; cap input before conversion since
+// the output is capped to MAX_MARKDOWN_LENGTH anyway.
+const MAX_HTML_CONVERSION_CHARS = 1_000_000
 
 export type WebFetchFormat = 'text' | 'markdown' | 'html'
 
@@ -233,6 +236,8 @@ export type FetchedContent = {
   bytes: number
   code: number
   codeText: string
+  finalUrl: string
+  title?: string
 }
 
 // Cross-process cache of extracted pages (services/websearch/extractCache.ts):
@@ -281,7 +286,13 @@ const DOCUMENT_MIME_TYPES = new Set([
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'application/vnd.oasis.opendocument.text',
+  'application/vnd.oasis.opendocument.spreadsheet',
+  'application/vnd.oasis.opendocument.presentation',
+  'application/rtf',
+  'text/rtf',
   'application/epub+zip',
+  'application/x-ipynb+json',
 ])
 
 const DOCUMENT_EXTENSIONS = [
@@ -292,7 +303,12 @@ const DOCUMENT_EXTENSIONS = [
   '.xlsx',
   '.ppt',
   '.pptx',
+  '.odt',
+  '.ods',
+  '.odp',
+  '.rtf',
   '.epub',
+  '.ipynb',
 ] as const
 
 /** Last path segment of a URL, used as the document filename hint. */
@@ -332,13 +348,63 @@ function capMarkdown(text: string, url: string): string {
   return prepareWebContent(text, url, MAX_MARKDOWN_LENGTH).text
 }
 
+const NOISY_HTML_TAGS =
+  /<(script|style|noscript|iframe|object|embed|template)\b[^>]*>[\s\S]*?<\/\1>/gi
+
+const CHROME_HTML_TAGS =
+  /<(nav|header|footer|aside|form)\b[^>]*>[\s\S]*?<\/\1>/gi
+
+/** Remove tags that carry code/noise rather than page content. */
+function stripNoisyHtmlTags(html: string): string {
+  return html.replace(NOISY_HTML_TAGS, ' ')
+}
+
+/** Remove page chrome to improve main-content extraction. */
+function stripChromeHtml(html: string): string {
+  return stripNoisyHtmlTags(html)
+    .replace(CHROME_HTML_TAGS, ' ')
+    .replace(/<([a-z0-9]+)\b[^>]*\brole=["'](?:navigation|banner|contentinfo|complementary|search)["'][^>]*>[\s\S]*?<\/\1>/gi, ' ')
+}
+
+function scoreHtmlBlock(html: string): number {
+  const text = html
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!text) return 0
+  const links = (html.match(/<a\b/gi) ?? []).length
+  const linkChars = [...html.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi)]
+    .reduce((n, m) => n + m[1]!.replace(/<[^>]+>/g, '').length, 0)
+  return text.length - linkChars * 2 - links * 20
+}
+
+function extractMainHtml(html: string): string {
+  const cleaned = stripChromeHtml(html)
+  const candidates: string[] = []
+  for (const tag of ['main', 'article'] as const) {
+    const re = new RegExp(`<${tag}\\b[^>]*>[\\s\\S]*?<\\/${tag}>`, 'gi')
+    for (const m of cleaned.matchAll(re)) candidates.push(m[0])
+  }
+  const roleMain = cleaned.match(/<([a-z0-9]+)\b[^>]*\brole=["']main["'][^>]*>[\s\S]*?<\/\1>/i)
+  if (roleMain) candidates.push(roleMain[0])
+  let best = ''
+  let bestScore = 0
+  for (const c of candidates) {
+    const s = scoreHtmlBlock(c)
+    if (s > bestScore) {
+      best = c
+      bestScore = s
+    }
+  }
+  // Use the best main/article block when it has meaningful content.
+  if (best && bestScore > 200) return best
+  return cleaned
+}
+
 /** Strip tags and scripts for the `text` output format. */
 export function extractTextFromHTML(html: string): string {
-  return html
-    .replace(
-      /<(script|style|noscript|iframe|object|embed|template)\b[^>]*>[\s\S]*?<\/\1>/gi,
-      ' ',
-    )
+  return stripNoisyHtmlTags(html)
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/(p|div|section|article|li|tr|h[1-6]|blockquote|pre)>/gi, '\n')
     .replace(/<[^>]+>/g, ' ')
@@ -363,6 +429,12 @@ function getTurndownService(): Promise<InstanceType<TurndownCtor>> {
   }))
 }
 
+function extractHtmlTitle(html: string): string | undefined {
+  const m = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)
+  const title = m?.[1]?.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+  return title ? title.slice(0, 300) : undefined
+}
+
 async function convertContent(
   content: string,
   mime: string,
@@ -370,8 +442,13 @@ async function convertContent(
 ): Promise<string> {
   if (!mime.includes('html')) return content
   if (format === 'html') return content
-  if (format === 'text') return extractTextFromHTML(content)
-  return (await getTurndownService()).turndown(content)
+  const html = content.length > MAX_HTML_CONVERSION_CHARS
+    ? content.slice(0, MAX_HTML_CONVERSION_CHARS)
+    : content
+  const prepared = extractMainHtml(html)
+  if (format === 'text') return extractTextFromHTML(prepared)
+  // Drop chrome/script/style/etc before conversion so markdown focuses on content.
+  return (await getTurndownService()).turndown(prepared)
 }
 
 /** HTTP statuses for which the Response constructor forbids a body. */
@@ -474,7 +551,7 @@ async function getWithPermittedRedirects(
   format: WebFetchFormat,
   timeoutMs: number,
   depth = 0,
-): Promise<{ response: Response } | RedirectInfo> {
+): Promise<{ response: Response; finalUrl: string } | RedirectInfo> {
   if (depth > MAX_REDIRECTS) {
     throw new Error(`Too many redirects (exceeded ${MAX_REDIRECTS})`)
   }
@@ -521,7 +598,7 @@ async function getWithPermittedRedirects(
     )
   }
 
-  return { response }
+  return { response, finalUrl: url }
 }
 
 export type FetchOptions = {
@@ -565,6 +642,8 @@ export async function getURLMarkdownContent(
       bytes: Buffer.byteLength(cached.content, 'utf8'),
       code: 200,
       codeText: 'OK (cached)',
+      finalUrl: cached.final_url,
+      ...(cached.title ? { title: cached.title } : {}),
     }
   }
 
@@ -584,7 +663,7 @@ export async function getURLMarkdownContent(
       return result
     }
 
-    const { response } = result
+    const { response, finalUrl } = result
     const contentType = response.headers.get('content-type') ?? ''
     const mime = contentType.split(';')[0]?.trim().toLowerCase() ?? ''
     debug.logCall('fetch', { url, format, status: response.status, mime })
@@ -602,17 +681,24 @@ export async function getURLMarkdownContent(
     // Documents (PDF, Office, EPUB) are converted to Markdown instead of
     // being rejected as non-text.
     if (isDocumentMimeType(mime, url)) {
-      const { markdown } = await convertDocumentWithMarkItDown(buffer, {
+      const { markdown, title } = await convertDocumentWithMarkItDown(buffer, {
         filename: fileNameFromUrl(url),
         timeoutMs,
         signal,
       })
+      const content = capMarkdown(markdown, url)
+      if (response.status === 200) {
+        extractCache.put(finalUrl, content, { format, title })
+        if (finalUrl !== url) extractCache.recordFinalUrl(url, finalUrl, content, format)
+      }
       return {
-        content: capMarkdown(markdown, url),
+        content,
         contentType,
         bytes: buffer.length,
         code: response.status,
         codeText: response.statusText,
+        finalUrl,
+        ...(title ? { title } : {}),
       }
     }
 
@@ -621,12 +707,16 @@ export async function getURLMarkdownContent(
     }
 
     const raw = buffer.toString('utf8')
+    const title = mime.includes('html') ? extractHtmlTitle(raw) : undefined
     const converted = await convertContent(raw, mime, format)
     const content = capMarkdown(converted, url)
     // Cache only complete textual extractions; documents and binary payloads
     // depend on external converters or are already refused above.
     if (response.status === 200) {
-      extractCache.put(url, content, { format })
+      extractCache.put(url, content, { format, title })
+      if (finalUrl !== url) {
+        extractCache.recordFinalUrl(url, finalUrl, content, format)
+      }
     }
 
     return {
@@ -635,6 +725,8 @@ export async function getURLMarkdownContent(
       bytes: buffer.length,
       code: response.status,
       codeText: response.statusText,
+      finalUrl,
+      ...(title ? { title } : {}),
     }
   } finally {
     debug.save()

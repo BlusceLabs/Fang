@@ -116,6 +116,23 @@ async function canImportFetchers(python: string): Promise<boolean> {
   }
 }
 
+/** Whether this interpreter provides MarkItDown document conversion. */
+async function canImportMarkItDown(python: string): Promise<boolean> {
+  try {
+    await execa(python, ['-c', 'import markitdown'], {
+      timeout: PROBE_TIMEOUT_MS,
+      env: subprocessEnv(),
+      stdout: 'ignore',
+      stderr: 'ignore',
+      reject: true,
+      windowsHide: true,
+    })
+    return true
+  } catch {
+    return false
+  }
+}
+
 /** First base interpreter on PATH that is new enough for Scrapling. */
 async function findBasePython(): Promise<string | undefined> {
   const check = [
@@ -170,8 +187,17 @@ export async function ensureScraplingInstalled(
   }
 
   const python = getScraplingVenvPython()
-  if (existsSync(python) && (await canImportFetchers(python))) {
-    return { status: 'already-installed' }
+  const venvExists = existsSync(python)
+  if (venvExists) {
+    const [hasFetchers, hasMarkItDown] = await Promise.all([
+      canImportFetchers(python),
+      canImportMarkItDown(python),
+    ])
+    if (hasFetchers && hasMarkItDown) {
+      return { status: 'already-installed' }
+    }
+    // Venv exists but deps are missing (e.g. markitdown not installed yet).
+    // Fall through to pip install to repair.
   }
 
   if (!options.force) {
@@ -191,28 +217,31 @@ export async function ensureScraplingInstalled(
     }
   }
 
-  const base = await findBasePython()
-  if (!base) {
-    writeMarker({
-      lastAttemptAt: Date.now(),
-      lastError: `Python ${MIN_PYTHON.join('.')}+ not found`,
-    })
-    return {
-      status: 'failed',
-      message: `Python ${MIN_PYTHON.join('.')}+ is required for the Scrapling web fetcher`,
+  // If the venv already exists we can repair it without a base python.
+  if (!venvExists) {
+    const base = await findBasePython()
+    if (!base) {
+      writeMarker({
+        lastAttemptAt: Date.now(),
+        lastError: `Python ${MIN_PYTHON.join('.')}+ not found`,
+      })
+      return {
+        status: 'failed',
+        message: `Python ${MIN_PYTHON.join('.')}+ is required for the Scrapling web fetcher`,
+      }
     }
-  }
 
-  options.onProgress?.('Creating Python environment for Scrapling...')
-  try {
-    await runSetupCommand(base, ['-m', 'venv', getScraplingVenvDir()], {
-      timeout: VENV_TIMEOUT_MS,
-      background: options.background,
-    })
-  } catch (error) {
-    const message = `Could not create the Scrapling Python environment: ${errorMessage(error)}`
-    writeMarker({ lastAttemptAt: Date.now(), lastError: message })
-    return { status: 'failed', message }
+    options.onProgress?.('Creating Python environment for Scrapling...')
+    try {
+      await runSetupCommand(base, ['-m', 'venv', getScraplingVenvDir()], {
+        timeout: VENV_TIMEOUT_MS,
+        background: options.background,
+      })
+    } catch (error) {
+      const message = `Could not create the Scrapling Python environment: ${errorMessage(error)}`
+      writeMarker({ lastAttemptAt: Date.now(), lastError: message })
+      return { status: 'failed', message }
+    }
   }
 
   options.onProgress?.('Installing Scrapling...')
@@ -237,8 +266,16 @@ export async function ensureScraplingInstalled(
     return { status: 'failed', message }
   }
 
-  if (!(await canImportFetchers(python))) {
-    const message = 'Scrapling was installed but scrapling.fetchers is unavailable'
+  const [hasFetchers, hasMarkItDown] = await Promise.all([
+    canImportFetchers(python),
+    canImportMarkItDown(python),
+  ])
+  if (!hasFetchers || !hasMarkItDown) {
+    const missing = [
+      !hasFetchers ? 'scrapling.fetchers' : null,
+      !hasMarkItDown ? 'markitdown' : null,
+    ].filter(Boolean).join(', ')
+    const message = `Scrapling setup incomplete: missing ${missing}`
     writeMarker({ lastAttemptAt: Date.now(), lastError: message })
     return { status: 'failed', message }
   }

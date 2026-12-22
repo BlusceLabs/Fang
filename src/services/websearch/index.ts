@@ -11,10 +11,12 @@
  *    rate limits or quota errors and affinity for the provider that worked
  */
 
+import { logForDebugging } from '../../utils/debug.js'
 import { isEnvTruthy } from '../../utils/envUtils.js'
 import {
   getWebSearchCacheMinutes,
   getWebSearchSelection,
+  getStoredWebSearchApiKey,
   type WebSearchSelection,
 } from '../../utils/webSearchSettings.js'
 import { isWebSearchProviderDenied } from '../policies/index.js'
@@ -54,7 +56,7 @@ export {
 const COOLDOWN_RATE_LIMIT_MS = 60_000
 const COOLDOWN_QUOTA_MS = 15 * 60_000
 /** Bound failover latency when many providers are configured. */
-const MAX_FAILOVER_ATTEMPTS = 3
+const MAX_FAILOVER_ATTEMPTS = 4
 
 /**
  * Response memo for paid search calls (see ./memo.ts).
@@ -75,18 +77,18 @@ export function clearWebSearchMemo(): void {
 }
 
 /**
- * Default preference for keyless engines: open-source engines first. Used
- * only to order the automatic selection - an explicitly chosen provider still
- * wins (see orderForSelection).
+ * Default preference for keyless engines. Aggregators first, then reliable
+ * general-purpose engines, then niche engines. Used only to order automatic
+ * selection - an explicitly chosen provider still wins (see orderForSelection).
  */
 const KEYLESS_PREFERENCE = [
   'searxng',
   'ddgs',
-  'marginalia',
-  'mojeek',
   'duckduckgo',
-  'bing',
   'brave',
+  'bing',
+  'mojeek',
+  'marginalia',
 ] as const
 const KEYLESS_RANK = new Map<string, number>(
   KEYLESS_PREFERENCE.map((id, index) => [id, index]),
@@ -94,6 +96,15 @@ const KEYLESS_RANK = new Map<string, number>(
 
 const providerCooldowns = new Map<string, { until: number; error: Error }>()
 let preferredProviderId: string | undefined
+
+/** Cooldown state for a provider (rate limit/quota), if active. */
+export function getWebSearchProviderCooldown(
+  providerId: string,
+): { until: number; message: string } | undefined {
+  const cooldown = providerCooldowns.get(providerId)
+  if (!cooldown || cooldown.until <= Date.now()) return undefined
+  return { until: cooldown.until, message: cooldown.error.message }
+}
 
 function toError(error: unknown): Error {
   return error instanceof Error ? error : new Error(String(error))
@@ -148,6 +159,14 @@ function orderForSelection(
   return available
 }
 
+function providerApiKey(
+  provider: WebSearchProvider,
+  env: NodeJS.ProcessEnv = process.env,
+): string | undefined {
+  if (!provider.env) return undefined
+  return env[provider.env]?.trim() || getStoredWebSearchApiKey(provider.id)
+}
+
 /** Providers that can run with the current environment. */
 export function availableWebSearchProviders(
   env: NodeJS.ProcessEnv = process.env,
@@ -155,27 +174,26 @@ export function availableWebSearchProviders(
   const available = WEB_SEARCH_PROVIDERS.filter(
     provider =>
       !isWebSearchProviderDenied(provider.id) &&
-      ((provider.env ? Boolean(env[provider.env]?.trim()) : false) ||
+      ((provider.env ? Boolean(providerApiKey(provider, env)) : false) ||
         provider.keylessByDefault === true ||
         (provider.keyless === true &&
           isEnvTruthy(env.FANG_WEBSEARCH_ALLOW_KEYLESS))),
   )
 
-  // Open-source wins by default: the self-hosted SearXNG aggregate first,
-  // then any API provider the user explicitly configured with a key, then the
-  // keyless engines ordered open-source first.
+  // Free/keyless engines first to minimize credit usage; API-key providers
+  // come last as fallback (an explicitly chosen provider still wins).
   const searxng = available.filter(provider => provider.id === 'searxng')
   const api = available.filter(
     provider => provider.env !== undefined && provider.id !== 'searxng',
   )
   const keyless = available
-    .filter(provider => provider.env === undefined)
+    .filter(provider => provider.env === undefined && provider.id !== 'searxng')
     .sort(
       (a, b) =>
         (KEYLESS_RANK.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
         (KEYLESS_RANK.get(b.id) ?? Number.MAX_SAFE_INTEGER),
     )
-  return [...searxng, ...api, ...keyless]
+  return [...searxng, ...keyless, ...api]
 }
 
 /** The provider a non-random query will use, if any. */
@@ -275,20 +293,21 @@ export async function queryWebSearch(
     if (failover) {
       const cooldown = providerCooldowns.get(provider.id)
       if (cooldown && cooldown.until > Date.now()) {
+        logForDebugging(`[websearch] skipping ${provider.id} (cooldown until ${new Date(cooldown.until).toISOString()})`)
         lastError ??= cooldown.error
         continue
       }
     }
     options.onProvider?.(provider)
+    logForDebugging(`[websearch] trying ${provider.id} (${provider.name})`)
     try {
-      const apiKey = provider.env
-        ? process.env[provider.env]?.trim() || undefined
-        : undefined
+      const apiKey = providerApiKey(provider)
       const cached = searchMemo.lookup(provider.id, query, MEMO_LIMIT)
       if (cached !== null) {
         const rankedCached = rankByRelevance(query, cached)
         if (rankedCached.length > 0) {
           preferredProviderId = provider.id
+          logForDebugging(`[websearch] ${provider.id} cache hit (${rankedCached.length} results)`)
           return {
             providerId: provider.id,
             providerName: provider.name,
@@ -309,9 +328,11 @@ export async function queryWebSearch(
       const ranked = rankByRelevance(query, rawResults)
       if (ranked.length === 0 && failover) {
         lastError = new Error(`${provider.name} returned no relevant results`)
+        logForDebugging(`[websearch] ${provider.id} returned no relevant results (${rawResults.length} raw)`)
         continue
       }
       preferredProviderId = provider.id
+      logForDebugging(`[websearch] ${provider.id} returned ${ranked.length} results`)
       return {
         providerId: provider.id,
         providerName: provider.name,
@@ -321,6 +342,7 @@ export async function queryWebSearch(
       const failure = toError(error)
       if (options.signal?.aborted) throw failure
       lastError = failure
+      logForDebugging(`[websearch] ${provider.id} failed: ${failure.message}`)
       if (!failover) {
         // One-shot rescue: an explicitly chosen backend failed, so this call
         // (only) may ride the keyless free tier. The response says so, and
@@ -333,12 +355,11 @@ export async function queryWebSearch(
         )
         for (const rescuer of rescuers) {
           options.onProvider?.(rescuer)
+          logForDebugging(`[websearch] rescuing with ${rescuer.id} after ${provider.id} failed`)
           try {
             const results = await rescuer.search(query, {
               signal: options.signal,
-              apiKey: rescuer.env
-                ? process.env[rescuer.env]?.trim() || undefined
-                : undefined,
+              apiKey: providerApiKey(rescuer),
             })
             const ranked = rankByRelevance(query, results)
             if (ranked.length === 0) continue

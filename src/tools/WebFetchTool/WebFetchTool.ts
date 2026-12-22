@@ -40,6 +40,8 @@ type InputSchema = ReturnType<typeof inputSchema>
 const outputSchema = lazySchema(() =>
   z.object({
     url: z.string().describe('The URL that was fetched'),
+    finalUrl: z.string().optional().describe('The final URL after permitted same-host redirects'),
+    title: z.string().optional().describe('Page or document title when available'),
     contentType: z.string().describe('The response Content-Type'),
     output: z.string().describe('The fetched content in the requested format'),
     bytes: z.number().describe('Size of the fetched content in bytes'),
@@ -245,6 +247,7 @@ To complete your request, I need to fetch content from the redirected URL. Pleas
       return {
         data: {
           url,
+          finalUrl: response.redirectUrl,
           contentType: 'text/plain',
           output: message,
           bytes: Buffer.byteLength(message),
@@ -255,11 +258,13 @@ To complete your request, I need to fetch content from the redirected URL. Pleas
       }
     }
 
-    const { content, contentType, bytes, code, codeText } = response
+    const { content, contentType, bytes, code, codeText, finalUrl, title } = response
 
     return {
       data: {
         url,
+        ...(finalUrl && finalUrl !== url ? { finalUrl } : {}),
+        ...(title ? { title } : {}),
         contentType,
         output: content,
         bytes,

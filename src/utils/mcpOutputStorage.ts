@@ -88,6 +88,19 @@ export function extensionForMimeType(mimeType: string | undefined): string {
       return 'xlsx'
     case 'application/vnd.openxmlformats-officedocument.presentationml.presentation':
       return 'pptx'
+    case 'application/vnd.oasis.opendocument.text':
+      return 'odt'
+    case 'application/vnd.oasis.opendocument.spreadsheet':
+      return 'ods'
+    case 'application/vnd.oasis.opendocument.presentation':
+      return 'odp'
+    case 'application/rtf':
+    case 'text/rtf':
+      return 'rtf'
+    case 'application/epub+zip':
+      return 'epub'
+    case 'application/x-ipynb+json':
+      return 'ipynb'
     case 'application/msword':
       return 'doc'
     case 'application/vnd.ms-excel':

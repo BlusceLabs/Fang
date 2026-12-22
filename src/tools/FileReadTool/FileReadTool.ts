@@ -65,6 +65,7 @@ import {
   readNotebook,
 } from '../../utils/notebook.js'
 import { expandPath } from '../../utils/path.js'
+import { convertDocumentWithMarkItDown } from '../../services/scrapling/index.js'
 import { extractPDFPages, getPDFPageCount, readPDF } from '../../utils/pdf.js'
 import {
   isPDFExtension,
@@ -340,7 +341,7 @@ export type Output = z.infer<OutputSchema>
 
 export const FileReadTool = buildTool({
   name: FILE_READ_TOOL_NAME,
-  searchHint: 'read files, images, PDFs, notebooks',
+  searchHint: 'read files, images, PDFs, notebooks, Office documents',
   // Output is bounded by maxTokens (validateContentTokens). Persisting to a
   // file the model reads back with Read is circular — never persist.
   maxResultSizeChars: Infinity,
@@ -471,13 +472,15 @@ export const FileReadTool = buildTool({
     }
 
     // Binary extension check (string check on extension only, no I/O).
-    // PDF, images, SVG and video are excluded - this tool renders them natively.
+    // PDF, images, SVG, video, and MarkItDown-convertible docs are excluded.
     const ext = path.extname(fullFilePath).toLowerCase()
+    const markitdownExts = new Set(['.docx','.doc','.pptx','.ppt','.xlsx','.xls','.odt','.ods','.odp','.rtf','.epub'])
     if (
       hasBinaryExtension(fullFilePath) &&
       !isPDFExtension(ext) &&
       !IMAGE_EXTENSIONS.has(ext.slice(1)) &&
-      !isVideoExtension(ext)
+      !isVideoExtension(ext) &&
+      !markitdownExts.has(ext)
     ) {
       return {
         result: false,
@@ -970,6 +973,42 @@ async function callInner(
           isMeta: true,
         }),
       ],
+    }
+  }
+
+  // --- Office/document files (MarkItDown) ---
+  const markitdownDocExts = new Set(['.docx','.doc','.pptx','.ppt','.xlsx','.xls','.odt','.ods','.odp','.rtf','.epub'])
+  if (markitdownDocExts.has(ext)) {
+    const buf = await readFileAsync(fullFilePath)
+    const { markdown, title } = await convertDocumentWithMarkItDown(buf, {
+      filename: path.basename(fullFilePath),
+    })
+    const content = markdown || '(No extractable content)'
+    const lines = content.split(/\r?\n/)
+    const startLine = Math.max(1, offset)
+    const selected = typeof limit === 'number'
+      ? lines.slice(startLine - 1, startLine - 1 + limit)
+      : lines.slice(startLine - 1)
+    const numbered = addLineNumbers({ content: selected.join('\n'), startLine })
+    context.nestedMemoryAttachmentTriggers?.add(fullFilePath)
+    logFileOperation({
+      operation: 'read',
+      tool: 'FileReadTool',
+      filePath: fullFilePath,
+      content,
+    })
+    return {
+      data: {
+        type: 'text' as const,
+        file: {
+          filePath: file_path,
+          content: numbered,
+          numLines: selected.length,
+          startLine,
+          totalLines: lines.length,
+          ...(title ? { title } : {}),
+        },
+      },
     }
   }
 

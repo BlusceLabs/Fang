@@ -2623,15 +2623,60 @@ async function persistBlobToTextBlock(
     ]
   }
 
+  const savedMsg = getBinaryBlobSavedMessage(
+    result.filepath,
+    mimeType,
+    result.size,
+    sourceDescription,
+  )
+
+  // For document blobs, try MarkItDown extraction so the model gets usable text.
+  const mt = (mimeType ?? '').split(';')[0]?.trim().toLowerCase() ?? ''
+  const docMimes = new Set([
+    'application/pdf',
+    'application/msword',
+    'application/vnd.ms-excel',
+    'application/vnd.ms-powerpoint',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    'application/vnd.oasis.opendocument.text',
+    'application/vnd.oasis.opendocument.spreadsheet',
+    'application/vnd.oasis.opendocument.presentation',
+    'application/rtf',
+    'text/rtf',
+    'application/epub+zip',
+    'application/x-ipynb+json',
+  ])
+  if (docMimes.has(mt) || /\.(pdf|docx?|xlsx?|pptx?|od[tsp]|rtf|epub|ipynb)$/i.test(result.filepath)) {
+    try {
+      const { convertDocumentWithMarkItDown } = await import(
+        '../../services/scrapling/index.js'
+      )
+      const { markdown, title } = await convertDocumentWithMarkItDown(bytes, {
+        filename: result.filepath,
+        timeoutMs: 30000,
+      })
+      if (markdown?.trim()) {
+        const capped = markdown.length > 100_000
+          ? markdown.slice(0, 100_000) + '\n\n[Document truncated]'
+          : markdown
+        return [
+          {
+            type: 'text',
+            text: `${savedMsg}\n\n${title ? `# ${title}\n\n` : ''}${capped}`,
+          },
+        ]
+      }
+    } catch {
+      // Extraction unavailable/failed; fall back to the saved-file message.
+    }
+  }
+
   return [
     {
       type: 'text',
-      text: getBinaryBlobSavedMessage(
-        result.filepath,
-        mimeType,
-        result.size,
-        sourceDescription,
-      ),
+      text: savedMsg,
     },
   ]
 }

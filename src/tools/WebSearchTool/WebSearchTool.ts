@@ -35,6 +35,13 @@ const inputSchema = lazySchema(() =>
       .array(z.string())
       .optional()
       .describe('Never include search results from these domains'),
+    max_results: z
+      .number()
+      .int()
+      .min(1)
+      .max(20)
+      .optional()
+      .describe('Maximum number of results to return (default 8, max 20)'),
   }),
 )
 type InputSchema = ReturnType<typeof inputSchema>
@@ -150,7 +157,9 @@ export const WebSearchTool = buildTool({
     return ''
   },
   async validateInput(input) {
-    const { query, allowed_domains, blocked_domains } = input
+    const query = input.query.trim()
+    const allowed = input.allowed_domains?.filter(d => d.trim().length > 0)
+    const blocked = input.blocked_domains?.filter(d => d.trim().length > 0)
     if (!query.length) {
       return {
         result: false,
@@ -158,7 +167,7 @@ export const WebSearchTool = buildTool({
         errorCode: 1,
       }
     }
-    if (allowed_domains?.length && blocked_domains?.length) {
+    if (allowed?.length && blocked?.length) {
       return {
         result: false,
         message:
@@ -170,7 +179,9 @@ export const WebSearchTool = buildTool({
   },
   async call(input, context, _canUseTool, _parentMessage, onProgress) {
     const startTime = performance.now()
-    const { query } = input
+    const query = input.query.trim()
+    const allowed = input.allowed_domains?.filter(d => d.trim().length > 0)
+    const blocked = input.blocked_domains?.filter(d => d.trim().length > 0)
 
     onProgress?.({
       toolUseID: 'web-search-query',
@@ -182,19 +193,19 @@ export const WebSearchTool = buildTool({
     })
 
     let results = response.results
-    if (input.allowed_domains?.length) {
+    if (allowed?.length) {
       results = results.filter(result =>
-        input.allowed_domains!.some(domain => matchesDomain(result.url, domain)),
+        allowed.some(domain => matchesDomain(result.url, domain)),
       )
     }
-    if (input.blocked_domains?.length) {
+    if (blocked?.length) {
       results = results.filter(
-        result =>
-          !input.blocked_domains!.some(domain =>
-            matchesDomain(result.url, domain),
-          ),
+        result => !blocked.some(domain => matchesDomain(result.url, domain)),
       )
     }
+
+    const maxResults = Math.max(1, Math.min(input.max_results ?? 8, 20))
+    results = results.slice(0, maxResults)
 
     onProgress?.({
       toolUseID: 'web-search-results',

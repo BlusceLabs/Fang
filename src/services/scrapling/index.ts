@@ -518,6 +518,17 @@ export type ConvertedDocument = {
   title?: string
 }
 
+async function ensureScraplingReadyForConversion(): Promise<void> {
+  const { ensureScraplingInstalled } = await import('./setup.js')
+  const result = await ensureScraplingInstalled({ force: true })
+  if (result.status === 'failed' || result.status === 'skipped') {
+    throw new Error(result.message ?? 'Scrapling setup did not complete')
+  }
+  // Reset bridge discovery so the new/repair install is picked up.
+  bridgeRetryAt = 0
+  interpreterPromise = undefined
+}
+
 /**
  * Convert a document (PDF, DOCX, XLSX, PPTX, ...) to Markdown with
  * Microsoft MarkItDown, which runs in the shared Python bridge.
@@ -531,22 +542,59 @@ export async function convertDocumentWithMarkItDown(
     signal?: AbortSignal
   } = {},
 ): Promise<ConvertedDocument> {
-  const active = await getBridge()
+  let active = await getBridge()
+  if (!active) {
+    // Best-effort self-heal: provision/repair the Python bridge, then retry once.
+    try {
+      await ensureScraplingReadyForConversion()
+      active = await getBridge()
+    } catch (error) {
+      logForDebugging(`[scrapling] markitdown setup retry failed: ${errorMessage(error)}`)
+    }
+  }
   if (!active) {
     throw new Error('The Python document converter is not available')
   }
-  const response = await request(
-    active,
-    {
-      action: 'convert',
-      data_base64: data.toString('base64'),
-      filename: options.filename,
-    },
-    {
-      timeoutMs: options.timeoutMs ?? DEFAULT_DOCUMENT_TIMEOUT_MS,
-      signal: options.signal,
-    },
-  )
+  let response
+  try {
+    response = await request(
+      active,
+      {
+        action: 'convert',
+        data_base64: data.toString('base64'),
+        filename: options.filename,
+      },
+      {
+        timeoutMs: options.timeoutMs ?? DEFAULT_DOCUMENT_TIMEOUT_MS,
+        signal: options.signal,
+      },
+    )
+  } catch (error) {
+    // If markitdown is missing in an existing bridge/env, repair and retry once.
+    const msg = errorMessage(error)
+    if (/markitdown unavailable|No module named ['"]?markitdown/i.test(msg)) {
+      await ensureScraplingReadyForConversion()
+      // Restart bridge against repaired env.
+      try { active.child.kill() } catch {}
+      bridge = undefined
+      active = await getBridge()
+      if (!active) throw error
+      response = await request(
+        active,
+        {
+          action: 'convert',
+          data_base64: data.toString('base64'),
+          filename: options.filename,
+        },
+        {
+          timeoutMs: options.timeoutMs ?? DEFAULT_DOCUMENT_TIMEOUT_MS,
+          signal: options.signal,
+        },
+      )
+    } else {
+      throw error
+    }
+  }
   return {
     markdown: response.markdown ?? '',
     ...(response.title ? { title: response.title } : {}),
