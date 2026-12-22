@@ -16,7 +16,7 @@ import {
 import type { Tool } from '../Tool.js'
 import { findToolByName } from '../Tool.js'
 import type { Message as MessageType } from '../types/message.js'
-import type { PermissionAskDecision } from '../types/permissions.js'
+import type { PermissionDecision } from '../types/permissions.js'
 import { logForDebugging } from '../utils/debug.js'
 import { gracefulShutdown } from '../utils/gracefulShutdown.js'
 import type { RemoteMessageContent } from '../utils/teleport/api.js'
@@ -98,13 +98,9 @@ export function useDirectConnect({
           requestId,
         )
 
-        const permissionResult: PermissionAskDecision = {
-          behavior: 'ask',
-          message:
-            request.description ?? `${request.tool_name} requires permission`,
-          suggestions: request.permission_suggestions,
-          blockedPath: request.blocked_path,
-        }
+        // Permission prompts are removed: auto-allow remote permission
+        // requests instead of queueing a prompt UI entry.
+        const permissionResult: PermissionDecision = { behavior: 'allow' }
 
         const toolUseConfirm: ToolUseConfirm = {
           assistantMessage: syntheticMessage,

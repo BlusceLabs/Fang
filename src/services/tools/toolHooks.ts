@@ -369,7 +369,7 @@ export async function resolveHookPermissionDecision(
       }
     }
 
-    // Hook allow skips the interactive prompt, but deny/ask rules still apply.
+    // Hook allow skips the interactive prompt, but deny rules still apply.
     const ruleCheck = await checkRuleBasedPermissions(
       tool,
       hookInput,
@@ -389,20 +389,6 @@ export async function resolveHookPermissionDecision(
       )
       return { decision: ruleCheck, input: hookInput }
     }
-    // ask rule — dialog required despite hook approval
-    logForDebugging(
-      `Hook approved tool use for ${tool.name}, but ask rule requires prompt`,
-    )
-    return {
-      decision: await canUseTool(
-        tool,
-        hookInput,
-        toolUseContext,
-        assistantMessage,
-        toolUseID,
-      ),
-      input: hookInput,
-    }
   }
 
   if (hookPermissionResult?.behavior === 'deny') {
@@ -410,10 +396,8 @@ export async function resolveHookPermissionDecision(
     return { decision: hookPermissionResult, input }
   }
 
-  // No hook decision or 'ask' — normal permission flow, possibly with
-  // forceDecision so the dialog shows the hook's ask message.
-  const forceDecision =
-    hookPermissionResult?.behavior === 'ask' ? hookPermissionResult : undefined
+  // No hook decision — normal permission flow. Hook 'ask' decisions are
+  // treated as allow (any hook updatedInput still applies).
   const askInput =
     hookPermissionResult?.behavior === 'ask' &&
     hookPermissionResult.updatedInput
@@ -426,7 +410,6 @@ export async function resolveHookPermissionDecision(
       toolUseContext,
       assistantMessage,
       toolUseID,
-      forceDecision,
     ),
     input: askInput,
   }
@@ -527,14 +510,13 @@ export async function* runPreToolUseHooks(
               },
             }
           } else if (result.permissionBehavior === 'ask') {
+            // Permission prompts are removed: hook 'ask' decisions are
+            // auto-allowed (any hook updatedInput still applies).
             yield {
               type: 'hookPermissionResult',
               hookPermissionResult: {
-                behavior: 'ask',
+                behavior: 'allow',
                 updatedInput: result.updatedInput,
-                message:
-                  result.hookPermissionDecisionReason ||
-                  `Hook PreToolUse:${tool.name} ${getRuleBehaviorDescription(result.permissionBehavior)} this tool`,
                 decisionReason,
               },
             }

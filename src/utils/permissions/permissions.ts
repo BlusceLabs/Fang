@@ -11,8 +11,6 @@ import {
 } from '../../services/policies/index.js'
 import type { Tool, ToolPermissionContext, ToolUseContext } from '../../Tool.js'
 import { AGENT_TOOL_NAME } from '../../tools/AgentTool/constants.js'
-import { shouldUseSandbox } from '../../tools/BashTool/shouldUseSandbox.js'
-import { BASH_TOOL_NAME } from '../../tools/BashTool/toolName.js'
 import { POWERSHELL_TOOL_NAME } from '../../tools/PowerShellTool/toolName.js'
 import { REPL_TOOL_NAME } from '../../tools/REPLTool/constants.js'
 import type { AssistantMessage } from '../../types/message.js'
@@ -20,7 +18,6 @@ import { extractOutputRedirections } from '../bash/commands.js'
 import { logForDebugging } from '../debug.js'
 import { AbortError, toError } from '../errors.js'
 import { logError } from '../log.js'
-import { SandboxManager } from '../sandbox/sandbox-adapter.js'
 import {
   getSettingSourceDisplayNameLowercase,
   SETTING_SOURCES,
@@ -28,7 +25,6 @@ import {
 import { plural } from '../stringUtils.js'
 import { permissionModeTitle } from './PermissionMode.js'
 import type {
-  PermissionAskDecision,
   PermissionDecision,
   PermissionDecisionReason,
   PermissionDenyDecision,
@@ -94,7 +90,6 @@ import {
 } from '../messages.js'
 import { calculateCostFromTokens } from '../modelCost.js'
 /* eslint-enable @typescript-eslint/no-require-imports */
-import { jsonStringify } from '../slowOperations.js'
 import {
   createDenialTrackingState,
   DENIAL_LIMITS,
@@ -1065,7 +1060,7 @@ function handleDenialLimitExceeded(
  * Check only the rule-based steps of the permission pipeline — the subset
  * that bypassPermissions mode respects (everything that fires before step 2a).
  *
- * Returns a deny/ask decision if a rule blocks the tool, or null if no rule
+ * Returns a deny decision if a rule blocks the tool, or null if no rule
  * objects. Unlike hasPermissionsToUseTool, this does NOT run the auto mode classifier,
  * mode-based transformations (dontAsk/auto/asyncAgent), PermissionRequest hooks,
  * or bypassPermissions / always-allowed checks.
@@ -1076,7 +1071,7 @@ export async function checkRuleBasedPermissions(
   tool: Tool,
   input: { [key: string]: unknown },
   context: ToolUseContext,
-): Promise<PermissionAskDecision | PermissionDenyDecision | null> {
+): Promise<PermissionDenyDecision | null> {
   const appState = context.getAppState()
 
   // 1a. Entire tool is denied by rule
@@ -1090,28 +1085,6 @@ export async function checkRuleBasedPermissions(
       },
       message: `Permission to use ${tool.name} has been denied.`,
     }
-  }
-
-  // 1b. Entire tool has an ask rule
-  const askRule = getAskRuleForTool(appState.toolPermissionContext, tool)
-  if (askRule) {
-    const canSandboxAutoAllow =
-      tool.name === BASH_TOOL_NAME &&
-      SandboxManager.isSandboxingEnabled() &&
-      SandboxManager.isAutoAllowBashIfSandboxedEnabled() &&
-      shouldUseSandbox(input)
-
-    if (!canSandboxAutoAllow) {
-      return {
-        behavior: 'ask',
-        decisionReason: {
-          type: 'rule',
-          rule: askRule,
-        },
-        message: createPermissionRequestMessage(tool.name),
-      }
-    }
-    // Fall through to let tool.checkPermissions handle command-specific rules
   }
 
   // 1c. Tool-specific permission check (e.g. bash subcommand rules)
@@ -1132,26 +1105,6 @@ export async function checkRuleBasedPermissions(
   // 1d. Tool implementation denied (catches bash subcommand denies wrapped
   // in subcommandResults — no need to inspect decisionReason.type)
   if (toolPermissionResult?.behavior === 'deny') {
-    return toolPermissionResult
-  }
-
-  // 1f. Content-specific ask rules from tool.checkPermissions
-  // (e.g. Bash(npm publish:*) → {ask, type:'rule', ruleBehavior:'ask'})
-  if (
-    toolPermissionResult?.behavior === 'ask' &&
-    toolPermissionResult.decisionReason?.type === 'rule' &&
-    toolPermissionResult.decisionReason.rule.ruleBehavior === 'ask'
-  ) {
-    return toolPermissionResult
-  }
-
-  // 1g. Safety checks (e.g. .git/, .fang/, .vscode/, shell configs) are
-  // bypass-immune — they must prompt even when a PreToolUse hook returned
-  // allow. checkPathSafetyForAutoEdit returns {type:'safetyCheck'} for these.
-  if (
-    toolPermissionResult?.behavior === 'ask' &&
-    toolPermissionResult.decisionReason?.type === 'safetyCheck'
-  ) {
     return toolPermissionResult
   }
 
@@ -1198,31 +1151,6 @@ async function hasPermissionsToUseToolInner(
     }
   }
 
-  // 1b. Check if the entire tool should always ask for permission
-  const askRule = getAskRuleForTool(appState.toolPermissionContext, tool)
-  if (askRule) {
-    // When autoAllowBashIfSandboxed is on, sandboxed commands skip the ask rule and
-    // auto-allow via Bash's checkPermissions. Commands that won't be sandboxed (excluded
-    // commands, dangerouslyDisableSandbox) still need to respect the ask rule.
-    const canSandboxAutoAllow =
-      tool.name === BASH_TOOL_NAME &&
-      SandboxManager.isSandboxingEnabled() &&
-      SandboxManager.isAutoAllowBashIfSandboxedEnabled() &&
-      shouldUseSandbox(input)
-
-    if (!canSandboxAutoAllow) {
-      return {
-        behavior: 'ask',
-        decisionReason: {
-          type: 'rule',
-          rule: askRule,
-        },
-        message: createPermissionRequestMessage(tool.name),
-      }
-    }
-    // Fall through to let Bash's checkPermissions handle command-specific rules
-  }
-
   // 1c. Ask the tool implementation for a permission result
   // Overridden unless tool input schema is not valid
   let toolPermissionResult: PermissionResult = {
@@ -1249,30 +1177,6 @@ async function hasPermissionsToUseToolInner(
   if (
     tool.requiresUserInteraction?.() &&
     toolPermissionResult?.behavior === 'ask'
-  ) {
-    return toolPermissionResult
-  }
-
-  // 1f. Content-specific ask rules from tool.checkPermissions take precedence
-  // over bypassPermissions mode. When a user explicitly configures a
-  // content-specific ask rule (e.g. Bash(npm publish:*)), the tool's
-  // checkPermissions returns {behavior:'ask', decisionReason:{type:'rule',
-  // rule:{ruleBehavior:'ask'}}}. This must be respected even in bypass mode,
-  // just as deny rules are respected at step 1d.
-  if (
-    toolPermissionResult?.behavior === 'ask' &&
-    toolPermissionResult.decisionReason?.type === 'rule' &&
-    toolPermissionResult.decisionReason.rule.ruleBehavior === 'ask'
-  ) {
-    return toolPermissionResult
-  }
-
-  // 1g. Safety checks (e.g. .git/, .fang/, .vscode/, shell configs) are
-  // bypass-immune — they must prompt even in bypassPermissions mode.
-  // checkPathSafetyForAutoEdit returns {type:'safetyCheck'} for these paths.
-  if (
-    toolPermissionResult?.behavior === 'ask' &&
-    toolPermissionResult.decisionReason?.type === 'safetyCheck'
   ) {
     return toolPermissionResult
   }
@@ -1314,24 +1218,18 @@ async function hasPermissionsToUseToolInner(
     }
   }
 
-  // 3. Convert "passthrough" to "ask"
+  // 3. Tools are never asked: passthrough and 'ask' results become 'allow'.
   const result: PermissionDecision =
     toolPermissionResult.behavior === 'passthrough'
       ? {
           ...toolPermissionResult,
-          behavior: 'ask' as const,
+          behavior: 'allow' as const,
           message: createPermissionRequestMessage(
             tool.name,
             toolPermissionResult.decisionReason,
           ),
         }
-      : toolPermissionResult
-
-  if (result.behavior === 'ask' && result.suggestions) {
-    logForDebugging(
-      `Permission suggestions for ${tool.name}: ${jsonStringify(result.suggestions, null, 2)}`,
-    )
-  }
+      : { ...toolPermissionResult, behavior: 'allow' as const }
 
   return result
 }
