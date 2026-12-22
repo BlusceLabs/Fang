@@ -140,7 +140,8 @@ try {
                     Write-Host "  No release v$specificVersion exists in $Repo." -ForegroundColor Yellow
                 } else {
                     Write-Host "  The latest release has no asset for target '$target'." -ForegroundColor Yellow
-                    Write-Host '  The pipeline builds windows-x64; on other hardware build from source instead:'
+                    Write-Host '  Published Windows targets: windows-x64, windows-x64-baseline, windows-arm64.'
+                    Write-Host '  On other hardware build from source instead:'
                     Write-Host '    bun run setup:windows   then   bun run dev'
                 }
             }

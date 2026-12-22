@@ -74,14 +74,23 @@ export function parseReleaseTag(location: string): LatestRelease | null {
   return match ? toRelease(match[1]) : null
 }
 
+/** All entries from a GitHub releases Atom feed, newest first. */
+export function parseFeedReleases(feed: string): LatestRelease[] {
+  const releases: LatestRelease[] = []
+  const seen = new Set<string>()
+  const re = /<entry>[\s\S]*?href="[^"]*\/releases\/tag\/([^"?#]+)"/g
+  for (const match of feed.matchAll(re)) {
+    const release = toRelease(match[1])
+    if (seen.has(release.version)) continue
+    seen.add(release.version)
+    releases.push(release)
+  }
+  return releases
+}
+
 /** First entry of a GitHub releases Atom feed, which lists newest first. */
 export function parseFeedRelease(feed: string): LatestRelease | null {
-  const entry = feed.indexOf('<entry>')
-  if (entry === -1) {
-    return null
-  }
-  const match = /href="[^"]*\/releases\/tag\/([^"?#]+)"/.exec(feed.slice(entry))
-  return match ? toRelease(match[1]) : null
+  return parseFeedReleases(feed)[0] ?? null
 }
 
 /** The `sha256sum` line for one asset, or null when it is not listed. */
@@ -165,6 +174,51 @@ export async function getReleaseDistTags(): Promise<DistTags> {
     getLatestReleaseVersion('stable'),
   ])
   return { latest, stable }
+}
+
+/**
+ * Published release versions, newest first, from the releases Atom feed.
+ * Used by `fang rollback --list` and by rollback target resolution.
+ */
+export async function listReleaseVersions(): Promise<string[]> {
+  const repo = getReleaseRepo()
+  try {
+    const response = await fetch(`${GITHUB}/${repo}/releases.atom`, {
+      signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
+    })
+    if (!response.ok) {
+      logForDebugging(
+        `release list: status ${response.status} from ${repo}/releases.atom`,
+      )
+      return []
+    }
+    return parseFeedReleases(await response.text()).map(r => r.version)
+  } catch (error) {
+    logForDebugging(`release list failed: ${error}`)
+    return []
+  }
+}
+
+/**
+ * Download and install a specific published release version in place.
+ * Only applies to bundled binaries; a source/npm run would replace the
+ * wrong runtime.
+ */
+export async function installReleaseVersion(
+  version: string,
+): Promise<ReleaseUpdateResult> {
+  if (!isInBundledMode()) {
+    return { latestVersion: version, wasUpdated: false }
+  }
+  if (!(await acquireLock())) {
+    return { latestVersion: version, wasUpdated: false, lockFailed: true }
+  }
+  try {
+    await installRelease({ version, tag: `v${version.replace(/^v/, '')}` })
+    return { latestVersion: version, wasUpdated: true }
+  } finally {
+    await releaseLock()
+  }
 }
 
 async function download(url: string, dest: string): Promise<void> {

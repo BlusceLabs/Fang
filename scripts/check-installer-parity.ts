@@ -79,6 +79,21 @@ check(
     ps1.includes('releases/latest/download'),
 )
 
+// Both detect the CPU baseline fallback; installers must not 404 on the
+// targets the release workflow publishes.
+check(
+  'both handle the baseline target suffix',
+  sh.includes('baseline') && ps1.includes('baseline'),
+)
+check(
+  'install.sh handles musl targets',
+  sh.includes('musl') && sh.includes('-musl'),
+)
+check(
+  'install.ps1 handles Windows ARM64 targets',
+  ps1.includes('arm64') && ps1.includes('windows-arm64'),
+)
+
 if (failures > 0) {
   console.error(`\n${failures} installer parity failure(s)`)
   process.exit(1)

@@ -5,6 +5,7 @@ import type { CommandResultDisplay } from 'src/commands.js'
 import { logEvent } from 'src/services/analytics/index.js'
 import { StatusIcon } from '../components/design-system/StatusIcon.js'
 import { Box, render, Text } from '../ink.js'
+import { isInBundledMode } from '../utils/bundledMode.js'
 import { logForDebugging } from '../utils/debug.js'
 import { env } from '../utils/env.js'
 import { errorMessage } from '../utils/errors.js'
@@ -12,8 +13,11 @@ import {
   checkInstall,
   cleanupNpmInstallations,
   cleanupShellAliases,
-  installLatest,
 } from '../utils/nativeInstaller/index.js'
+import {
+  getLatestReleaseVersion,
+  installReleaseVersion,
+} from '../utils/releaseUpdater.js'
 import { ensureScraplingInstalled } from '../services/scrapling/setup.js'
 import {
   getInitialSettings,
@@ -37,17 +41,15 @@ type InstallState =
   | { type: 'error'; message: string; warnings?: string[] }
 
 function getInstallationPath(): string {
+  if (isInBundledMode()) {
+    return process.execPath
+  }
   const isWindows = env.platform === 'win32'
   const homeDir = homedir()
-
   if (isWindows) {
-    // Convert to Windows-style path
-    const windowsPath = join(homeDir, '.local', 'bin', 'claude.exe')
-    // Replace forward slashes with backslashes for Windows display
-    return windowsPath.replace(/\//g, '\\')
+    return join(homeDir, '.fang', 'bin', 'fang.exe').replace(/\//g, '\\')
   }
-
-  return '~/.local/bin/claude'
+  return join(homeDir, '.fang', 'bin', 'fang')
 }
 
 function SetupNotes({ messages }: { messages: string[] }): React.ReactNode {
@@ -85,27 +87,33 @@ function Install({ onDone, force, target }: InstallProps): React.ReactNode {
           target || getInitialSettings()?.autoUpdatesChannel || 'latest'
         setState({ type: 'installing', version: channelOrVersion })
 
-        // Pass force flag to trigger reinstall even if up to date
-        logForDebugging(
-          `Install: Calling installLatest(channelOrVersion=${channelOrVersion}, forceReinstall=${force})`,
-        )
-        const result = await installLatest(channelOrVersion, force)
-        logForDebugging(
-          `Install: installLatest returned version=${result.latestVersion}, wasUpdated=${result.wasUpdated}, lockFailed=${result.lockFailed}`,
-        )
+        const resolvedVersion =
+          channelOrVersion === 'latest' || channelOrVersion === 'stable'
+            ? await getLatestReleaseVersion(channelOrVersion)
+            : channelOrVersion.replace(/^v/, '')
 
-        // Check specifically for lock failure
+        if (!resolvedVersion) {
+          throw new Error(
+            `Could not resolve a Fang release for "${channelOrVersion}". Check your connection and try again.`,
+          )
+        }
+
+        const alreadyInstalled = isInBundledMode() && MACRO.VERSION === resolvedVersion
+        logForDebugging(
+          `Install: resolved=${resolvedVersion} force=${force} alreadyInstalled=${alreadyInstalled}`,
+        )
+        const result = alreadyInstalled && !force
+          ? { latestVersion: resolvedVersion, wasUpdated: false, lockFailed: false }
+          : await installReleaseVersion(resolvedVersion)
+
         if (result.lockFailed) {
           throw new Error(
             'Could not install - another process is currently installing Fang. Please try again in a moment.',
           )
         }
-
-        // If we couldn't get the version, there might be an issue
-        if (!result.latestVersion) {
-          logForDebugging(
-            'Install: Failed to retrieve version information during install',
-            { level: 'error' },
+        if (!result.wasUpdated && !alreadyInstalled) {
+          throw new Error(
+            'Could not install this release (only bundled Fang installs can be replaced in place).',
           )
         }
 
@@ -295,7 +303,7 @@ function Install({ onDone, force, target }: InstallProps): React.ReactNode {
             <Box marginTop={1}>
               <Text dimColor>Next: Run </Text>
               <Text color="claude" bold>
-                claude --help
+                fang --help
               </Text>
               <Text dimColor> to get started</Text>
             </Box>

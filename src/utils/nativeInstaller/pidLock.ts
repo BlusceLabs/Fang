@@ -123,11 +123,12 @@ function isFangProcess(pid: number, expectedExecPath: string): boolean {
       return true
     }
 
-    // Check if the command contains 'fang' or the expected exec path
+    // Check if the command contains the binary name or the expected exec path
     const normalizedCommand = command.toLowerCase()
     const normalizedExecPath = expectedExecPath.toLowerCase()
 
     return (
+      normalizedCommand.includes('fang') ||
       normalizedCommand.includes('claude') ||
       normalizedCommand.includes(normalizedExecPath)
     )
@@ -193,7 +194,7 @@ export function isLockActive(lockFilePath: string): boolean {
   // This helps with PID reuse scenarios
   if (!isFangProcess(pid, execPath)) {
     logForDebugging(
-      `Lock PID ${pid} is running but does not appear to be Claude - treating as stale`,
+      `Lock PID ${pid} is running but does not appear to be Fang - treating as stale`,
     )
     return false
   }

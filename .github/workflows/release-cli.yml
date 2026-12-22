@@ -4,10 +4,12 @@ name: release-cli
 # archives to a GitHub release. Tags are v<version> (matching package.json);
 # a manual dispatch builds the artifacts without publishing.
 #
-# Asset names follow scripts/install.sh:
-#   fang-<os>-<arch>.tar.gz   (Linux)
-#   fang-<os>-<arch>.zip     (macOS, Windows)
-# with a SHA256SUMS file beside them.
+# Asset names follow scripts/install.sh / install.ps1:
+#   fang-<os>-<arch>[{-baseline,-musl}].tar.gz   (Linux)
+#   fang-<os>-<arch>[-baseline].zip              (macOS, Windows)
+# with a SHA256SUMS file beside them. Baseline targets use the same binary as
+# their non-baseline x64 counterpart (Bun's x64 binary selects AVX2 at
+# runtime); the duplicate asset exists so the installers do not 404.
 on:
   push:
     tags: ['v*']
@@ -30,14 +32,20 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { target: linux-x64, runner: ubuntu-latest }
-          - { target: linux-arm64, runner: ubuntu-24.04-arm }
-          - { target: darwin-arm64, runner: macos-latest }
-          - { target: darwin-x64, runner: macos-15-intel }
-          - { target: windows-x64, runner: windows-latest }
+          - { target: linux-x64, bun_target: bun-linux-x64, runner: ubuntu-latest }
+          - { target: linux-x64-baseline, bun_target: bun-linux-x64, runner: ubuntu-latest }
+          - { target: linux-x64-musl, bun_target: bun-linux-x64-musl, runner: ubuntu-latest }
+          - { target: linux-x64-baseline-musl, bun_target: bun-linux-x64-musl, runner: ubuntu-latest }
+          - { target: linux-arm64, bun_target: bun-linux-arm64, runner: ubuntu-24.04-arm }
+          - { target: linux-arm64-musl, bun_target: bun-linux-arm64-musl, runner: ubuntu-24.04-arm }
+          - { target: darwin-arm64, bun_target: bun-darwin-arm64, runner: macos-latest }
+          - { target: darwin-x64, bun_target: bun-darwin-x64, runner: macos-15-intel }
+          - { target: windows-x64, bun_target: bun-windows-x64, runner: windows-latest }
+          - { target: windows-x64-baseline, bun_target: bun-windows-x64, runner: windows-latest }
+          - { target: windows-arm64, bun_target: bun-windows-arm64, runner: windows-11-arm }
     steps:
       - name: Checkout repository
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
       - name: Setup Bun
         uses: ./.github/actions/setup-bun
@@ -51,13 +59,16 @@ jobs:
         shell: bash
         run: |
           bun build --compile src/entrypoints/cli.tsx \
+            --target=${{ matrix.bun_target }} \
             --outfile dist/fang \
             --external '*/AntModelSwitchCallout.js' \
             --external '*/UndercoverAutoCallout.js' \
             --external '*/useProactive.js' \
             --external 'modifiers-napi'
 
+      # musl binaries are linked for musl; a glibc runner may not execute them.
       - name: Smoke test
+        if: ${{ !contains(matrix.target, 'musl') }}
         shell: bash
         run: |
           BIN=./dist/fang
@@ -90,7 +101,7 @@ jobs:
           Compress-Archive -Path out/fang.exe -DestinationPath "fang-${{ matrix.target }}.zip" -CompressionLevel Optimal
 
       - name: Upload archive
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
         with:
           name: fang-${{ matrix.target }}
           path: |
@@ -108,7 +119,7 @@ jobs:
       contents: write
     steps:
       - name: Download archives
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
           path: assets
           merge-multiple: true

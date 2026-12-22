@@ -15,6 +15,7 @@ const {
   getReleaseAssetName,
   parseChecksumForAsset,
   parseFeedRelease,
+  parseFeedReleases,
   parseReleaseTag,
   resolveReleaseTarget,
   updateReleaseInstall,
@@ -111,7 +112,13 @@ const FEED = `<?xml version="1.0" encoding="UTF-8"?>
   </entry>
 </feed>`
 check('takes the newest entry from the feed', parseFeedRelease(FEED)?.version === '0.0.51')
+check(
+  'lists every entry from the feed in order',
+  JSON.stringify(parseFeedReleases(FEED).map(r => r.version)) ===
+    JSON.stringify(['0.0.51', '0.0.50']),
+)
 check('a feed with no entries yields nothing', parseFeedRelease('<feed></feed>') === null)
+check('an empty feed lists nothing', parseFeedReleases('<feed></feed>').length === 0)
 
 // --- checksums: the release pipeline writes `sha256sum` output --------------
 const SUMS = [
