@@ -389,6 +389,20 @@ export async function resolveHookPermissionDecision(
       )
       return { decision: ruleCheck, input: hookInput }
     }
+    // ask rule — dialog required despite hook approval
+    logForDebugging(
+      `Hook approved tool use for ${tool.name}, but ask rule requires prompt`,
+    )
+    return {
+      decision: await canUseTool(
+        tool,
+        hookInput,
+        toolUseContext,
+        assistantMessage,
+        toolUseID,
+      ),
+      input: hookInput,
+    }
   }
 
   if (hookPermissionResult?.behavior === 'deny') {
