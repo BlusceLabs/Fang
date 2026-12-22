@@ -15,6 +15,7 @@ import { createAnthropic } from '@ai-sdk/anthropic'
 import { createGoogleGenerativeAI } from '@ai-sdk/google'
 import { createOpenAI } from '@ai-sdk/openai'
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
+import { APICallError } from '@ai-sdk/provider'
 import type { LanguageModel } from 'ai'
 
 import { getStoredProviderApiKey } from '../../utils/providerCredentials.js'
@@ -139,6 +140,75 @@ export async function getModelLimits(): Promise<{
 }
 
 /**
+ * Connection failures worth retrying. Bun's fetch reports some of them (for
+ * example EHOSTUNREACH when a proxy blips) as a plain Error with a `code`,
+ * which the AI SDK's classifier does not recognize — it only retries errors
+ * already wrapped as retryable APICallErrors. Without this the first network
+ * hiccup ends the turn instead of using the SDK's built-in backoff.
+ */
+const RETRYABLE_NETWORK_CODES = new Set([
+  'EHOSTUNREACH',
+  'ENETUNREACH',
+  'ECONNRESET',
+  'ECONNREFUSED',
+  'ECONNABORTED',
+  'ETIMEDOUT',
+  'EPIPE',
+  'EAI_AGAIN',
+  'ConnectionRefused',
+  'ConnectionClosed',
+  'FailedToOpenSocket',
+  'UND_ERR_SOCKET',
+  'UND_ERR_CONNECT_TIMEOUT',
+  'UND_ERR_HEADERS_TIMEOUT',
+  'UND_ERR_BODY_TIMEOUT',
+])
+
+function findRetryableNetworkError(error: unknown): Error | undefined {
+  const seen = new Set<unknown>()
+  let current: unknown = error
+  while (current instanceof Error && !seen.has(current)) {
+    seen.add(current)
+    const code = (current as { code?: unknown }).code
+    if (typeof code === 'string' && RETRYABLE_NETWORK_CODES.has(code)) {
+      return current
+    }
+    current = (current as { cause?: unknown }).cause
+  }
+  return undefined
+}
+
+function requestUrl(input: string | URL | Request): string {
+  if (typeof input === 'string') return input
+  if (input instanceof URL) return input.toString()
+  return input.url
+}
+
+async function fetchWithRetry(
+  input: string | URL | Request,
+  init?: RequestInit,
+): Promise<Response> {
+  try {
+    return await fetch(input, init)
+  } catch (error) {
+    if (error instanceof Error && error.name === 'AbortError') throw error
+    if (!findRetryableNetworkError(error)) throw error
+    throw new APICallError({
+      message: error instanceof Error ? error.message : String(error),
+      url: requestUrl(input),
+      requestBodyValues: init?.body ?? null,
+      cause: error,
+      isRetryable: true,
+    })
+  }
+}
+
+/** Fetch wrapper that marks transient network failures as retryable. */
+export const retryingFetch: typeof fetch = Object.assign(fetchWithRetry, {
+  preconnect: fetch.preconnect,
+})
+
+/**
  * Resolve the configured AI SDK language model using the catalog entry's
  * `npm` (client family), `env` (API key variable) and `api` (base URL).
  */
@@ -153,6 +223,7 @@ export async function getLanguageModel(): Promise<LanguageModel> {
   const baseURL = process.env.FANG_BASE_URL ?? provider.api
 
   const settings = {
+    fetch: retryingFetch,
     ...(apiKey ? { apiKey } : {}),
     ...(baseURL ? { baseURL } : {}),
   }

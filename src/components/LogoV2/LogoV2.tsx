@@ -385,7 +385,8 @@ export function LogoV2(): React.ReactNode {
               <Clawd />
 
               <Box flexDirection="column" alignItems="center">
-                <Text dimColor>{modelLine}</Text>
+                <Text dimColor>{modelDisplayName}</Text>
+                <Text dimColor>{billingType}</Text>
                 <Text dimColor>{cwdLine}</Text>
               </Box>
             </Box>
