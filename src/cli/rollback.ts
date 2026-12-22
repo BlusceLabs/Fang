@@ -10,11 +10,11 @@
  */
 import { homedir } from 'os'
 import {
-  getGcsDistTags,
   getVersionHistory,
   installGlobalPackage,
 } from '../utils/autoUpdater.js'
 import { execFileNoThrowWithCwd } from '../utils/execFileNoThrow.js'
+import { getReleaseDistTags } from '../utils/releaseUpdater.js'
 import { jsonParse } from '../utils/slowOperations.js'
 
 type RollbackOptions = {
@@ -82,7 +82,7 @@ export async function rollback(
 
   let version: string | undefined
   if (options.safe) {
-    const tags = await getGcsDistTags()
+    const tags = await getReleaseDistTags()
     version = tags.stable ?? undefined
     if (!version) {
       process.stderr.write('No server-pinned safe version available\n')

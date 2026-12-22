@@ -9,7 +9,7 @@ import { Box, Text } from '../ink.js'
 import type { AutoUpdaterResult } from '../utils/autoUpdater.js'
 import { getMaxVersion, getMaxVersionMessage } from '../utils/autoUpdater.js'
 import { isAutoUpdaterDisabled } from '../utils/config.js'
-import { installLatest } from '../utils/nativeInstaller/index.js'
+import { updateReleaseInstall } from '../utils/releaseUpdater.js'
 import { gt } from '../utils/semver.js'
 import { getInitialSettings } from '../utils/settings/settings.js'
 
@@ -82,13 +82,11 @@ export function NativeAutoUpdater({
       return
     }
 
-    if (
-      process.env.NODE_ENV === 'test' ||
-      process.env.NODE_ENV === 'development'
-    ) {
-      logForDebugging(
-        'NativeAutoUpdater: Skipping update check in test/dev environment',
-      )
+    // A --compile build is a release binary even when the bundler left
+    // NODE_ENV=development in it. Only checks (NODE_ENV=test) opt out of the
+    // network; a source run never mounts this component.
+    if (process.env.NODE_ENV === 'test') {
+      logForDebugging('NativeAutoUpdater: Skipping update check in checks')
       return
     }
 
@@ -110,7 +108,7 @@ export function NativeAutoUpdater({
         setMaxVersionIssue(msg ?? 'affects your version')
       }
 
-      const result = await installLatest(channel)
+      const result = await updateReleaseInstall(channel)
       const currentVersion = MACRO.VERSION
       const latencyMs = Date.now() - startTime
 
@@ -223,7 +221,7 @@ export function NativeAutoUpdater({
       {maxVersionIssue && process.env.USER_TYPE === 'ant' && (
         <Text color="warning">
           ⚠ Known issue: {maxVersionIssue} &middot; Run{' '}
-          <Text bold>claude rollback --safe</Text> to downgrade
+          <Text bold>fang rollback --safe</Text> to downgrade
         </Text>
       )}
     </Box>

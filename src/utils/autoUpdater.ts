@@ -1,4 +1,3 @@
-import axios from 'axios'
 import { constants as fsConstants } from 'fs'
 import { access, writeFile } from 'fs/promises'
 import { homedir } from 'os'
@@ -8,7 +7,7 @@ import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   logEvent,
 } from 'src/services/analytics/index.js'
-import { type ReleaseChannel, saveGlobalConfig } from './config.js'
+import { saveGlobalConfig } from './config.js'
 import { logForDebugging } from './debug.js'
 import { env } from './env.js'
 import { getFangConfigHomeDir } from './envUtils.js'
@@ -26,9 +25,6 @@ import {
   writeFileLines,
 } from './shellConfig.js'
 import { jsonParse } from './slowOperations.js'
-
-const GCS_BUCKET_URL =
-  'https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases'
 
 class AutoUpdaterError extends FangError {}
 
@@ -173,7 +169,7 @@ export function getLockFilePath(): string {
  * Attempts to acquire a lock for auto-updater
  * @returns true if lock was acquired, false if another process holds the lock
  */
-async function acquireLock(): Promise<boolean> {
+export async function acquireLock(): Promise<boolean> {
   const fs = getFsImplementation()
   const lockPath = getLockFilePath()
 
@@ -251,7 +247,7 @@ async function acquireLock(): Promise<boolean> {
 /**
  * Releases the update lock if it's held by this process
  */
-async function releaseLock(): Promise<void> {
+export async function releaseLock(): Promise<void> {
   const fs = getFsImplementation()
   const lockPath = getLockFilePath()
   try {
@@ -316,34 +312,7 @@ export async function checkGlobalInstallPermissions(): Promise<{
   }
 }
 
-export async function getLatestVersion(
-  channel: ReleaseChannel,
-): Promise<string | null> {
-  const npmTag = channel === 'stable' ? 'stable' : 'latest'
-
-  // Run from home directory to avoid reading project-level .npmrc
-  // which could be maliciously crafted to redirect to an attacker's registry
-  const result = await execFileNoThrowWithCwd(
-    'npm',
-    ['view', `${MACRO.PACKAGE_URL}@${npmTag}`, 'version', '--prefer-online'],
-    { abortSignal: AbortSignal.timeout(5000), cwd: homedir() },
-  )
-  if (result.code !== 0) {
-    logForDebugging(`npm view failed with code ${result.code}`)
-    if (result.stderr) {
-      logForDebugging(`npm stderr: ${result.stderr.trim()}`)
-    } else {
-      logForDebugging('npm stderr: (empty)')
-    }
-    if (result.stdout) {
-      logForDebugging(`npm stdout: ${result.stdout.trim()}`)
-    }
-    return null
-  }
-  return result.stdout.trim()
-}
-
-export type NpmDistTags = {
+export type DistTags = {
   latest: string | null
   stable: string | null
 }
@@ -352,7 +321,7 @@ export type NpmDistTags = {
  * Get npm dist-tags (latest and stable versions) from the registry.
  * This is used by the doctor command to show users what versions are available.
  */
-export async function getNpmDistTags(): Promise<NpmDistTags> {
+export async function getNpmDistTags(): Promise<DistTags> {
   // Run from home directory to avoid reading project-level .npmrc
   const result = await execFileNoThrowWithCwd(
     'npm',
@@ -375,38 +344,6 @@ export async function getNpmDistTags(): Promise<NpmDistTags> {
     logForDebugging(`Failed to parse dist-tags: ${error}`)
     return { latest: null, stable: null }
   }
-}
-
-/**
- * Get the latest version from GCS bucket for a given release channel.
- * This is used by installations that don't have npm (e.g. package manager installs).
- */
-export async function getLatestVersionFromGcs(
-  channel: ReleaseChannel,
-): Promise<string | null> {
-  try {
-    const response = await axios.get(`${GCS_BUCKET_URL}/${channel}`, {
-      timeout: 5000,
-      responseType: 'text',
-    })
-    return response.data.trim()
-  } catch (error) {
-    logForDebugging(`Failed to fetch ${channel} from GCS: ${error}`)
-    return null
-  }
-}
-
-/**
- * Get available versions from GCS bucket (for native installations).
- * Fetches both latest and stable channel pointers.
- */
-export async function getGcsDistTags(): Promise<NpmDistTags> {
-  const [latest, stable] = await Promise.all([
-    getLatestVersionFromGcs('latest'),
-    getLatestVersionFromGcs('stable'),
-  ])
-
-  return { latest, stable }
 }
 
 /**

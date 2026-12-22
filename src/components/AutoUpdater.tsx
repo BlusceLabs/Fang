@@ -9,7 +9,6 @@ import { useUpdateNotification } from '../hooks/useUpdateNotification.js'
 import { Box, Text } from '../ink.js'
 import {
   type AutoUpdaterResult,
-  getLatestVersion,
   getMaxVersion,
   type InstallStatus,
   installGlobalPackage,
@@ -23,6 +22,7 @@ import {
   localInstallationExists,
 } from '../utils/localInstaller.js'
 import { removeInstalledSymlink } from '../utils/nativeInstaller/index.js'
+import { getLatestReleaseVersion } from '../utils/releaseUpdater.js'
 import { gt, gte } from '../utils/semver.js'
 import { getInitialSettings } from '../utils/settings/settings.js'
 
@@ -79,7 +79,7 @@ export function AutoUpdater({
 
     const currentVersion = MACRO.VERSION
     const channel = getInitialSettings()?.autoUpdatesChannel ?? 'latest'
-    let latestVersion = await getLatestVersion(channel)
+    let latestVersion = await getLatestReleaseVersion(channel)
     const isDisabled = isAutoUpdaterDisabled()
 
     // Check if max version is set (server-side kill switch for auto-updates)

@@ -2,10 +2,39 @@
 
 ## Requirements
 
-- [Bun](https://bun.sh) 1.1+
+- Nothing for a release install (prebuilt binaries for Linux, macOS and Windows)
+- [Bun](https://bun.sh) 1.1+ to run from source
 - Optional: a Rust toolchain for the native helpers (`cargo`)
 
 ## Install
+
+Prebuilt binaries, published on [GitHub Releases](https://github.com/BlusceLabs/Fang/releases)
+with a `SHA256SUMS` beside every archive:
+
+```bash
+# Linux and macOS
+curl -fsSL https://raw.githubusercontent.com/BlusceLabs/Fang/main/scripts/install.sh | bash
+```
+
+```powershell
+# Windows (PowerShell)
+irm https://raw.githubusercontent.com/BlusceLabs/Fang/main/scripts/install.ps1 | iex
+```
+
+Both default to `~/.fang/bin` (added to your PATH) and accept the same options:
+`--version 0.0.49` (`-Version`) for a pinned release, `--binary <path>` to install
+a local build, `--install-dir` to put it elsewhere, `--no-modify-path` to leave
+shell config alone, and `--print-target` to show the detected
+`<os>-<arch>` triple. `FANG_INSTALL_DIR` overrides the directory and
+`FANG_RELEASE_REPO` points at a fork. Run either with `--help` (`-Help`) for the
+full list.
+
+The binary checks GitHub for a new release on every start and every 30 minutes,
+and applies it in place after verifying its checksum. `fang update` does the
+same on demand; the `autoUpdatesChannel` setting picks the release channel
+(`latest` follows prereleases, `stable` skips them).
+
+## Run from source
 
 ```bash
 bun run setup

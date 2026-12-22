@@ -4,7 +4,6 @@ import { useInterval } from 'usehooks-ts'
 import { Text } from '../ink.js'
 import {
   type AutoUpdaterResult,
-  getLatestVersionFromGcs,
   getMaxVersion,
   shouldSkipVersion,
 } from '../utils/autoUpdater.js'
@@ -14,6 +13,7 @@ import {
   getPackageManager,
   type PackageManager,
 } from '../utils/nativeInstaller/packageManagers.js'
+import { getLatestReleaseVersion } from '../utils/releaseUpdater.js'
 import { gt, gte } from '../utils/semver.js'
 import { getInitialSettings } from '../utils/settings/settings.js'
 
@@ -49,7 +49,7 @@ export function PackageManagerAutoUpdater({ verbose }: Props): React.ReactNode {
     ])
     setPackageManager(pm)
 
-    let latest = await getLatestVersionFromGcs(channel)
+    let latest = await getLatestReleaseVersion(channel)
 
     // Check if max version is set (server-side kill switch for auto-updates)
     const maxVersion = await getMaxVersion()

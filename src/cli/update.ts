@@ -1,7 +1,6 @@
 import chalk from 'chalk'
 import { logEvent } from 'src/services/analytics/index.js'
 import {
-  getLatestVersion,
   type InstallStatus,
   installGlobalPackage,
 } from 'src/utils/autoUpdater.js'
@@ -11,6 +10,7 @@ import {
   type InstallMethod,
   saveGlobalConfig,
 } from 'src/utils/config.js'
+import { isInBundledMode } from 'src/utils/bundledMode.js'
 import { logForDebugging } from 'src/utils/debug.js'
 import { getDoctorDiagnostic } from 'src/utils/doctorDiagnostic.js'
 import { gracefulShutdown } from 'src/utils/gracefulShutdown.js'
@@ -18,12 +18,14 @@ import {
   installOrUpdateClaudePackage,
   localInstallationExists,
 } from 'src/utils/localInstaller.js'
-import {
-  installLatest as installLatestNative,
-  removeInstalledSymlink,
-} from 'src/utils/nativeInstaller/index.js'
+import { removeInstalledSymlink } from 'src/utils/nativeInstaller/index.js'
 import { getPackageManager } from 'src/utils/nativeInstaller/packageManagers.js'
 import { writeToStdout } from 'src/utils/process.js'
+import {
+  getLatestReleaseVersion,
+  getReleaseRepo,
+  updateReleaseInstall,
+} from 'src/utils/releaseUpdater.js'
 import { gte } from 'src/utils/semver.js'
 import { getInitialSettings } from 'src/utils/settings/settings.js'
 
@@ -43,6 +45,13 @@ export async function update() {
   logForDebugging(
     `update: Config install method: ${diagnostic.configInstallMethod}`,
   )
+
+  // A bundled binary is a release install even when the bundler left
+  // NODE_ENV=development in it and detection calls it development. Only a
+  // source run is a development build, and package managers own their own
+  // update path.
+  const isReleaseBinary =
+    isInBundledMode() && diagnostic.installationType !== 'package-manager'
 
   // Check for multiple installations
   if (diagnostic.multipleInstallations.length > 1) {
@@ -81,7 +90,8 @@ export async function update() {
   ) {
     writeToStdout('\n')
     writeToStdout('Updating configuration to track installation method...\n')
-    let detectedMethod: 'local' | 'native' | 'global' | 'unknown' = 'unknown'
+    let detectedMethod: 'local' | 'native' | 'global' | 'unknown' =
+      isReleaseBinary ? 'native' : 'unknown'
 
     // Map diagnostic installation type to config install method
     switch (diagnostic.installationType) {
@@ -106,7 +116,7 @@ export async function update() {
   }
 
   // Check if running from development build
-  if (diagnostic.installationType === 'development') {
+  if (diagnostic.installationType === 'development' && !isReleaseBinary) {
     writeToStdout('\n')
     writeToStdout(
       chalk.yellow('Warning: Cannot update development build') + '\n',
@@ -121,7 +131,7 @@ export async function update() {
 
     if (packageManager === 'homebrew') {
       writeToStdout('Fang is managed by Homebrew.\n')
-      const latest = await getLatestVersion(channel)
+      const latest = await getLatestReleaseVersion(channel)
       if (latest && !gte(MACRO.VERSION, latest)) {
         writeToStdout(`Update available: ${MACRO.VERSION} → ${latest}\n`)
         writeToStdout('\n')
@@ -132,7 +142,7 @@ export async function update() {
       }
     } else if (packageManager === 'winget') {
       writeToStdout('Fang is managed by winget.\n')
-      const latest = await getLatestVersion(channel)
+      const latest = await getLatestReleaseVersion(channel)
       if (latest && !gte(MACRO.VERSION, latest)) {
         writeToStdout(`Update available: ${MACRO.VERSION} → ${latest}\n`)
         writeToStdout('\n')
@@ -145,7 +155,7 @@ export async function update() {
       }
     } else if (packageManager === 'apk') {
       writeToStdout('Fang is managed by apk.\n')
-      const latest = await getLatestVersion(channel)
+      const latest = await getLatestReleaseVersion(channel)
       if (latest && !gte(MACRO.VERSION, latest)) {
         writeToStdout(`Update available: ${MACRO.VERSION} → ${latest}\n`)
         writeToStdout('\n')
@@ -210,22 +220,17 @@ export async function update() {
     }
   }
 
-  // Handle native installation updates first
-  if (diagnostic.installationType === 'native') {
-    logForDebugging(
-      'update: Detected native installation, using native updater',
-    )
+  // Release binaries update themselves in place from GitHub Releases.
+  if (isReleaseBinary) {
+    logForDebugging('update: Detected release installation')
     try {
-      const result = await installLatestNative(channel, true)
+      const result = await updateReleaseInstall(channel)
 
       // Handle lock contention gracefully
       if (result.lockFailed) {
-        const pidInfo = result.lockHolderPid
-          ? ` (PID ${result.lockHolderPid})`
-          : ''
         writeToStdout(
           chalk.yellow(
-            `Another Claude process${pidInfo} is currently running. Please try again in a moment.`,
+            'Another Fang update is already running. Please try again in a moment.',
           ) + '\n',
         )
         await gracefulShutdown(0)
@@ -236,21 +241,21 @@ export async function update() {
         await gracefulShutdown(1)
       }
 
-      if (result.latestVersion === MACRO.VERSION) {
-        writeToStdout(
-          chalk.green(`Fang is up to date (${MACRO.VERSION})`) + '\n',
-        )
-      } else {
+      if (result.wasUpdated) {
         writeToStdout(
           chalk.green(
             `Successfully updated from ${MACRO.VERSION} to version ${result.latestVersion}`,
           ) + '\n',
         )
         await regenerateCompletionCache()
+      } else {
+        writeToStdout(
+          chalk.green(`Fang is up to date (${MACRO.VERSION})`) + '\n',
+        )
       }
       await gracefulShutdown(0)
     } catch (error) {
-      process.stderr.write('Error: Failed to install native update\n')
+      process.stderr.write('Error: Failed to install update\n')
       process.stderr.write(String(error) + '\n')
       process.stderr.write('Try running "fang doctor" for diagnostics\n')
       await gracefulShutdown(1)
@@ -264,44 +269,29 @@ export async function update() {
     await removeInstalledSymlink()
   }
 
-  logForDebugging('update: Checking npm registry for latest version')
-  logForDebugging(`update: Package URL: ${MACRO.PACKAGE_URL}`)
-  const npmTag = channel === 'stable' ? 'stable' : 'latest'
-  const npmCommand = `npm view ${MACRO.PACKAGE_URL}@${npmTag} version`
-  logForDebugging(`update: Running: ${npmCommand}`)
-  const latestVersion = await getLatestVersion(channel)
-  logForDebugging(
-    `update: Latest version from npm: ${latestVersion || 'FAILED'}`,
-  )
+  logForDebugging('update: Checking GitHub releases for latest version')
+  const latestVersion = await getLatestReleaseVersion(channel)
+  logForDebugging(`update: Latest release: ${latestVersion || 'FAILED'}`)
 
   if (!latestVersion) {
-    logForDebugging('update: Failed to get latest version from npm registry')
+    logForDebugging('update: Failed to get latest version from GitHub releases')
     process.stderr.write(chalk.red('Failed to check for updates') + '\n')
-    process.stderr.write('Unable to fetch latest version from npm registry\n')
+    process.stderr.write(
+      'Unable to fetch the latest version from GitHub releases\n',
+    )
     process.stderr.write('\n')
     process.stderr.write('Possible causes:\n')
     process.stderr.write('  • Network connectivity issues\n')
-    process.stderr.write('  • npm registry is unreachable\n')
-    process.stderr.write('  • Corporate proxy/firewall blocking npm\n')
-    if (MACRO.PACKAGE_URL && !MACRO.PACKAGE_URL.startsWith('@anthropic')) {
-      process.stderr.write(
-        '  • Internal/development build not published to npm\n',
-      )
-    }
+    process.stderr.write('  • github.com is unreachable\n')
+    process.stderr.write('  • Corporate proxy/firewall blocking GitHub\n')
+    process.stderr.write('  • This build has no published release\n')
     process.stderr.write('\n')
     process.stderr.write('Try:\n')
     process.stderr.write('  • Check your internet connection\n')
     process.stderr.write('  • Run with --debug flag for more details\n')
-    const packageName =
-      MACRO.PACKAGE_URL ||
-      (process.env.USER_TYPE === 'ant'
-        ? '@anthropic-ai/claude-cli'
-        : '@anthropic-ai/claude-code')
     process.stderr.write(
-      `  • Manually check: npm view ${packageName} version\n`,
+      `  • Manually check: https://github.com/${getReleaseRepo()}/releases\n`,
     )
-
-    process.stderr.write('  • Check if you need to login: npm whoami\n')
     await gracefulShutdown(1)
   }
 

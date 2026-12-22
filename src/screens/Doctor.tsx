@@ -26,9 +26,8 @@ import { useKeybindings } from '../keybindings/useKeybinding.js'
 import { useAppState } from '../state/AppState.js'
 import { getPluginErrorMessage } from '../types/plugin.js'
 import {
-  getGcsDistTags,
   getNpmDistTags,
-  type NpmDistTags,
+  type DistTags,
 } from '../utils/autoUpdater.js'
 import {
   type ContextWarnings,
@@ -46,6 +45,7 @@ import {
   isPidBasedLockingEnabled,
   type LockInfo,
 } from '../utils/nativeInstaller/pidLock.js'
+import { getReleaseDistTags } from '../utils/releaseUpdater.js'
 import { getInitialSettings } from '../utils/settings/settings.js'
 import {
   BASH_MAX_OUTPUT_DEFAULT,
@@ -86,7 +86,7 @@ type VersionLockInfo = {
 function DistTagsDisplay({
   promise,
 }: {
-  promise: Promise<NpmDistTags>
+  promise: Promise<DistTags>
 }): React.ReactNode {
   const distTags = use(promise)
   if (!distTags.latest) {
@@ -124,7 +124,9 @@ export function Doctor({ onDone }: Props): React.ReactNode {
     () =>
       getDoctorDiagnostic().then(diag => {
         const fetchDistTags =
-          diag.installationType === 'native' ? getGcsDistTags : getNpmDistTags
+          diag.installationType === 'native'
+            ? getReleaseDistTags
+            : getNpmDistTags
         return fetchDistTags().catch(() => ({ latest: null, stable: null }))
       }),
     [],

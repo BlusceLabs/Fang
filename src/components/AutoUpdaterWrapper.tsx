@@ -1,6 +1,7 @@
 import { feature } from 'bun:bundle'
 import * as React from 'react'
 import type { AutoUpdaterResult } from '../utils/autoUpdater.js'
+import { isInBundledMode } from '../utils/bundledMode.js'
 import { isAutoUpdaterDisabled } from '../utils/config.js'
 import { logForDebugging } from '../utils/debug.js'
 import { getCurrentInstallationType } from '../utils/doctorDiagnostic.js'
@@ -50,8 +51,14 @@ export function AutoUpdaterWrapper({
       logForDebugging(
         `AutoUpdaterWrapper: Installation type: ${installationType}`,
       )
-      setUseNativeInstaller(installationType === 'native')
+      // A bundled binary is a release install even when the bundler left
+      // NODE_ENV=development in it and detection calls it development. Only
+      // package-manager installs must keep their own update path.
       setIsPackageManager(installationType === 'package-manager')
+      setUseNativeInstaller(
+        installationType === 'native' ||
+          (isInBundledMode() && installationType !== 'package-manager'),
+      )
     }
 
     void checkInstallation()
