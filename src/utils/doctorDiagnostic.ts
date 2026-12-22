@@ -84,7 +84,9 @@ function getNormalizedPaths(): [invokedPath: string, execPath: string] {
 }
 
 export async function getCurrentInstallationType(): Promise<InstallationType> {
-  if (process.env.NODE_ENV === 'development') {
+  // A --compile build is a release install even when the bundler leaves
+  // NODE_ENV=development in it. Only a source run is a development build.
+  if (process.env.NODE_ENV === 'development' && !isInBundledMode()) {
     return 'development'
   }
 

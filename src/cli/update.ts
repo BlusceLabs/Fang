@@ -181,7 +181,7 @@ export async function update() {
     diagnostic.configInstallMethod !== 'not set' &&
     diagnostic.installationType !== 'package-manager'
   ) {
-    const runningType = diagnostic.installationType
+    const runningType = isReleaseBinary ? 'native' : diagnostic.installationType
     const configExpects = diagnostic.configInstallMethod
 
     // Map installation types for comparison
