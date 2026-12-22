@@ -33,7 +33,7 @@ jobs:
           - { target: linux-x64, runner: ubuntu-latest }
           - { target: linux-arm64, runner: ubuntu-24.04-arm }
           - { target: darwin-arm64, runner: macos-latest }
-          - { target: darwin-x64, runner: macos-13 }
+          - { target: darwin-x64, runner: macos-15-intel }
           - { target: windows-x64, runner: windows-latest }
     steps:
       - name: Checkout repository
@@ -44,7 +44,9 @@ jobs:
 
       # The three ANT-only modules are gated behind USER_TYPE=ant and do not
       # exist in this repository; leaving them external keeps the build from
-      # failing while never loading them for other users.
+      # failing while never loading them for other users. modifiers-napi is
+      # an optional native module (Apple Terminal shift detection) that is
+      # not declared here either; callers already handle its absence.
       - name: Build the standalone CLI
         shell: bash
         run: |
@@ -52,13 +54,16 @@ jobs:
             --outfile dist/fang \
             --external '*/AntModelSwitchCallout.js' \
             --external '*/UndercoverAutoCallout.js' \
-            --external '*/useProactive.js'
+            --external '*/useProactive.js' \
+            --external 'modifiers-napi'
 
       - name: Smoke test
         shell: bash
         run: |
-          ./dist/fang --version
-          ./dist/fang --help > /dev/null
+          BIN=./dist/fang
+          if [ "$RUNNER_OS" = "Windows" ]; then BIN=./dist/fang.exe; fi
+          "$BIN" --version
+          "$BIN" --help > /dev/null
 
       - name: Package (Linux)
         if: runner.os == 'Linux'

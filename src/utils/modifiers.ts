@@ -28,9 +28,14 @@ export function isModifierPressed(modifier: ModifierKey): boolean {
   if (process.platform !== 'darwin') {
     return false
   }
-  // Dynamic import to avoid loading native module at top level
-  const { isModifierPressed: nativeIsModifierPressed } =
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    require('modifiers-napi') as { isModifierPressed: (m: string) => boolean }
-  return nativeIsModifierPressed(modifier)
+  // Optional native module: it is not bundled into the standalone CLI, so a
+  // release binary on Apple Terminal simply falls back to no key override.
+  try {
+    const { isModifierPressed: nativeIsModifierPressed } =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      require('modifiers-napi') as { isModifierPressed: (m: string) => boolean }
+    return nativeIsModifierPressed(modifier)
+  } catch {
+    return false
+  }
 }
